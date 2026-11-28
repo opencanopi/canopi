@@ -253,3 +253,39 @@ async fn interactive_waiter_in_overflow_starts_ahead_of_background_waiter_in_ove
         "interactive overflow waiter must start ahead of background overflow waiter: {recorded:?}"
     );
 }
+
+#[tokio::test(flavor = "current_thread")]
+async fn spawn_tracked_tracks_completion_panic_drain_and_refuses_after_close() {
+    let executor = Executor::new(Handle::current());
+    assert_eq!(executor.tracked_count(), 0);
+    assert!(executor.drain_tracked(Duration::from_millis(50)).await);
+
+    let (release_tx, release_rx) = oneshot::channel::<()>();
+    assert!(executor.spawn_tracked(async move {
+        let _ = release_rx.await;
+    }));
+    assert_eq!(executor.tracked_count(), 1);
+
+    // Drain times out while the tracked task is still running.
+    assert!(!executor.drain_tracked(Duration::from_millis(20)).await);
+    assert_eq!(executor.tracked_count(), 1);
+
+    // Panicking tracked task must still decrement tracked_count via TrackedTaskGuard::drop.
+    assert!(executor.spawn_tracked(async {
+        panic!("controlled tracked task panic");
+    }));
+    let _ = release_tx.send(());
+    assert!(executor.drain_tracked(Duration::from_secs(1)).await);
+    assert_eq!(executor.tracked_count(), 0);
+
+    // Closed executor refuses new tracked tasks without spawning.
+    executor.close();
+    let ran = Arc::new(AtomicBool::new(false));
+    let ran_flag = Arc::clone(&ran);
+    assert!(!executor.spawn_tracked(async move {
+        ran_flag.store(true, Ordering::SeqCst);
+    }));
+    tokio::task::yield_now().await;
+    assert!(!ran.load(Ordering::SeqCst));
+    assert_eq!(executor.tracked_count(), 0);
+}

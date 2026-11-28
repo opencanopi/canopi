@@ -329,7 +329,7 @@ fn a_panic_settles_panicked_frees_its_permits_and_leaves_its_log_to_the_panic_ho
             .any(|line| line.starts_with("ERROR") || line.starts_with("WARN")),
         "the executor logs a panic the hook already logged: {logs}"
     );
-    assert!(logs.contains("settlement=\"panic\""), "{logs}");
+    assert!(logs.contains("settlement=\"panicked\""), "{logs}");
 }
 
 #[test]
@@ -372,10 +372,10 @@ fn a_dropped_caller_lets_started_work_finish_log_its_settlement_and_free_its_per
         wait_until(|| executor.available_admission_for_test(NativeOperationClass::Network) == 1);
     });
 
-    let settled = lines_with(&logs, "Native operation finished");
+    let settled = lines_with(&logs, "Native operation settled");
     assert_eq!(settled.len(), 1, "{logs}");
     assert!(
-        settled[0].contains("probe.dropped_op") && settled[0].contains("settlement=\"success\""),
+        settled[0].contains("probe.dropped_op") && settled[0].contains("settlement=\"ok\""),
         "{logs}"
     );
 }

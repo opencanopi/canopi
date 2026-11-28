@@ -556,7 +556,7 @@ impl LidarLibrary {
                     return Err(error);
                 }
             };
-            tauri::async_runtime::spawn(async move {
+            executor.clone().spawn_tracked(async move {
                 loop {
                     let next = library.display_preparation().ok().and_then(|mut state| {
                         let next = state.queue.pop_front();

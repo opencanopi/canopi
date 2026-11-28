@@ -7,11 +7,14 @@ mod lanes;
 mod registry;
 mod scheduler;
 mod settlement;
+mod tracked;
 
+use std::future::Future;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
+use std::time::Duration;
 
 use canopi_types::failure::{Failure, FailureCode, OperationId};
 use tokio::runtime::Handle;
@@ -19,7 +22,6 @@ use tokio::sync::oneshot;
 use tokio::time::Instant;
 
 use crate::time::duration_millis;
-pub use blocking::{BlockingOutcome, run_legacy_blocking};
 pub use cancel::{CancelReason, CancelToken};
 pub use lanes::{
     BLOCKING_POOL_FLOOR, Deadline, ExecutorLane, JOB_QUEUE_BOUND, JOB_WORKERS, LANES, LaneConfig,
@@ -30,12 +32,14 @@ use registry::RequestRegistry;
 use scheduler::{AdmitOutcome, Grant, LaneScheduler, RunningSlotGuard};
 pub use settlement::{SettlementEvent, SettlementKind, SettlementObserver};
 use settlement::{SettlementTiming, finish_outcome, settle_error, settle_pre_start};
+use tracked::TrackedTasks;
 
 struct ExecutorInner {
     handle: Handle,
     lanes: [LaneScheduler; 6],
     closed: AtomicBool,
     next_id: AtomicU64,
+    tracked: TrackedTasks,
     registry: RequestRegistry,
     observer: Option<SettlementObserver>,
 }
@@ -87,10 +91,39 @@ impl Executor {
                 lanes: schedulers,
                 closed: AtomicBool::new(false),
                 next_id: AtomicU64::new(1),
+                tracked: TrackedTasks::new(),
                 registry: RequestRegistry::new(),
                 observer,
             }),
         }
+    }
+
+    /// Spawns an executor-tracked async task on the executor's runtime handle (ADR 0025).
+    ///
+    /// Returns `false` without spawning if the executor is already closed. Every spawned
+    /// task is counted in [`Self::tracked_count`] and awaited by [`Self::drain_tracked`]
+    /// until it completes or unwinds.
+    pub fn spawn_tracked<F>(&self, fut: F) -> bool
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        if self.is_closed() {
+            return false;
+        }
+        self.inner.tracked.spawn(&self.inner.handle, fut);
+        true
+    }
+
+    /// Returns the number of currently active tracked async tasks spawned via [`Self::spawn_tracked`].
+    #[must_use]
+    pub fn tracked_count(&self) -> usize {
+        self.inner.tracked.count()
+    }
+
+    /// Waits up to `deadline` for all tasks spawned via [`Self::spawn_tracked`] to finish.
+    /// Returns `true` if all tracked tasks finished before `deadline`, `false` on timeout.
+    pub async fn drain_tracked(&self, deadline: Duration) -> bool {
+        self.inner.tracked.drain(deadline).await
     }
 
     /// Cancels all active or queued requests registered under `operation` with [`CancelReason::User`].

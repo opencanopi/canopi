@@ -1184,8 +1184,9 @@ impl LidarLibrary {
         };
         let library = self.clone();
         let job_id = job_id.to_string();
-        tauri::async_runtime::spawn(async move {
-            if let Err(error) = executor
+        let task_executor = executor.clone();
+        executor.spawn_tracked(async move {
+            if let Err(error) = task_executor
                 .run(
                     crate::native_operation::NativeOperationClass::UserData,
                     "lidar cancel job",
@@ -1654,9 +1655,10 @@ impl LidarLibrary {
         let layer_for_stage = layer_id.to_string();
         let job_id_for_stage = job_id.to_string();
         let job_id_clone = job_id.to_string();
-        tauri::async_runtime::spawn(async move {
+        let task_executor = executor.clone();
+        executor.spawn_tracked(async move {
             let library_for_work = library.clone();
-            let ran = executor
+            let ran = task_executor
                 .run(RASTER_WORK, "lidar import sources", move || {
                     let outcome = library_for_work.stage_and_publish(
                         &job_id_for_stage,
@@ -1876,9 +1878,12 @@ impl LidarLibrary {
     }
 
     fn start_analysis(&self, job_id: &str) {
+        let Ok(executor) = self.executor() else {
+            return;
+        };
         let library = self.clone();
         let job_id = job_id.to_string();
-        tauri::async_runtime::spawn(async move {
+        executor.spawn_tracked(async move {
             library.run_analysis(job_id).await;
         });
     }
