@@ -2,6 +2,11 @@
 # osv-scanner reads it for direct runs; CI checks the table against an unfiltered scan.
 
 [[IgnoredVulns]]
+id = "GHSA-37g9-w4hg-h9qr"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "W20: ws: Dev-only: ws 8.22.0 is a bundled dependency of appium-xcuitest-driver 12.22.7 in desktop/web/e2e/platform/phones/ios/appium/package-lock.json (iOS simulator test runner) and cannot be overridden by npm."
+
+[[IgnoredVulns]]
 id = "GHSA-3g3m-2fjr-6pw4"
 ignoreUntil = 2027-01-31T00:00:00Z
 reason = "W20: glob: Dev-only: an aborted async walk keeps reading directories; glob 9 to 14.0.1 comes through mocha, WebdriverIO (@wdio/config) and Appium (@appium/support pins 13.0.6) on the tools' own trusted patterns; fixed only in glob 14.0.2, which no parent accepts."
