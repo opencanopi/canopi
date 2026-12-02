@@ -56,7 +56,7 @@ export function CatalogBrowser({ onMoreFilters, searchScope }: {
       canonicalName: item.canonical_name,
       commonName: item.common_name || englishNames.get(item.canonical_name),
       otherNames: [item.matched_common_name],
-    })), query)
+    })), query, { allowInsideWord: false, allowTypos: false })
     : null, [englishNames, results.items, query, searching])
   const browseSorts = speciesCatalogWorkbench.browseSorts
   const loc = locale.value
