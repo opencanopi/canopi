@@ -50,6 +50,7 @@ import {
   plantSymbolMenuOpen,
 } from '../../app/canvas-context-menu/state'
 import { createGalleryEditionPorts } from './ports'
+import { galleryLibraryTranscript } from './fakes/library-transcripts'
 import { activity, galleryCommandTransport } from './command-adapter'
 import { installAssetUrlResolver, installCommandTransport } from '../../types/command-transport'
 import { installEditionPorts } from '../../platform/edition-ports'
@@ -229,7 +230,8 @@ installCanvasHostRuntime(() => {
     adapters: createGalleryDesktopAdapters(),
   }
 })
-const galleryPorts = createGalleryEditionPorts(edition)
+const transcriptSteps = galleryLibraryTranscript(params.get('transcript'))
+const galleryPorts = createGalleryEditionPorts(edition, transcriptSteps ? { libraryTranscript: transcriptSteps } : {})
 installEditionPorts(galleryPorts)
 const galleryReadOnly = params.get('session') === 'read-only'
 const file = designFixture(fixtureState)
