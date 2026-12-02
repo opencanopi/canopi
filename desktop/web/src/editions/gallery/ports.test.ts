@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { NewDesignInputContract, SavedObjectStampPayload } from '../../generated/contracts'
 import { installCommandTransport } from '../../types/command-transport'
 import { createGalleryEditionPorts } from './ports'
+import { galleryLibraryTranscript } from './fakes/library-transcripts'
 
 describe('createGalleryEditionPorts', () => {
   let disposeTransport: (() => void) | null = null
@@ -59,33 +60,8 @@ describe('createGalleryEditionPorts', () => {
     disposeTransport = installCommandTransport(async (command) => {
       calls.push(command)
       if (command === 'lidar_list_library') {
-        return {
-          items: [
-            {
-              id: 'lidar-ground',
-              name: 'IGN ground elevation',
-              role: 'Source',
-              item_type: { kind: 'Raster', quantity: 'GroundElevation' },
-              units: 'm',
-              state: 'Ready',
-              generation_id: 'lidar-ground-g1',
-              bounds: [12.9998, 22.9998, 13.0001, 23.0002],
-              value_range: [131.2, 287.8],
-              display_range: { min: 131.2, max: 287.8, basis: 'Exact' },
-              resolution_m: 0.5,
-              coverage_cells: '4000000',
-              import_job: null,
-              provenance: null,
-              freshness: { state: 'Current' },
-              run: null,
-              offers: [],
-              dependents: 0,
-              created_at: '1789205400000',
-            },
-          ],
-          read_only: false,
-          read_only_reason: null,
-        }
+        const first = galleryLibraryTranscript('ready')![0]!
+        return 'reply' in first ? first.reply : null
       }
       return null
     })
@@ -96,5 +72,18 @@ describe('createGalleryEditionPorts', () => {
     expect(snapshot.items).toHaveLength(1)
     expect(snapshot.items[0]?.id).toBe('lidar-ground')
     expect(ports.dataLibrary.resolveAssetUrl('/assets/cog.tif')).toBe('/assets/cog.tif')
+  })
+
+  it('replays a named gallery Data library transcript through createGalleryEditionPorts without command transport', async () => {
+    const steps = galleryLibraryTranscript('ready')
+    expect(steps).not.toBeNull()
+    expect(galleryLibraryTranscript('unknown')).toBeNull()
+    expect(galleryLibraryTranscript(null)).toBeNull()
+
+    const ports = createGalleryEditionPorts('desktop', { libraryTranscript: steps! })
+    const snapshot = await ports.dataLibrary.listLibrary()
+    expect(snapshot.items).toHaveLength(1)
+    expect(snapshot.items[0]?.id).toBe('lidar-ground')
+    expect(await ports.dataLibrary.samplePoints({ targets: [], points: [[13, 23]] })).toEqual([{ Values: { values: [184.6] } }])
   })
 })
