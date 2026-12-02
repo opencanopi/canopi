@@ -17,6 +17,11 @@ ignoreUntil = 2027-01-31T00:00:00Z
 reason = "W20: minimatch: Dev-only: pattern amplification from an attacker-controlled pattern; minimatch 5, 9 and 10 come through mocha, Stryker, glob, readdir-glob (archiver, WebdriverIO), jake/filelist and appium-ios-remotexpc on the tools' own trusted patterns; fixed only in minimatch 11.0.1, which no parent accepts."
 
 [[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "W20: glob: Dev-only: glob 13.0.6 comes through mocha and Appium (@appium/support pins 13.0.6) on the test runners' own trusted patterns; no patched 13.x version is accepted by parents."
+
+[[IgnoredVulns]]
 id = "RUSTSEC-2024-0370"
 ignoreUntil = 2027-04-27T00:00:00Z
 reason = "W17: proc-macro-error: Unmaintained; a build-time macro dependency of the gtk3-rs crates (glib-macros, gtk3-macros) in Tauri 2's GTK3 chain."
@@ -45,3 +50,8 @@ reason = "W17: zvariant_derive: Unmaintained; zbus 5's derive macros, pulled on 
 id = "RUSTSEC-2026-0543"
 ignoreUntil = 2027-04-27T00:00:00Z
 reason = "W23: chrono: Unmaintained; never compiled or linked in Canopi (cargo tree --target all --all-features -i chrono is empty). Present in Cargo.lock solely as an unactivated weak optional dependency of serde_with (via tauri-utils) because Cargo records weak-dep targets in the lockfile."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0620"
+ignoreUntil = 2027-04-27T00:00:00Z
+reason = "W24: curve25519-dalek: curve25519-dalek 4.1.3 is the latest 4.x release in Cargo.lock (pulled transitively by ed25519-dalek / updater signature verification); no patched 4.x release is published yet."

@@ -210,6 +210,10 @@
         {
           "file": "policy/advisories.json",
           "pointer": "/advisories/8/upstream"
+        },
+        {
+          "file": "policy/advisories.json",
+          "pointer": "/advisories/9/upstream"
         }
       ],
       "pin_test": {
@@ -270,6 +274,24 @@
       "report": "none: Cargo lockfile artifact for serde_with's disabled chrono_0_4? weak dep; tracked only",
       "status": "open",
       "exit": "tauri-utils drops serde_with, serde_with drops its optional chrono dependency, or Cargo/OSV stops flagging unactivated weak optional dependencies: OSV stops reporting RUSTSEC-2026-0543, policy/adapters/advisories.ts check fails the entry as stale, and the bump removes it from policy/advisories.json and regenerates osv-scanner.toml."
+    },
+    {
+      "id": "W24",
+      "library": "curve25519-dalek (via ed25519-dalek)",
+      "pin": "curve25519-dalek 4.1.3",
+      "what": "policy/advisories.json accepts RUSTSEC-2026-0620 for curve25519-dalek 4.1.3 until a patched 4.x release is published on crates.io.",
+      "sites": [
+        {
+          "file": "policy/advisories.json",
+          "pointer": "/advisories/10/upstream"
+        }
+      ],
+      "pin_test": {
+        "tripwire": "advisories"
+      },
+      "report": "none: awaiting upstream patched curve25519-dalek 4.x release; tracked only",
+      "status": "open",
+      "exit": "A patched curve25519-dalek 4.x release is published and locked in Cargo.lock: OSV stops reporting RUSTSEC-2026-0620, policy/adapters/advisories.ts check fails the entry as stale, and the bump removes it from policy/advisories.json and regenerates osv-scanner.toml."
     }
   ]
 }
