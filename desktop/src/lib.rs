@@ -170,7 +170,10 @@ pub fn run() {
             let main_window = build_main_window(app.handle())?;
             host::window_state::restore_and_show_main_window(&main_window);
 
-            let native_executor = native_operation::NativeOperationExecutor::production();
+            let tauri::async_runtime::RuntimeHandle::Tokio(runtime_handle) =
+                tauri::async_runtime::handle();
+            let native_executor =
+                native_operation::NativeOperationExecutor::production_with_handle(runtime_handle);
             app.manage(native_executor.clone());
             tracing::info!("Native operation executor initialized");
 

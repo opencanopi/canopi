@@ -1,13 +1,15 @@
-//! The native executor: bounded admission and running per operation class, every native
-//! operation's work on the blocking pool. A run the executor settles itself, without the
-//! work's own result, is an [`ExecutorError`]: a typed command maps it onto its catalogue
-//! `Failure`, a String command onto the text it has always rejected with (contracts §2;
-//! until N0's lanes replace the classes, 2.1-M41).
+//! Desktop facade over `canopi_support::executor::Executor`: maps legacy operation classes,
+//! immediate admission caps, and synchronous exit write-drains onto the shared lane executor
+//! (ADR 0023, ADR 0025, 2.1-M28; until N1's typed `commands!` step retires the wrapper).
 
-use canopi_support::executor::{BlockingOutcome, run_legacy_blocking};
-use canopi_support::time::duration_millis;
+use canopi_support::executor::{
+    CancelToken, Deadline, Executor, ExecutorLane, LANES, LaneConfig, OpSpec,
+};
 use canopi_types::failure::{Failure, FailureCode, Lane};
+#[cfg(test)]
+use std::sync::OnceLock;
 use std::{
+    future::Future,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -62,6 +64,16 @@ impl NativeOperationClass {
             Self::Local => Lane::Local,
             Self::Network => Lane::Network,
             Self::Raster => Lane::Library,
+        }
+    }
+
+    const fn executor_lane(self) -> ExecutorLane {
+        match self {
+            Self::Catalog => ExecutorLane::Catalog,
+            Self::UserData => ExecutorLane::UserData,
+            Self::Local => ExecutorLane::Local,
+            Self::Network => ExecutorLane::Network,
+            Self::Raster => ExecutorLane::Library,
         }
     }
 }
@@ -202,21 +214,58 @@ impl NativeOperationLimits {
     pub const fn for_class(self, class: NativeOperationClass) -> NativeOperationClassLimits {
         self.classes[class.index()]
     }
+
+    fn to_lane_configs(self) -> [LaneConfig; 6] {
+        let mut lanes = LANES;
+        for class in OPERATION_CLASSES {
+            let class_limits = self.for_class(class);
+            let lane_idx = class.executor_lane().index();
+            lanes[lane_idx] = LaneConfig {
+                workers: class_limits.running,
+                queue_bound: class_limits.admitted.max(1),
+                ..lanes[lane_idx]
+            };
+        }
+        lanes
+    }
 }
 
 #[derive(Clone)]
 pub struct NativeOperationExecutor {
     classes: [NativeOperationClassExecutor; 5],
+    #[cfg(test)]
+    limits: NativeOperationLimits,
+    #[cfg(not(test))]
+    inner: Executor,
+    #[cfg(test)]
+    inner: Arc<OnceLock<Executor>>,
 }
 
 impl NativeOperationExecutor {
-    pub fn new(limits: NativeOperationLimits) -> Result<Self, String> {
+    /// Builds a desktop executor bound to `handle` immediately (production path from `lib.rs`).
+    pub fn new_with_handle(
+        handle: tokio::runtime::Handle,
+        limits: NativeOperationLimits,
+    ) -> Result<Self, String> {
         for class in OPERATION_CLASSES {
             limits.for_class(class).validate(class)?;
         }
+        let executor =
+            Executor::with_lanes(handle, limits.to_lane_configs(), None).map_err(str::to_owned)?;
+        #[cfg(test)]
+        let inner = {
+            let cell = Arc::new(OnceLock::new());
+            let _ = cell.set(executor);
+            cell
+        };
+        #[cfg(not(test))]
+        let inner = executor;
         Ok(Self {
             classes: OPERATION_CLASSES
                 .map(|class| NativeOperationClassExecutor::new(limits.for_class(class))),
+            #[cfg(test)]
+            limits,
+            inner,
         })
     }
 
@@ -224,9 +273,77 @@ impl NativeOperationExecutor {
         clippy::expect_used,
         reason = "the production limits are constants validated by tests"
     )]
-    pub fn production() -> Self {
-        Self::new(NativeOperationLimits::production())
+    pub fn production_with_handle(handle: tokio::runtime::Handle) -> Self {
+        Self::new_with_handle(handle, NativeOperationLimits::production())
             .expect("production native operation limits must be valid")
+    }
+
+    #[cfg(test)]
+    pub fn new(limits: NativeOperationLimits) -> Result<Self, String> {
+        for class in OPERATION_CLASSES {
+            limits.for_class(class).validate(class)?;
+        }
+        let inner = Arc::new(OnceLock::new());
+        if let Ok(handle) = tokio::runtime::Handle::try_current()
+            && let Ok(executor) = Executor::with_lanes(handle, limits.to_lane_configs(), None)
+        {
+            let _ = inner.set(executor);
+        }
+        Ok(Self {
+            classes: OPERATION_CLASSES
+                .map(|class| NativeOperationClassExecutor::new(limits.for_class(class))),
+            limits,
+            inner,
+        })
+    }
+
+    #[cfg(test)]
+    pub fn production() -> Self {
+        match Self::new(NativeOperationLimits::production()) {
+            Ok(executor) => executor,
+            Err(error) => panic!("production native operation limits must be valid: {error}"),
+        }
+    }
+
+    fn installed_executor(&self) -> Option<&Executor> {
+        #[cfg(not(test))]
+        {
+            Some(&self.inner)
+        }
+        #[cfg(test)]
+        {
+            self.inner.get()
+        }
+    }
+
+    fn support_executor(&self) -> &Executor {
+        #[cfg(not(test))]
+        {
+            &self.inner
+        }
+        #[cfg(test)]
+        {
+            self.inner.get_or_init(|| {
+                let handle = resolve_runtime_handle();
+                Executor::with_lanes(handle.clone(), self.limits.to_lane_configs(), None)
+                    .unwrap_or_else(|_| Executor::new(handle))
+            })
+        }
+    }
+
+    /// Returns `true` once the underlying executor has been closed for shutdown.
+    #[must_use]
+    pub fn is_closed(&self) -> bool {
+        self.installed_executor().is_some_and(Executor::is_closed)
+    }
+
+    /// Spawns an executor-tracked async task (ADR 0025), replacing detached spawns.
+    #[must_use]
+    pub fn spawn_tracked<F>(&self, fut: F) -> bool
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        self.support_executor().spawn_tracked(fut)
     }
 
     /// Run a String command's `work` in `class`: an executor settlement rejects with the
@@ -245,10 +362,10 @@ impl NativeOperationExecutor {
     }
 
     /// Run `work` in `class` under `op`, admitted at once or refused [`ExecutorError::Busy`]
-    /// with no spawn, then queued FIFO for a running slot. The work's own error passes
-    /// through unchanged; an executor settlement becomes `E` (a typed command's `Failure`).
-    /// A caller that goes away does not stop started work: it runs to its end, logs its
-    /// settlement and frees its permits.
+    /// with no spawn, then executed on `canopi_support::executor::Executor`. The work's own
+    /// error passes through unchanged; an executor settlement becomes `E` (a typed command's
+    /// `Failure`). A caller that goes away does not stop started work: it runs to its end,
+    /// logs its settlement and frees its permits.
     pub async fn run_typed<T, E, F>(
         &self,
         class: NativeOperationClass,
@@ -260,62 +377,35 @@ impl NativeOperationExecutor {
         E: From<ExecutorError> + Send + 'static,
         F: FnOnce() -> Result<T, E> + Send + 'static,
     {
-        let executor = &self.classes[class.index()];
-        let queued_at = Instant::now();
-        let admission_permit = match Arc::clone(&executor.admission).try_acquire_owned() {
+        let class_exec = &self.classes[class.index()];
+        let admission_permit = match Arc::clone(&class_exec.admission).try_acquire_owned() {
             Ok(permit) => permit,
             Err(TryAcquireError::NoPermits) => {
                 return Err(settled(class, ExecutorError::Busy { class, op }).into());
             }
             Err(TryAcquireError::Closed) => return Err(unavailable(class, op).into()),
         };
-        tracing::debug!(
-            native_operation_class = class.as_str(),
-            native_operation = op,
-            "Native operation admitted",
-        );
 
-        let Ok(running_permit) = Arc::clone(&executor.running).acquire_owned().await else {
-            return Err(unavailable(class, op).into());
-        };
-        let queued_ms = duration_millis(queued_at.elapsed());
-        let started_at = Instant::now();
-        tracing::debug!(
-            native_operation_class = class.as_str(),
-            native_operation = op,
-            queued_ms,
-            "Native operation started",
-        );
+        let spec =
+            OpSpec::interactive(op, class.executor_lane()).with_deadline(Deadline::Unbounded);
+        let outcome = self
+            .support_executor()
+            .run(spec, None, CancelToken::new(), move |_token| {
+                let _permit = admission_permit;
+                Ok(work())
+            })
+            .await;
 
-        let handle = tokio::runtime::Handle::current();
-        let settled_result = run_legacy_blocking(&handle, work, move |outcome| {
-            // A panic was logged once by the panic hook; it settles here and is not resumed.
-            let (result, settled_label) = match outcome {
-                BlockingOutcome::Completed(result) => {
-                    let label = if result.is_ok() { "success" } else { "error" };
-                    (result, label)
+        match outcome {
+            Ok(result) => result,
+            Err(failure) => match failure.code {
+                FailureCode::Busy { .. } => {
+                    Err(settled(class, ExecutorError::Busy { class, op }).into())
                 }
-                BlockingOutcome::Panicked => (
-                    Err(settled(class, ExecutorError::Panicked { op }).into()),
-                    "panic",
-                ),
-            };
-            tracing::debug!(
-                native_operation_class = class.as_str(),
-                native_operation = op,
-                settlement = settled_label,
-                running_ms = duration_millis(started_at.elapsed()),
-                "Native operation finished",
-            );
-            drop(running_permit);
-            drop(admission_permit);
-            result
-        })
-        .await;
-
-        match settled_result {
-            Some(result) => result,
-            None => Err(settled(class, ExecutorError::JoinFailed { op }).into()),
+                FailureCode::Unavailable => Err(unavailable(class, op).into()),
+                FailureCode::Panicked => Err(settled(class, ExecutorError::Panicked { op }).into()),
+                _ => Err(settled(class, ExecutorError::JoinFailed { op }).into()),
+            },
         }
     }
 
@@ -332,9 +422,9 @@ impl NativeOperationExecutor {
     /// True when every write settled in time.
     pub fn drain_writes_before_exit(&self, deadline: Duration) -> bool {
         let drain = self.hold_writes_for_exit(deadline, None);
-        let settled = drain.settled();
-        drain.keep();
-        settled
+        let writes_settled = drain.settled();
+        let tracked_settled = drain.keep_and_drain_tracked();
+        writes_settled && tracked_settled
     }
 
     /// The exit flush for an exit Canopi starts itself (the update's restart, its Windows
@@ -351,6 +441,8 @@ impl NativeOperationExecutor {
         let mut drain = ExitDrain {
             held: Vec::new(),
             settled: true,
+            executor: self.installed_executor().cloned(),
+            until,
         };
         for class in WRITE_CLASSES {
             let executor = &self.classes[class.index()];
@@ -382,12 +474,29 @@ impl NativeOperationExecutor {
     fn available_admission_for_test(&self, class: NativeOperationClass) -> usize {
         self.classes[class.index()].admission.available_permits()
     }
+
+    #[cfg(test)]
+    fn in_flight_count_for_test(&self) -> usize {
+        self.inner.get().map_or(0, |exec| exec.in_flight().len())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn close_for_shutdown_test(&self) {
+        self.support_executor().close();
+    }
+}
+
+#[cfg(test)]
+fn resolve_runtime_handle() -> tokio::runtime::Handle {
+    tokio::runtime::Handle::try_current().unwrap_or_else(|_| {
+        let tauri::async_runtime::RuntimeHandle::Tokio(handle) = tauri::async_runtime::handle();
+        handle
+    })
 }
 
 #[derive(Clone)]
 struct NativeOperationClassExecutor {
     admission: Arc<Semaphore>,
-    running: Arc<Semaphore>,
     admitted: usize,
 }
 
@@ -395,7 +504,6 @@ impl NativeOperationClassExecutor {
     fn new(limits: NativeOperationClassLimits) -> Self {
         Self {
             admission: Arc::new(Semaphore::new(limits.admitted)),
-            running: Arc::new(Semaphore::new(limits.running)),
             admitted: limits.admitted,
         }
     }
@@ -410,6 +518,8 @@ pub const EXIT_DRAIN_DEADLINE: Duration = Duration::from_secs(2);
 pub struct ExitDrain {
     held: Vec<OwnedSemaphorePermit>,
     settled: bool,
+    executor: Option<Executor>,
+    until: Instant,
 }
 
 impl ExitDrain {
@@ -418,11 +528,31 @@ impl ExitDrain {
         self.settled
     }
 
-    /// Keeps the admission for good: Canopi is exiting.
+    /// Keeps the admission for good, closes the underlying executor, and drains tracked tasks
+    /// within the remaining deadline budget: Canopi is exiting.
     pub fn keep(self) {
+        let _ = self.keep_and_drain_tracked();
+    }
+
+    fn keep_and_drain_tracked(self) -> bool {
         for permits in self.held {
             permits.forget();
         }
+        let Some(executor) = self.executor else {
+            return true;
+        };
+        executor.close();
+        while executor.tracked_count() > 0 {
+            if Instant::now() >= self.until {
+                tracing::info!(
+                    tracked_active = executor.tracked_count(),
+                    "Exit flush reached its deadline with tracked tasks still running",
+                );
+                return false;
+            }
+            std::thread::sleep(EXIT_FLUSH_POLL);
+        }
+        true
     }
 }
 

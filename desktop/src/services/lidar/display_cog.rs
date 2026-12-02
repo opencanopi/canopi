@@ -115,10 +115,10 @@ enum Planned {
 #[derive(Default)]
 pub(crate) struct DisplayPreparation {
     plans: HashMap<String, Arc<DisplayPlan>>,
-    queue: VecDeque<Arc<DisplayPlan>>,
-    pending: HashSet<String>,
+    pub(super) queue: VecDeque<Arc<DisplayPlan>>,
+    pub(super) pending: HashSet<String>,
     failures: HashMap<String, String>,
-    running: bool,
+    pub(super) running: bool,
 }
 
 /// A plan's identity in the preparation lane: the variant is part of it, so
@@ -453,6 +453,7 @@ impl LidarLibrary {
                 Some("the item changed since it was requested".to_string()),
             ));
         }
+        let cog_dir = self.inner.paths.display_cog_dir();
         let mut assets = Vec::with_capacity(plan.parts.len());
         let mut prepared = 0u32;
         for part in &plan.parts {
@@ -460,13 +461,7 @@ impl LidarLibrary {
                 prepared += 1;
                 if !ready.file.is_empty() {
                     assets.push(LidarDisplayAsset {
-                        path: self
-                            .inner
-                            .paths
-                            .display_cog_dir()
-                            .join(&ready.file)
-                            .display()
-                            .to_string(),
+                        path: cog_dir.join(&ready.file).display().to_string(),
                         bounds: ready.bounds,
                     });
                 }
@@ -518,77 +513,81 @@ impl LidarLibrary {
         kind: LibraryItemRole,
         entity_id: &str,
     ) -> Result<(), String> {
-        let prefix = entity_plan_prefix(kind, entity_id);
-        let mut state = self.display_preparation()?;
+        let (mut state, prefix) = (
+            self.display_preparation()?,
+            entity_plan_prefix(kind, entity_id),
+        );
         let state = &mut *state;
         state.plans.retain(|key, _| !key.starts_with(&prefix));
         state.failures.retain(|key, _| !key.starts_with(&prefix));
-        let pending = &mut state.pending;
-        state.queue.retain(|plan| {
-            let key = plan.key();
-            let keep = !key.starts_with(&prefix);
-            if !keep {
-                pending.remove(&key);
-            }
-            keep
-        });
+        state.pending.retain(|key| !key.starts_with(&prefix));
+        state.queue.retain(|plan| !plan.key().starts_with(&prefix));
         Ok(())
     }
 
     fn enqueue_display_preparation(&self, plan: Arc<DisplayPlan>) -> Result<(), String> {
         let key = plan.key();
-        let start = {
+        let (start, inserted) = {
             let mut state = self.display_preparation()?;
             state.plans.insert(key.clone(), Arc::clone(&plan));
-            if state.pending.insert(key) {
+            let inserted = state.pending.insert(key.clone());
+            if inserted {
                 state.queue.push_back(plan);
             }
-            !std::mem::replace(&mut state.running, true)
+            (!std::mem::replace(&mut state.running, true), inserted)
         };
-        if start {
-            let library = self.clone();
-            let executor = match self.executor() {
-                Ok(executor) => executor,
-                Err(error) => {
-                    if let Ok(mut state) = self.display_preparation() {
+        if !start {
+            return Ok(());
+        }
+        let executor = self.executor().inspect_err(|_| {
+            if let Ok(mut state) = self.display_preparation() {
+                state.running = false;
+            }
+        })?;
+        let library = self.clone();
+        if !executor.clone().spawn_tracked(async move {
+            while let Some(plan) = library.display_preparation().ok().and_then(|mut state| {
+                let next = (!executor.is_closed())
+                    .then(|| state.queue.pop_front())
+                    .flatten();
+                if next.is_none() {
+                    state.running = false;
+                }
+                next
+            }) {
+                let (key, worker, job) = (plan.key(), library.clone(), Arc::clone(&plan));
+                let outcome = executor
+                    .run(super::RASTER_WORK, "lidar display preparation", move || {
+                        worker.prepare_display_plan(&job, &AtomicBool::new(false))
+                    })
+                    .await;
+                let Ok(mut state) = library.display_preparation() else {
+                    continue;
+                };
+                state.pending.remove(&key);
+                match outcome {
+                    Ok(()) => {
+                        state.failures.remove(&key);
+                    }
+                    Err(_) if executor.is_closed() => {
                         state.running = false;
+                        break;
                     }
-                    return Err(error);
-                }
-            };
-            tauri::async_runtime::spawn(async move {
-                loop {
-                    let next = library.display_preparation().ok().and_then(|mut state| {
-                        let next = state.queue.pop_front();
-                        if next.is_none() {
-                            state.running = false;
-                        }
-                        next
-                    });
-                    let Some(plan) = next else { break };
-                    let key = plan.key();
-                    let worker = library.clone();
-                    let job = Arc::clone(&plan);
-                    let outcome = executor
-                        .run(super::RASTER_WORK, "lidar display preparation", move || {
-                            let cancel = AtomicBool::new(false);
-                            worker.prepare_display_plan(&job, &cancel)
-                        })
-                        .await;
-                    if let Ok(mut state) = library.display_preparation() {
-                        state.pending.remove(&key);
-                        match outcome {
-                            Ok(()) => {
-                                state.failures.remove(&key);
-                            }
-                            Err(error) => {
-                                tracing::warn!(key, error, "LiDAR display preparation failed");
-                                state.failures.insert(key, error);
-                            }
-                        }
+                    Err(error) => {
+                        tracing::warn!(key, error, "LiDAR display preparation failed");
+                        state.failures.insert(key, error);
                     }
                 }
-            });
+            }
+        }) {
+            if let Ok(mut state) = self.display_preparation() {
+                state.running = false;
+                if inserted {
+                    state.pending.remove(&key);
+                    state.queue.retain(|plan| plan.key() != key);
+                }
+            }
+            return Err("LiDAR executor is closed".to_string());
         }
         Ok(())
     }

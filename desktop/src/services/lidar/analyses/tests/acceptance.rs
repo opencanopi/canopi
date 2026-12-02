@@ -277,3 +277,72 @@ fn acceptance_rerun_command_refreshes_in_place_and_retries_with_saved_identity()
     drop(library);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn closed_executor_refuses_import_display_preparation_and_analysis_without_leaking_state() {
+    let root = scratch_root("closed-executor-refusal");
+    let library = LidarLibrary::open(&root).unwrap();
+    let executor = crate::native_operation::NativeOperationExecutor::production();
+    library.attach_executor(executor.clone());
+    let layer = plane_layer(&library, &root, 8, 8);
+    let source = root.join("plane.tif");
+
+    // Close the executor so every spawn_tracked call returns false.
+    executor.close_for_shutdown_test();
+
+    // 1. begin_import_sources (via import_item) fails cleanly and cleans up cancel_flags.
+    let import_err = library
+        .import_item(
+            "Closed import",
+            RasterQuantity::GroundElevation,
+            None,
+            false,
+            vec![source],
+        )
+        .unwrap_err();
+    assert!(import_err.detail.contains("closed"), "{import_err:?}");
+    assert!(
+        library.inner.cancel_flags.lock().unwrap().is_empty(),
+        "cancel_flags must not leak when spawn_tracked refuses an import"
+    );
+
+    // 2. enqueue_display_preparation (via display_descriptor) fails cleanly without wedging running/pending.
+    let display_err = library
+        .display_descriptor(&canopi_types::lidar::LidarDisplayRequest {
+            kind: LibraryItemRole::Source,
+            entity_id: layer.clone(),
+            expected_generation_id: None,
+            relief: false,
+            retry: false,
+        })
+        .unwrap_err();
+    assert!(display_err.contains("closed"), "{display_err}");
+    {
+        let state = library.display_preparation().unwrap();
+        assert!(!state.running, "display preparation must not stay running");
+        assert!(state.pending.is_empty(), "pending plan must be rolled back");
+        assert!(state.queue.is_empty(), "queued plan must be rolled back");
+    }
+
+    // 3. start_analysis marks the job failed instead of hanging in preparing.
+    let receipt = record_definition(
+        &library.catalogue().unwrap(),
+        &slope_request(&layer, "degrees", Some("Closed slope")),
+        None,
+    )
+    .unwrap();
+    library.start_analysis(&receipt.job_id);
+    let state: String = library
+        .catalogue()
+        .unwrap()
+        .query_row(
+            "SELECT state FROM lidar_analysis_jobs WHERE id = ?1",
+            [&receipt.job_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(state, "failed");
+
+    drop(library);
+    std::fs::remove_dir_all(root).unwrap();
+}
