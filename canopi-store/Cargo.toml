@@ -1,0 +1,20 @@
+[package]
+name = "canopi-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# User-data store crate (ADR 0023, ADR 0026; 2.1-M21, 2.1-M52, 2.1-Q67):
+# owns the user DB v10 migration on a verified copy and degraded-mode guards.
+# No Tauri dependency; no edge to canopi-catalog.
+[dependencies]
+canopi-support = { path = "../canopi-support" }
+canopi-types = { path = "../canopi-types" }
+rusqlite = { workspace = true, features = ["bundled"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

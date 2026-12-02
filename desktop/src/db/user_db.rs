@@ -8,7 +8,7 @@ use std::{fmt, path::Path};
 /// Canopi 2.0 breaks stored data (ADR 0021): there is no migration ladder.
 /// An older database is moved aside whole by `UserDb::open` and replaced by
 /// an empty one; a newer one is read, never written.
-pub(crate) const CURRENT_USER_DB_VERSION: i32 = 9;
+pub(crate) const CURRENT_USER_DB_VERSION: i32 = canopi_store::PREVIOUS_USER_DB_VERSION;
 
 const SCHEMA: &str = include_str!("user_db_schema.sql");
 
