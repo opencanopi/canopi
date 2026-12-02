@@ -1185,7 +1185,8 @@ impl LidarLibrary {
         let library = self.clone();
         let job_id = job_id.to_string();
         let task_executor = executor.clone();
-        executor.spawn_tracked(async move {
+        // Refusal means the executor is already closing; the cancel flag is set and startup recovery settles any unfinished row.
+        let _ = executor.spawn_tracked(async move {
             if let Err(error) = task_executor
                 .run(
                     crate::native_operation::NativeOperationClass::UserData,
@@ -1656,7 +1657,7 @@ impl LidarLibrary {
         let job_id_for_stage = job_id.to_string();
         let job_id_clone = job_id.to_string();
         let task_executor = executor.clone();
-        executor.spawn_tracked(async move {
+        if !executor.spawn_tracked(async move {
             let library_for_work = library.clone();
             let ran = task_executor
                 .run(RASTER_WORK, "lidar import sources", move || {
@@ -1681,7 +1682,10 @@ impl LidarLibrary {
                 library.fail_import_job(&job_id_clone, &error);
             }
             library.settle_cancel(&job_id_clone);
-        });
+        }) {
+            self.settle_cancel(job_id);
+            return Err("LiDAR executor is closed".to_string());
+        }
         Ok(())
     }
 
@@ -1813,6 +1817,9 @@ impl LidarLibrary {
     /// heavy job runs, and one cancelled or deleted meanwhile stops waiting.
     async fn await_heavy_lease(&self, job_id: &str) -> Option<HeavyJobLease> {
         loop {
+            if self.executor().is_ok_and(|executor| executor.is_closed()) {
+                return None;
+            }
             match HeavyJobLease::acquire(self, job_id) {
                 Ok(lease) => return Some(lease),
                 Err(_) => {
@@ -1882,10 +1889,12 @@ impl LidarLibrary {
             return;
         };
         let library = self.clone();
-        let job_id = job_id.to_string();
-        executor.spawn_tracked(async move {
-            library.run_analysis(job_id).await;
-        });
+        let job_id_owned = job_id.to_string();
+        if !executor.spawn_tracked(async move {
+            library.run_analysis(job_id_owned).await;
+        }) {
+            self.fail_analysis_job(job_id, "LiDAR executor is closed");
+        }
     }
 
     /// Create a definition of a registered analysis and start its first run.

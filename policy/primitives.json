@@ -972,13 +972,13 @@
       "tool": "ast-grep",
       "ledger": "2.1-M189",
       "adr": "0025",
-      "owner_today": "canopi-support/src/executor/mod.rs",
+      "owner_today": "canopi-support/src/executor/tracked.rs",
       "owner_target": {
         "path": "canopi-support/src",
         "phase": "N1",
         "bead": "canopi-f47t.52.190"
       },
-      "example": "canopi-support/src/executor/mod.rs",
+      "example": "canopi-support/src/executor/tracked.rs",
       "note": "a detached task (tauri::async_runtime::spawn, tokio::spawn, tokio::task::spawn) starts only in the executor, whose bounded drain joins it; an interim site ratchet that N1 replaces with clippy disallowed-methods in the change that builds the owner",
       "scope": [
         "desktop/src/**",

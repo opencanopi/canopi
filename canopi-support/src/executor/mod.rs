@@ -103,15 +103,12 @@ impl Executor {
     /// Returns `false` without spawning if the executor is already closed. Every spawned
     /// task is counted in [`Self::tracked_count`] and awaited by [`Self::drain_tracked`]
     /// until it completes or unwinds.
+    #[must_use]
     pub fn spawn_tracked<F>(&self, fut: F) -> bool
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        if self.is_closed() {
-            return false;
-        }
-        self.inner.tracked.spawn(&self.inner.handle, fut);
-        true
+        self.inner.tracked.spawn(&self.inner.handle, fut)
     }
 
     /// Returns the number of currently active tracked async tasks spawned via [`Self::spawn_tracked`].
@@ -151,9 +148,11 @@ impl Executor {
     }
 
     /// Closes the executor, cancelling all queued and active tokens with [`CancelReason::Shutdown`]
-    /// and refusing subsequent [`Self::run`] calls with [`FailureCode::Unavailable`].
+    /// and refusing subsequent [`Self::run`] calls with [`FailureCode::Unavailable`] and
+    /// [`Self::spawn_tracked`] calls with `false`.
     pub fn close(&self) {
         self.inner.closed.store(true, Ordering::Release);
+        self.inner.tracked.close();
         for scheduler in &self.inner.lanes {
             scheduler.close();
         }

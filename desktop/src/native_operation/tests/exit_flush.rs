@@ -100,3 +100,54 @@ fn the_exit_flush_does_not_wait_for_network_or_raster_work() {
     release.send(()).unwrap();
     assert!(drained);
 }
+
+#[test]
+fn the_exit_flush_closes_executor_and_drains_tracked_tasks_after_writes() {
+    let executor = test_executor(2, 1);
+    let (write_release, write_settled, _write_finished) =
+        held_write(&executor, NativeOperationClass::Local);
+    let (tracked_started_tx, tracked_started_rx) = mpsc::sync_channel::<()>(1);
+    let (tracked_release_tx, tracked_release_rx) = tokio::sync::oneshot::channel::<()>();
+    let (tracked_done_tx, tracked_done_rx) = mpsc::sync_channel::<()>(1);
+
+    assert!(executor.spawn_tracked(async move {
+        let _ = tracked_started_tx.send(());
+        let _ = tracked_release_rx.await;
+        let _ = tracked_done_tx.send(());
+    }));
+    tracked_started_rx.recv_timeout(WAIT_TIMEOUT).unwrap();
+
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        let _ = write_release.send(());
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        let _ = tracked_release_tx.send(());
+    });
+
+    let drained = executor.drain_writes_before_exit(WAIT_TIMEOUT);
+
+    assert!(drained);
+    assert!(executor.is_closed());
+    assert!(write_settled.recv_timeout(WAIT_TIMEOUT).unwrap().is_ok());
+    assert!(tracked_done_rx.try_recv().is_ok());
+    assert!(!executor.spawn_tracked(async {}));
+}
+
+#[test]
+fn the_exit_flush_returns_false_when_tracked_task_exceeds_deadline() {
+    let executor = test_executor(2, 1);
+    let (started_tx, started_rx) = mpsc::sync_channel::<()>(1);
+    let (release_tx, release_rx) = tokio::sync::oneshot::channel::<()>();
+
+    assert!(executor.spawn_tracked(async move {
+        let _ = started_tx.send(());
+        let _ = release_rx.await;
+    }));
+    started_rx.recv_timeout(WAIT_TIMEOUT).unwrap();
+
+    let drained = executor.drain_writes_before_exit(Duration::from_millis(30));
+    let _ = release_tx.send(());
+
+    assert!(!drained);
+    assert!(executor.is_closed());
+}

@@ -369,7 +369,10 @@ fn a_dropped_caller_lets_started_work_finish_log_its_settlement_and_free_its_per
         });
         release_tx.send(()).unwrap();
         finished_rx.recv_timeout(WAIT_TIMEOUT).unwrap();
-        wait_until(|| executor.available_admission_for_test(NativeOperationClass::Network) == 1);
+        wait_until(|| {
+            executor.available_admission_for_test(NativeOperationClass::Network) == 1
+                && executor.in_flight_count_for_test() == 0
+        });
     });
 
     let settled = lines_with(&logs, "Native operation settled");

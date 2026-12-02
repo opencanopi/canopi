@@ -289,3 +289,132 @@ async fn spawn_tracked_tracks_completion_panic_drain_and_refuses_after_close() {
     assert!(!ran.load(Ordering::SeqCst));
     assert_eq!(executor.tracked_count(), 0);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn concurrent_spawn_tracked_racing_close_and_drain_never_misses_admitted_task() {
+    use std::sync::atomic::AtomicUsize;
+
+    for _ in 0..25 {
+        let executor = Executor::new(Handle::current());
+        let admitted = Arc::new(AtomicUsize::new(0));
+        let completed = Arc::new(AtomicUsize::new(0));
+        let barrier = Arc::new(tokio::sync::Barrier::new(5));
+
+        let mut spawners = Vec::new();
+        for _ in 0..4 {
+            let exec = executor.clone();
+            let admitted = Arc::clone(&admitted);
+            let completed = Arc::clone(&completed);
+            let barrier = Arc::clone(&barrier);
+            spawners.push(tokio::spawn(async move {
+                barrier.wait().await;
+                for _ in 0..25 {
+                    let completed = Arc::clone(&completed);
+                    if exec.spawn_tracked(async move {
+                        tokio::task::yield_now().await;
+                        completed.fetch_add(1, Ordering::AcqRel);
+                    }) {
+                        admitted.fetch_add(1, Ordering::AcqRel);
+                    }
+                }
+            }));
+        }
+
+        let exec_close = executor.clone();
+        let closer = tokio::spawn(async move {
+            barrier.wait().await;
+            tokio::task::yield_now().await;
+            exec_close.close();
+        });
+
+        for handle in spawners {
+            handle.await.unwrap();
+        }
+        closer.await.unwrap();
+
+        assert!(executor.drain_tracked(Duration::from_secs(2)).await);
+        assert_eq!(executor.tracked_count(), 0);
+        assert_eq!(
+            completed.load(Ordering::Acquire),
+            admitted.load(Ordering::Acquire),
+            "every admitted tracked task must complete before drain_tracked returns true"
+        );
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn unpolled_aborted_tracked_task_on_runtime_drop_wakes_drain_tracked() {
+    let worker_rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let executor = Executor::new(worker_rt.handle().clone());
+
+    // Spawn onto worker_rt without ever polling worker_rt so the future stays unpolled.
+    assert!(executor.spawn_tracked(async {
+        std::future::pending::<()>().await;
+    }));
+    assert_eq!(executor.tracked_count(), 1);
+
+    let drainer = tokio::spawn({
+        let exec = executor.clone();
+        async move { exec.drain_tracked(Duration::from_secs(2)).await }
+    });
+    tokio::task::yield_now().await;
+
+    // Shutting down worker_rt cancels/drops the unpolled task and its TrackedTaskGuard.
+    worker_rt.shutdown_background();
+
+    assert!(drainer.await.unwrap());
+    assert_eq!(executor.tracked_count(), 0);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn multiple_concurrent_drain_tracked_waiters_all_wake_on_completion() {
+    let executor = Executor::new(Handle::current());
+    let (release_tx, release_rx) = oneshot::channel::<()>();
+
+    assert!(executor.spawn_tracked(async move {
+        let _ = release_rx.await;
+    }));
+
+    let d1 = tokio::spawn({
+        let exec = executor.clone();
+        async move { exec.drain_tracked(Duration::from_secs(2)).await }
+    });
+    let d2 = tokio::spawn({
+        let exec = executor.clone();
+        async move { exec.drain_tracked(Duration::from_secs(2)).await }
+    });
+    let d3 = tokio::spawn({
+        let exec = executor.clone();
+        async move { exec.drain_tracked(Duration::from_secs(2)).await }
+    });
+
+    tokio::task::yield_now().await;
+    let _ = release_tx.send(());
+
+    assert!(d1.await.unwrap());
+    assert!(d2.await.unwrap());
+    assert!(d3.await.unwrap());
+    assert_eq!(executor.tracked_count(), 0);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn drain_tracked_with_duration_max_waits_for_completion() {
+    let executor = Executor::new(Handle::current());
+    let (release_tx, release_rx) = oneshot::channel::<()>();
+
+    assert!(executor.spawn_tracked(async move {
+        let _ = release_rx.await;
+    }));
+    let waiter = tokio::spawn({
+        let exec = executor.clone();
+        async move { exec.drain_tracked(Duration::MAX).await }
+    });
+    tokio::task::yield_now().await;
+    let _ = release_tx.send(());
+
+    assert!(waiter.await.unwrap());
+    assert_eq!(executor.tracked_count(), 0);
+}
