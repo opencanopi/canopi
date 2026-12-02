@@ -1094,8 +1094,8 @@ describe('DuckDB-WASM reduced Species Catalog reader', () => {
     expect(searchSql).toContain('ORDER BY CASE')
     expect(searchSql).toContain("WHEN primary_names.normalized_name = 'pomme commune' THEN 0")
     expect(searchSql).toContain("WHEN primary_names.normalized_name LIKE 'pomme commune%' ESCAPE '\\' THEN 1")
-    expect(searchSql).toContain("WHEN primary_names.normalized_name LIKE '%pomme%' ESCAPE '\\'")
-    expect(searchSql).toContain("AND primary_names.normalized_name LIKE '%commune%' ESCAPE '\\'")
+    expect(searchSql).toContain("WHEN (primary_names.normalized_name LIKE 'pomme%' ESCAPE '\\' OR primary_names.normalized_name LIKE '% pomme%' ESCAPE '\\')")
+    expect(searchSql).toContain("AND (primary_names.normalized_name LIKE 'commune%' ESCAPE '\\' OR primary_names.normalized_name LIKE '% commune%' ESCAPE '\\')")
     expect(searchSql).toContain('WHEN matched_names.species_id IS NOT NULL THEN 3')
     expect(searchSql).toContain('matched_names.match_tier')
     expect(searchSql).toContain('s.normalized_canonical_name')
@@ -1152,7 +1152,7 @@ describe('DuckDB-WASM reduced Species Catalog reader', () => {
     const searchSql = queries.at(-1) ?? ''
     expect(searchSql).toContain('ORDER BY CASE')
     for (const token of testCase!.queryTokens) {
-      expect(searchSql).toContain(`LIKE '%${token}%' ESCAPE '\\'`)
+      expect(searchSql).toContain(`LIKE '${token}%' ESCAPE '\\' OR`)
     }
   })
 

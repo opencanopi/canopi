@@ -839,8 +839,8 @@ function speciesProjectionSql({
                display_order,
                ROW_NUMBER() OVER (
                  PARTITION BY species_id
-                 ORDER BY TRY_CAST(display_order AS INTEGER),
-                          CASE WHEN CAST(is_primary AS VARCHAR) IN ('true', '1') THEN 0 ELSE 1 END,
+                 ORDER BY (CASE WHEN CAST(is_primary AS VARCHAR) IN ('true', '1') THEN 0 ELSE 1 END),
+                          TRY_CAST(display_order AS INTEGER),
                           LENGTH(common_name),
                           common_name
                ) AS rank
@@ -859,8 +859,8 @@ function speciesProjectionSql({
                ROW_NUMBER() OVER (
                  PARTITION BY species_id
                  ORDER BY ${matchedNameTier},
-                          TRY_CAST(display_order AS INTEGER),
                           CASE WHEN CAST(is_primary AS VARCHAR) IN ('true', '1') THEN 0 ELSE 1 END,
+                          TRY_CAST(display_order AS INTEGER),
                           LENGTH(common_name),
                           common_name
                ) AS rank
@@ -933,7 +933,7 @@ function speciesOrderBySql(searchText: NormalizedSearchText, sort: SpeciesSearch
   return `ORDER BY CASE
       WHEN ${primaryName} = ${quoteSqlString(searchText.text)} THEN 0
       WHEN ${primaryName} LIKE ${quoteLikePrefixPattern(searchText.text)} ESCAPE '\\' THEN 1
-      WHEN ${allTokenContainsCondition(primaryName, searchText)} THEN 2
+      WHEN ${allTokenWordStartCondition(primaryName, searchText)} THEN 2
       WHEN matched_names.species_id IS NOT NULL THEN 3
       WHEN ${nameMatchCondition('s.normalized_canonical_name', searchText)} THEN 4
       ELSE 5
@@ -950,23 +950,23 @@ function activeSearchNameTierSql(column: string, searchText: NormalizedSearchTex
   return `CASE
     WHEN ${column} = ${quoteSqlString(searchText.text)} THEN 0
     WHEN ${column} LIKE ${quoteLikePrefixPattern(searchText.text)} ESCAPE '\\' THEN 1
-    WHEN ${allTokenContainsCondition(column, searchText)} THEN 2
+    WHEN ${allTokenWordStartCondition(column, searchText)} THEN 2
     ELSE 3
   END`
 }
 
 function nameMatchCondition(column: string, searchText: NormalizedSearchText): string {
-  const containsSearchText = `${column} LIKE ${quoteLikeContainsPattern(searchText.text)} ESCAPE '\\'`
-  if (searchText.tokens.length <= 1) return `(${containsSearchText})`
-  return `(${containsSearchText}
-       OR ${allTokenContainsCondition(column, searchText)})`
+  const phraseWordStart = tokenWordStartCondition(column, searchText.text)
+  return searchText.tokens.length <= 1 ? phraseWordStart : `(${phraseWordStart} OR ${allTokenWordStartCondition(column, searchText)})`
 }
 
-function allTokenContainsCondition(column: string, searchText: NormalizedSearchText): string {
+function allTokenWordStartCondition(column: string, searchText: NormalizedSearchText): string {
   if (searchText.tokens.length === 0) return 'FALSE'
-  return searchText.tokens
-    .map((token) => `${column} LIKE ${quoteLikeContainsPattern(token)} ESCAPE '\\'`)
-    .join(' AND ')
+  return searchText.tokens.map((token) => tokenWordStartCondition(column, token)).join(' AND ')
+}
+
+function tokenWordStartCondition(column: string, token: string): string {
+  return `(${column} LIKE ${quoteLikePrefixPattern(token)} ESCAPE '\\' OR ${column} LIKE ${quoteSqlString(`% ${escapeLikeLiteral(token)}%`)} ESCAPE '\\')`
 }
 
 function supportedFilterPredicateSql(
@@ -1006,10 +1006,6 @@ function stringFilterValues(value: unknown): readonly string[] {
 
 function quoteSqlString(value: string): string {
   return `'${value.split("'").join("''")}'`
-}
-
-function quoteLikeContainsPattern(value: string): string {
-  return quoteSqlString(`%${escapeLikeLiteral(value)}%`)
 }
 
 function quoteLikePrefixPattern(value: string): string {

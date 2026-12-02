@@ -222,6 +222,64 @@ describe('DuckDB-WASM Species Catalog executable SQL', () => {
       await reader.dispose()
     }
   })
+
+  it('canopi-f47t.52.69: Web plant search matches word starts only, like Desktop', async () => {
+    const reader = createDuckDbReducedSpeciesCatalogReader({
+      catalogBaseUrl: new URL('https://cdn.example.test/app/canopi-catalog/'),
+      fetchJson: async () => validWebCatalogManifest(),
+      createDatabase: createExecutableDuckDb,
+    })
+
+    try {
+      const midWord = await reader.searchSpecies({
+        text: 'pple',
+        filters: createEmptySpeciesFilter(),
+        sort: 'Name',
+        cursor: null,
+        locale: 'en',
+        limit: 10,
+        include_total: false,
+      }, new Set())
+      expect(midWord.items).toEqual([])
+
+      const wordStart = await reader.searchSpecies({
+        text: 'app',
+        filters: createEmptySpeciesFilter(),
+        sort: 'Name',
+        cursor: null,
+        locale: 'en',
+        limit: 10,
+        include_total: false,
+      }, new Set())
+      expect(wordStart.items.map((item) => item.canonical_name)).toEqual(['Malus domestica'])
+    } finally {
+      await reader.dispose()
+    }
+  })
+
+  it("canopi-f47t.52.69: Web shows Desktop's display name for the same plant and locale", async () => {
+    const reader = createDuckDbReducedSpeciesCatalogReader({
+      catalogBaseUrl: new URL('https://cdn.example.test/app/canopi-catalog/'),
+      fetchJson: async () => validWebCatalogManifest(),
+      createDatabase: createExecutableDuckDb,
+    })
+
+    try {
+      const page = await reader.searchSpecies({
+        text: 'malus',
+        filters: createEmptySpeciesFilter(),
+        sort: 'Name',
+        cursor: null,
+        locale: 'fr',
+        limit: 10,
+        include_total: false,
+      }, new Set())
+      // Desktop prefers is_primary=1 over a lower display_order non-primary row.
+      expect(page.items[0]?.common_name).toBe('A')
+    } finally {
+      await reader.dispose()
+    }
+  })
 })
 
 /**
