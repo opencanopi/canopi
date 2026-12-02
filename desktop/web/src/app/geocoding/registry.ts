@@ -82,7 +82,7 @@ function parseNominatimForward(data: unknown): GeocodeMatch[] {
 function shouldThrottle(endpoint: string): boolean {
   try {
     return new URL(endpoint).hostname === NOMINATIM_PUBLIC_HOST
-  } catch {
+  } catch { // Unparseable endpoint URL; throttle conservatively.
     return true
   }
 }

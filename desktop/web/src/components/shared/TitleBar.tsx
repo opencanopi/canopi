@@ -23,6 +23,7 @@ import { DesignNameField, visibleDesignName } from './DesignNameField'
 import { SaveStatusLabel } from './SaveStatusLabel'
 import { TitleBarIconButton, WorkspaceTitleBar } from './WorkspaceTitleBar'
 import styles from './WorkspaceTitleBar.module.css'
+import { reportFailure } from '../../failures/report'
 
 /** Desktop title bar: the shared floating bar over the command graph, plus window controls. */
 export function TitleBar() {
@@ -98,5 +99,5 @@ function saveAs(): void {
 }
 
 function logSaveCommandError(error: unknown): void {
-  console.error('Design save command failed:', error)
+  reportFailure(error, { shown: 'none', source: 'title-bar', echo: ['Design save command failed:', error] })
 }

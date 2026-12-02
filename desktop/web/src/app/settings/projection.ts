@@ -231,7 +231,7 @@ async function drainPersistence(projection: ActiveSettingsProjection): Promise<v
       if (!projection.requested) projection.requested = next
       projection.retryBlocked = true
       projection.persistenceError = error
-      console.error('Failed to persist settings:', error)
+      reportFailure(error, { shown: 'none', source: 'settings', echo: ['Failed to persist settings:', error] })
       return
     }
 

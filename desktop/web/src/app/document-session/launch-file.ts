@@ -2,6 +2,7 @@ import { signal } from '@preact/signals'
 import type { FileGrantId, LastOpenHome } from '../../generated/contracts'
 import { openDesignDraft, openDesignFromPath } from './actions'
 import { presentDesignOpenFailure } from './open-failure'
+import { reportFailure } from '../../failures/report'
 
 /**
  * Launch intent and openFrom coordinator (2b-4; contracts §4, 2.1-Q127, 2.1-Q145, 2.1-Q166,
@@ -159,7 +160,7 @@ export function installLaunchFile(source: LaunchFileSource): () => void {
     pulls = pulls.then(async () => {
       if (!disposed) await run()
     }).catch((error: unknown) => {
-      console.error('The launch file could not be taken:', error)
+      reportFailure(error, { shown: 'none', source: 'launch', echo: ['The launch file could not be taken:', error] })
     })
   }
 

@@ -6,6 +6,7 @@ import {
   showRecentDesignInFolder,
 } from '../../ipc/design'
 import type { DesignSummary, RecentDesignPreview } from '../../generated/contracts'
+import { reportFailure } from '../../failures/report'
 
 export interface RecentFilesController {
   recentFiles: Signal<DesignSummary[]>
@@ -66,7 +67,7 @@ export function createRecentFilesController(
     let files: DesignSummary[]
     try {
       files = (await loadRecentFiles()).slice(0, maxItems)
-    } catch {
+    } catch { // Recent files load failed; show empty list.
       if (current()) recentFiles.value = []
       return
     }
@@ -81,7 +82,7 @@ export function createRecentFilesController(
       previews.value = next
     }, (error: unknown) => {
       // The list stays usable with names only.
-      console.warn('Recent Design previews are unavailable:', error)
+      reportFailure(error, { shown: 'none', source: 'recent-files', level: 'warning', echo: ['Recent Design previews are unavailable:', error] })
     })
   }
 
@@ -98,7 +99,7 @@ export function createRecentFilesController(
       await revealInFolder(path)
     } catch (error) {
       // The host's message may name the path; it stays in the log, never on the page.
-      console.warn('Show in folder failed:', error)
+      reportFailure(error, { shown: 'none', source: 'recent-files', level: 'warning', echo: ['Show in folder failed:', error] })
       if (!disposed) revealFailure.value = { id: ++nextRevealFailure }
     }
   }

@@ -415,7 +415,7 @@ function canCreateWebGL2Context(): boolean {
     const context = document.createElement('canvas').getContext('webgl2')
     context?.getExtension('WEBGL_lose_context')?.loseContext()
     return context != null
-  } catch {
+  } catch { // WebGL2 probe threw; report WebGL2 unavailable.
     return false
   }
 }

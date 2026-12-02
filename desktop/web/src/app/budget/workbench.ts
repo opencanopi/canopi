@@ -23,6 +23,7 @@ import { useMapSelectionSpecies } from '../plant-finder/selection'
 import { usePlantFinder } from '../plant-finder/use-plant-finder'
 import { exportBudgetCsv } from './export'
 import { budgetPriceRequest } from './price-request'
+import { reportFailure } from '../../failures/report'
 import {
   budgetCurrencySymbol,
   formatBudgetCurrency,
@@ -279,7 +280,7 @@ export function useBudgetItemWorkbench(): BudgetItemWorkbench {
       ) return
       exportPending.value = false
       exportFailed.value = true
-      console.error('Budget export failed:', error)
+      reportFailure(error, { shown: 'none', source: 'budget', echo: ['Budget export failed:', error] })
     }
   }, [currency, designName, exportFailed, exportPending, projection])
 

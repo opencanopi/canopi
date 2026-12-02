@@ -135,7 +135,7 @@ export function parseSavedObjectStampPayload(raw: string): SavedObjectStampPaylo
 
   try {
     return normalizeSavedObjectStampPayload(JSON.parse(raw))
-  } catch {
+  } catch { // Malformed stamp payload JSON is ignored as null.
     return null
   }
 }

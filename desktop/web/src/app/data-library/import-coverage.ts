@@ -2,6 +2,7 @@ import { currentCanvasQuerySurface, getCurrentCanvasSession } from '../../canvas
 import { createSessionPlane } from '../../geo/session-plane'
 import { editionPorts } from '../../platform/edition-ports'
 import type { GeoPoint } from '../../types/design'
+import { reportFailure } from '../../failures/report'
 
 /** WGS84 `[west, south, east, north]`. */
 export type GroundBox = readonly [number, number, number, number]
@@ -79,7 +80,7 @@ export async function checkImportCoverage(paths: readonly string[]): Promise<Imp
     const coverage = await editionPorts().dataLibrary.importCoverage(paths)
     return coverage.bounds ? compareCoverage(coverage.bounds, design) : null
   } catch (error) {
-    console.warn('The import coverage check is unavailable:', error)
+    reportFailure(error, { shown: 'none', source: 'data-library', level: 'warning', echo: ['The import coverage check is unavailable:', error] })
     return null
   }
 }

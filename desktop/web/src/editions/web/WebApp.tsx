@@ -26,6 +26,7 @@ import { WebWorkspace } from "./WebWorkspace";
 import { createBrowserGeoJsonWorkflow } from "./browser-geojson";
 import { currentCanvasSession } from "../../canvas/session";
 import type { GeoJsonWorkflow } from "../../app/geojson/workflow";
+import { reportFailure } from '../../failures/report'
 import {
   createWebShellCommands,
   designRevertAvailable,
@@ -141,5 +142,5 @@ export function WebApp({
 }
 
 function logWebAppCommandError(error: unknown): void {
-  console.error("Browser Web App command failed:", error);
+  reportFailure(error, { shown: "none", source: "web-app", echo: ["Browser Web App command failed:", error] });
 }

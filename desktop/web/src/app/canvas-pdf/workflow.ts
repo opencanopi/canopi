@@ -132,7 +132,7 @@ export function createPdfWorkflow(deps: PdfWorkflowDependencies) {
     if (disposed || !open.peek() || state.peek().status === 'delivering') return
     stop()
     let next: PdfCapture | null
-    try { next = deps.capture() } catch {
+    try { next = deps.capture() } catch { // Canvas capture failed; surfaced inline via prepare-failed.
       state.value = { status: 'error', error: 'prepare-failed', result: null }; return
     }
     if (!next) { state.value = { status: 'error', error: 'canvas-busy', result: null }; return }
@@ -351,7 +351,7 @@ export function createPdfWorkflow(deps: PdfWorkflowDependencies) {
         return
       }
       state.value = { ...snapshot, status: outcome === 'cancelled' ? 'ready' : outcome, error: null }
-    } catch {
+    } catch { // PDF delivery failed; surfaced inline via delivery-failed.
       if (disposed || ticket !== generation || !source.isCurrent()) return
       state.value = { ...snapshot, status: 'error', error: 'delivery-failed' }
     } finally { if (controller === abort) controller = null }
@@ -378,7 +378,7 @@ async function resolvePrintIdentities(deps: PdfWorkflowDependencies, names: read
   })
   aborted.catch(() => {})
   const bounded = <T>(lookup: () => Promise<T>, fallback: T) =>
-    Promise.race([(async () => { try { return await lookup() } catch { return fallback } })(), expired.then(() => fallback), aborted])
+    Promise.race([(async () => { try { return await lookup() } catch { /* Optional lookup failed; fall back to default. */ return fallback } })(), expired.then(() => fallback), aborted])
   try {
     const [display, catalogHabits] = await Promise.all([
       bounded(() => deps.resolveDisplayNames(names, locale), NO_DISPLAY_NAMES),

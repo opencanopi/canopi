@@ -78,7 +78,7 @@ export async function readStoryImageFile(
     const prefix = `data:${image.type};base64,`
     if (!src.startsWith(prefix) || embeddedImageBytes(src) !== image.size) return { ok: false, problem: 'unreadable', bytes }
     return image === file ? { ok: true, src, bytes } : { ok: true, src, bytes: image.size, resizedFrom: bytes }
-  } catch {
+  } catch { // Image read or encode failed; surfaced as unreadable problem.
     return { ok: false, problem: 'unreadable', bytes }
   }
 }
@@ -92,7 +92,7 @@ async function shrinkImage(file: Blob, decoder: StoryImageDecoder): Promise<Blob
   let decoded: DecodedStoryImage | null
   try {
     decoded = await decoder.decode(file)
-  } catch {
+  } catch { // Image decode failed; surfaced as unreadable below.
     decoded = null
   }
   if (!decoded || decoded.width < 1 || decoded.height < 1) return 'unreadable'
@@ -115,7 +115,7 @@ async function shrinkImage(file: Blob, decoder: StoryImageDecoder): Promise<Blob
       }
     }
     return 'tooLarge'
-  } catch {
+  } catch { // Image resize failed; surfaced as unreadable.
     return 'unreadable'
   } finally {
     image.close()

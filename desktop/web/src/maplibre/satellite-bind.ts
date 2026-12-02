@@ -110,7 +110,7 @@ export function mapStyleReadiness(
     if (typeof loaded === 'boolean') return loaded
     try {
       return map.isStyleLoaded() === true
-    } catch {
+    } catch { // Map instance disposed or style unavailable; treat as unloaded.
       return false
     }
   }

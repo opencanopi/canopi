@@ -179,7 +179,7 @@ function spokenText(button: HTMLElement): string {
 function focusVisible(button: HTMLElement): boolean {
   try {
     return button.matches(':focus-visible')
-  } catch {
+  } catch { // :focus-visible selector unsupported; fall back to :focus.
     return button.matches(':focus')
   }
 }

@@ -232,7 +232,7 @@ export function createPlantSearchSession({
       : invokeSupersession()
     supersessionPending = true
     const completion = operation.catch((caught) => {
-      console.error('Failed to supersede active Species Search', caught)
+      reportFailure(caught, { shown: 'none', source: 'plant-catalog', echo: ['Failed to supersede active Species Search', caught] })
     })
     supersessionTail = completion
     void completion.finally(() => {
@@ -452,12 +452,7 @@ export function createPlantSearchSession({
       const returnedFields = new Set(options.map((option) => option.field))
       const missingFields = uncached.filter((field) => !returnedFields.has(field))
       if (missingFields.length > 0) {
-        console.error('Dynamic filter options missing from IPC response', {
-          locale: currentLocale,
-          requested: uncached,
-          returned: [...returnedFields],
-          missing: missingFields,
-        })
+        reportFailure(new Error('Dynamic filter options missing from IPC response'), { shown: 'inline', source: 'plant-catalog', echo: ['Dynamic filter options missing from IPC response', { locale: currentLocale, requested: uncached, returned: [...returnedFields], missing: missingFields }] })
         for (const field of missingFields) {
           updatedErrors[field] = DYNAMIC_OPTIONS_BACKEND_MISMATCH_ERROR
         }

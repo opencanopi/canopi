@@ -11,6 +11,7 @@ import {
 } from '../../web/browser-draft-persistence'
 import type { BrowserDraftSummary } from '../../web/browser-app-data'
 import { presentBrowserDraftDownloadFailure } from '../../web/browser-notices'
+import { reportFailure } from '../../failures/report'
 import {
   deleteWebDraft,
   downloadWebDraft,
@@ -114,5 +115,5 @@ export function WebWelcomeScreen({
 }
 
 function logWebWelcomeError(error: unknown): void {
-  console.error('Web welcome screen action failed:', error)
+  reportFailure(error, { shown: 'none', source: 'welcome', echo: ['Web welcome screen action failed:', error] })
 }

@@ -12,7 +12,7 @@ function readCachedTheme(): "light" | "dark" | null {
   try {
     const cached = localStorage.getItem("canopi:first-paint-theme");
     return cached === "light" || cached === "dark" ? cached : null;
-  } catch {
+  } catch { // localStorage unavailable; fall back to default theme.
     return null;
   }
 }

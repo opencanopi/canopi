@@ -284,7 +284,7 @@ export function parseDesignGeoJson(text: string, options: GeoJsonDecodeOptions =
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
-  } catch {
+  } catch { // Re-thrown as typed GeoJsonImportError(invalid_json).
     throw new GeoJsonImportError('invalid_json')
   }
   return decodeDesignGeoJson(parsed, options)

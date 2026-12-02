@@ -1144,7 +1144,7 @@ function stringArray(value: unknown): string[] {
       if (Array.isArray(parsed)) {
         return parsed.filter((entry): entry is string => typeof entry === 'string')
       }
-    } catch {
+    } catch { // Non-JSON string column value; fall back to empty list.
       return []
     }
   }

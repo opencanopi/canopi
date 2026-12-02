@@ -13,6 +13,7 @@ import { openProblemReportDialog } from '../../app/problem-report/submission'
 import { formatShortcut } from '../../app/shell-commands/shortcut-text'
 import { StartScreen } from './StartScreen'
 import { SlotToast } from './ToastSlot'
+import { reportFailure } from '../../failures/report'
 
 /** Desktop start screen: recent Design files and Design Drafts from app data. */
 export function WelcomeScreen() {
@@ -93,5 +94,5 @@ export function WelcomeScreen() {
 }
 
 function logWelcomeError(error: unknown): void {
-  console.error('Welcome screen command failed:', error)
+  reportFailure(error, { shown: 'none', source: 'welcome', echo: ['Welcome screen command failed:', error] })
 }
