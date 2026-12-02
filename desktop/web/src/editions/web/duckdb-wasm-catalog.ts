@@ -548,8 +548,8 @@ class DuckDbParquetReducedSpeciesCatalogReader implements ReducedSpeciesCatalogR
       )
       SELECT common_name
       FROM web_species_detail_names
-      ORDER BY numeric_display_order,
-               primary_order,
+      ORDER BY primary_order,
+               numeric_display_order,
                LENGTH(common_name),
                common_name
     `)
