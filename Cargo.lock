@@ -514,6 +514,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "canopi-library"
+version = "2.1.0-beta.4"
+dependencies = [
+ "canopi-support",
+ "canopi-types",
+ "rusqlite",
+ "serde",
+ "tempfile",
+]
+
+[[package]]
 name = "canopi-redact"
 version = "2.1.0-beta.4"
 dependencies = [

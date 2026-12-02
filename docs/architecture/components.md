@@ -252,6 +252,7 @@ flowchart LR
   canopi_support["canopi-support: durable files, executor, time"]
   canopi_format
   canopi_search_text["canopi-search-text: search normalisation"]
+  canopi_library["canopi-library: Data library"]
   bindings_gen["bindings-gen: emitter"]
   canopi_desktop --> canopi_types
   canopi_desktop --> canopi_redact
@@ -260,6 +261,8 @@ flowchart LR
   canopi_desktop --> canopi_search_text
   canopi_format --> canopi_types
   canopi_support --> canopi_types
+  canopi_library --> canopi_types
+  canopi_library --> canopi_support
   canopi_types --> canopi_redact
   canopi_format_wasm --> canopi_types
   canopi_format_wasm --> canopi_format
@@ -282,7 +285,7 @@ flowchart BT
   st["canopi-search-text: search normalisation"]
   sup["canopi-support: durable files, hash, fs_space"]
   veg["canopi-vegetation (2.1): crown algorithms, roadmap"]:::target
-  lib["canopi-library (2.1): Data library, owner library repository"]:::target
+  lib["canopi-library: Data library, owner library repository"]
   cat["canopi-catalog (2.1): plant DB and search (E1 outcome B)"]:::target
   store["canopi-store (2.1): user DB, Drafts, Design files"]:::target
   desk["canopi-desktop: shell, commands table, host, composition"]

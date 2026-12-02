@@ -1,0 +1,15 @@
+//! Data library crate (ADR 0023, ADR 0026; `2.1-M4`, `2.1-M21`, `2.1-M474`).
+//!
+//! Internal layering order (strictly acyclic):
+//! `leaves` (`error`, `grid`, `kinds`, `lineage`, `names`) < `repository`.
+//!
+//! - `catalogue` feature: portable leaves and SQLite repository (builds for `wasm32-unknown-unknown`).
+//! - `native` feature (default): adds durable copy/swap migration over `canopi-support`.
+//! - No Tauri dependency; all SQL lives exclusively in [`repository`].
+
+pub mod error;
+pub mod grid;
+pub mod kinds;
+pub mod lineage;
+pub mod names;
+pub mod repository;
