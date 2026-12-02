@@ -7,6 +7,8 @@
 //! - `native` feature (default): adds durable copy/swap migration over `canopi-support`.
 //! - No Tauri dependency; all SQL lives exclusively in [`repository`].
 
+pub mod crs_advice;
+pub mod engines;
 pub mod error;
 pub mod grid;
 pub mod kinds;

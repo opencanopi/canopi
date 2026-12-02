@@ -61,6 +61,8 @@ canopi-redact = { path = "../canopi-redact" }
 canopi-support = { path = "../canopi-support" }
 # The `.canopi` format crate: its schema walker admits the v9 decode, its read admission a newer file (Step 2.0.4).
 canopi-format = { path = "../canopi-format" }
+# Data library crate: leaves, windowed terrain engines, repository, and v25->v26 migration (ADR 0023, 2.1-M4).
+canopi-library = { path = "../canopi-library" }
 # Pure-Rust search text normaliser with Unicode and kana folding (ADR 0023, 2.1-Q51).
 canopi-search-text = { path = "../canopi-search-text" }
 sha2 = "0.10"

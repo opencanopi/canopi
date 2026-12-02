@@ -35,26 +35,17 @@ impl RasterGrid {
     /// alignment on the same CRS; extents may differ. Transforming foreign
     /// grids onto a layer grid is a later-slice operation.
     pub fn compatible(&self, other: &RasterGrid) -> Result<(), String> {
-        let (aw, ah) = self.pixel_size();
-        let (bw, bh) = other.pixel_size();
-        if (aw - bw).abs() > 1e-9 || (ah - bh).abs() > 1e-9 {
-            return Err(format!(
-                "pixel size differs: layer {aw}x{ah} vs source {bw}x{bh}"
-            ));
-        }
-        if self.geotransform[2] != other.geotransform[2]
-            || self.geotransform[4] != other.geotransform[4]
-        {
-            return Err("raster rotation differs from the layer grid".to_string());
-        }
-        let dx = other.geotransform[0] - self.geotransform[0];
-        let dy = other.geotransform[3] - self.geotransform[3];
-        let snap_x = dx / aw;
-        let snap_y = dy / (-ah);
-        if (snap_x - snap_x.round()).abs() > 1e-6 || (snap_y - snap_y.round()).abs() > 1e-6 {
-            return Err("source grid is not aligned to the layer grid".to_string());
-        }
-        Ok(())
+        let a = canopi_library::grid::RasterGrid {
+            width: self.width,
+            height: self.height,
+            geotransform: self.geotransform,
+        };
+        let b = canopi_library::grid::RasterGrid {
+            width: other.width,
+            height: other.height,
+            geotransform: other.geotransform,
+        };
+        a.check_compatible(&b).map_err(|e| e.to_string())
     }
 }
 

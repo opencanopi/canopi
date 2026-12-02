@@ -362,6 +362,18 @@ pub fn migrate_file_v25_to_v26(path: &std::path::Path) -> Result<(), LibraryFail
     let parent = path.parent().ok_or_else(|| LibraryFailure::Io {
         reason: "catalogue path has no parent directory".to_string(),
     })?;
+    let wal_path = std::path::PathBuf::from(format!("{}-wal", path.display()));
+    let shm_path = std::path::PathBuf::from(format!("{}-shm", path.display()));
+
+    // Checkpoint any live WAL frames into the main DB file before copying so the
+    // copy sees the latest committed v25 state (review note #46).
+    if wal_path.exists() {
+        let src_conn = Connection::open(path).map_err(|e| LibraryFailure::Sqlite {
+            reason: format!("failed to open v25 catalogue for WAL checkpoint: {e}"),
+        })?;
+        let _ = src_conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+    }
+
     let staging = parent.join(format!(
         ".{}.v26-migrate.tmp",
         path.file_name()
@@ -420,5 +432,7 @@ pub fn migrate_file_v25_to_v26(path: &std::path::Path) -> Result<(), LibraryFail
     .map_err(|e| LibraryFailure::Io {
         reason: format!("failed to swap verified v26 catalogue into place: {e}"),
     })?;
+    let _ = std::fs::remove_file(&wal_path);
+    let _ = std::fs::remove_file(&shm_path);
     Ok(())
 }
