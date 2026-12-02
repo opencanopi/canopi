@@ -11,6 +11,7 @@ import { currentDesign } from '../document-session/store'
 import { mapLayers } from '../settings/state'
 import { currentPlantDisplay } from '../plant-display/state'
 import { savedViewZoom } from '../../canvas/saved-view-framing'
+import { foldShownSiteDataEntries } from '../../utils/site-data-visibility'
 import { composeSavedView } from './model'
 
 /** The views of the open Design, in saved order. */
@@ -58,12 +59,11 @@ export function captureCurrentView({ id, name, title = '' }: {
 }
 
 /**
- * Site data entries with their effective visibility: the stored own eye and
- * Site data eye folded as the presentation join folds them
- * (`readLidarPresentation`'s `shown`), which shared Web code may not import.
+ * Site data entries with their effective visibility through the one shared
+ * `foldShownSiteDataEntries` fold (2.1-Q45).
  */
 function shownSiteData(section: CanopiFile['site_data']): { id: string; visible: boolean }[] {
-  return section ? section.entries.map((entry) => ({ id: entry.id, visible: entry.visible && section.visible })) : []
+  return foldShownSiteDataEntries(section).map(({ entry, shown }) => ({ id: entry.id, visible: shown }))
 }
 
 /**

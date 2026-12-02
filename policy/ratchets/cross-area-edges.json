@@ -262,10 +262,6 @@
     "app/contracts -> generated": {
       "count": 1
     },
-    "app/data-library -> app/analyses": {
-      "count": 1,
-      "bead": "canopi-f47t.52.65"
-    },
     "app/data-library -> app/design-edit": {
       "count": 1
     },
