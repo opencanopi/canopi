@@ -3,7 +3,12 @@
 // written, moved aside or removed, whatever they hold.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { readSettingsRecord, readSpeciesListRecord, type BrowserStorage } from './browser-record'
+import {
+  readSettingsRecord,
+  readSpeciesListRecord,
+  writeSettingsRecord,
+  type BrowserStorage,
+} from './browser-record'
 
 interface FrozenRecord {
   readonly key: string
@@ -87,5 +92,42 @@ describe('browser records: the 2.1 settings and species-list records, read only'
     const store = storage({ [SPECIES.key]: JSON.stringify({ version: 1, recently_viewed: { 'Malus domestica': '2026-12-01T10:00:00.000Z' } }) })
     expect(readSpeciesListRecord(store)).toEqual({ state: 'current', record: { version: 1, favorites: [], recently_viewed: [] } })
     expect(store.writes).toEqual([])
+  })
+})
+
+describe('browser records: quota mapping on writeSettingsRecord', () => {
+  it('maps QuotaExceededError (Chromium, WebKit, Firefox) to quota_refused{store: "settings"}', () => {
+    for (const quotaError of [
+      Object.assign(new Error('quota'), { name: 'QuotaExceededError' }),
+      Object.assign(new Error('quota'), { name: 'NS_ERROR_DOM_QUOTA_REACHED' }),
+      Object.assign(new Error('quota'), { code: 22 }),
+      Object.assign(new Error('quota'), { code: 1014 }),
+    ]) {
+      const full: BrowserStorage = {
+        getItem: () => null,
+        setItem: () => { throw quotaError },
+        removeItem: () => {},
+      }
+      let caught: unknown
+      try {
+        writeSettingsRecord(full, { locale: 'en' })
+      } catch (error) {
+        caught = error
+      }
+      expect(caught).toBeInstanceOf(Error)
+      expect((caught as { name?: string; kind?: string; store?: string }).name).toBe('QuotaRefusedError')
+      expect((caught as { kind?: string }).kind).toBe('quota_refused')
+      expect((caught as { store?: string }).store).toBe('settings')
+    }
+  })
+
+  it('rethrows non-quota storage errors unchanged', () => {
+    const securityError = Object.assign(new Error('denied'), { name: 'SecurityError' })
+    const denied: BrowserStorage = {
+      getItem: () => null,
+      setItem: () => { throw securityError },
+      removeItem: () => {},
+    }
+    expect(() => writeSettingsRecord(denied, { locale: 'en' })).toThrow(securityError)
   })
 })

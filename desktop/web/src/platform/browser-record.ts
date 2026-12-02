@@ -1,9 +1,7 @@
 // platform/browser-record.ts: Owner of browser Web Storage records (`web-storage-only-in-adapters`, ADR 0028,
-// contracts §11 "Browser records", §18 F10; Step 2.0.4 R3, finding F8; canopi-f47t.52.272). Invariant: raw
+// contracts §11 "Browser records", §18 F10; Step 2.0.4 R3 & Phase 3 N2; canopi-f47t.52.272). Invariant: raw
 // `localStorage` and `sessionStorage` access belongs here (outside the named theme/pending-write exceptions); its reads
-// take the `BrowserStorage` their caller passes and hold the read half of the 2.1 records (settings record 2 and
-// species-list record 1, each under its own 2.1 key; 2.1-M486, 2.1-Q320). The frozen keys and versions stay private
-// until a consumer imports them; the record runner, quota mapping and `storage`-event change come with the write half.
+// and writes take the `BrowserStorage` their caller passes and map `QuotaExceededError` to `quota_refused{store}`.
 
 import { admitStoreVersion, type StoreFloor } from '../generated/store-chain'
 import { requireStoreFloor } from './store-chain'
@@ -56,9 +54,46 @@ export function readSettingsRecord(storage: BrowserStorage): RecordRead<Settings
   return readVersioned(storage, requireStoreFloor('settings'), SETTINGS_RECORD_KEY, (value, version) => ({ ...value, version }))
 }
 
+/** Thrown when Web Storage rejects a write with `QuotaExceededError` (contracts §11 `quota_refused{store}`). */
+class QuotaRefusedError extends Error {
+  readonly kind = 'quota_refused' as const
+  readonly store: string
+
+  constructor(store: string, cause?: unknown) {
+    super(`Browser storage quota exceeded for store "${store}"`, cause !== undefined ? { cause } : undefined)
+    this.name = 'QuotaRefusedError'
+    this.store = store
+  }
+}
+
+/** True when `error` is a browser `QuotaExceededError` (Chromium, WebKit, Firefox). */
+function isQuotaExceededError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const { name, code } = error as { name?: unknown; code?: unknown }
+  return name === 'QuotaExceededError'
+    || name === 'NS_ERROR_DOM_QUOTA_REACHED'
+    || code === 22
+    || code === 1014
+}
+
+/** Writes a JSON payload to Web Storage, mapping `QuotaExceededError` to `QuotaRefusedError`. */
+function writeStorageItem(storage: BrowserStorage, key: string, store: string, payload: string): void {
+  try {
+    storage.setItem(key, payload)
+  } catch (error) {
+    if (isQuotaExceededError(error)) throw new QuotaRefusedError(store, error)
+    throw error
+  }
+}
+
 /** Writes the 2.1 settings record (version 2) under its dedicated v4 key (ADR 0026, 2.1-Q83). */
 export function writeSettingsRecord(storage: BrowserStorage, record: Readonly<Record<string, unknown>>): void {
-  storage.setItem(SETTINGS_RECORD_KEY, JSON.stringify({ ...record, version: requireStoreFloor('settings').current }))
+  writeStorageItem(
+    storage,
+    SETTINGS_RECORD_KEY,
+    'settings',
+    JSON.stringify({ ...record, version: requireStoreFloor('settings').current }),
+  )
 }
 
 /** Reads the 2.1 species-list record; writes nothing. */
