@@ -2137,6 +2137,7 @@
     "collapse": "{{name}}を折りたたむ",
     "missing": "見つかりません",
     "noData": "データなし",
+    "readFailed": "読み取れませんでした",
     "missingReason": {
       "not-in-library": "このコンピューターのデータライブラリにありません",
       "needs-newer-canopi": "データライブラリには新しい Canopi が必要です",

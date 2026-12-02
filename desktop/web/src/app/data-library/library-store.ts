@@ -298,6 +298,13 @@ export function isMissing(item: Pick<LidarPresentationItem, 'availability'>): bo
   return item.availability !== 'present' && item.availability !== 'loading'
 }
 
+/** Whether a presentation entry is shown, present, ready and aimed at a generation, so its values can be sampled. */
+export function isReadableSiteDataItem<T extends Pick<LidarPresentationItem, 'shown' | 'availability' | 'state' | 'generationId'>>(
+  item: T,
+): item is T & { readonly generationId: string } {
+  return item.shown && item.availability === 'present' && item.state === 'Ready' && item.generationId !== null
+}
+
 /** Why an entry the library does not list is missing, from how the library opened. */
 function absentAvailability(library: LibrarySnapshot | null, status: LibraryOpenKind): LidarAvailability {
   if (status.kind === 'unavailable' || status.kind === 'set_aside_damaged') return 'library-unopened'

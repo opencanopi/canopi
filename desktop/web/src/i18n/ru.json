@@ -2137,6 +2137,7 @@
     "collapse": "Свернуть {{name}}",
     "missing": "Отсутствует",
     "noData": "Нет данных",
+    "readFailed": "Не удалось прочитать",
     "missingReason": {
       "not-in-library": "Нет в Библиотеке данных на этом компьютере",
       "needs-newer-canopi": "Библиотеке данных нужна более новая версия Canopi",

@@ -25,7 +25,7 @@ import { armCanvasTool } from '../keyboard/arming'
 import { selectPanel, sidePanel } from '../shell/state'
 import { profileRole, type ProfileRole } from './item-types'
 import { lidarFailureMessage } from './lidar-failures'
-import { lidarLibrary, readCurrentLidarPresentation, type LidarPresentationItem } from './library-store'
+import { isReadableSiteDataItem, lidarLibrary, readCurrentLidarPresentation, type LidarPresentationItem } from './library-store'
 import { siteSampler, type SiteSampler } from './sampler'
 import { profileLine, setProfileLine } from './site-transients'
 import type { LocaleKey } from '../../generated/locale-keys'
@@ -111,7 +111,7 @@ function profileCurveSources(
   const resolutions = new Map((library?.items ?? []).map((item) => [item.id, item.resolution_m]))
   return items.flatMap((item): ProfileCurveSource[] => {
     const role = item.itemType ? profileRole(item.itemType) : null
-    if (!item.shown || item.availability !== 'present' || item.state !== 'Ready' || !item.generationId || !role) return []
+    if (!isReadableSiteDataItem(item) || !role) return []
     return [{
       id: item.id,
       kind: item.kind,

@@ -2137,6 +2137,7 @@
     "collapse": "Contraer {{name}}",
     "missing": "Falta",
     "noData": "Sin datos",
+    "readFailed": "No se pudo leer",
     "missingReason": {
       "not-in-library": "No está en la Biblioteca de datos de este equipo",
       "needs-newer-canopi": "La Biblioteca de datos necesita un Canopi más reciente",

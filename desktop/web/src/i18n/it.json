@@ -2137,6 +2137,7 @@
     "collapse": "Comprimi {{name}}",
     "missing": "Mancante",
     "noData": "Nessun dato",
+    "readFailed": "Lettura non riuscita",
     "missingReason": {
       "not-in-library": "Non presente nella Libreria dati di questo computer",
       "needs-newer-canopi": "La Libreria dati richiede un Canopi più recente",

@@ -123,10 +123,10 @@ function trailing(id: string): string {
   return row(id).querySelector('[data-trailing]')?.textContent ?? ''
 }
 
-function values(entries: Record<string, number | null>, at: 'pointer' | 'pin' = 'pointer'): void {
+function values(entries: Record<string, number | null | 'read-failed'>, at: 'pointer' | 'pin' = 'pointer'): void {
   (pending.values as Signal<unknown>).value = {
     at,
-    rows: new Map(Object.entries(entries).map(([id, value]) => [id, value === null ? { kind: 'no-data' } : { kind: 'value', value }])),
+    rows: new Map(Object.entries(entries).map(([id, value]) => [id, value === null ? { kind: 'no-data' } : value === 'read-failed' ? { kind: 'read-failed' } : { kind: 'value', value }])),
   }
 }
 
@@ -347,11 +347,9 @@ describe('the Site data panel', () => {
     expect(row('ground').textContent).toContain('The Data library couldn’t be opened. Restart Canopi.')
   })
 
-  it('ends each shown, ready row with its value under the pointer, "—" off the data, and nothing on hidden rows', () => {
+  it('ends each shown, ready row with its value under the pointer, "—" off the data, Couldn’t read on ReadFailed (canopi-eon8.11), and nothing on hidden rows', () => {
     setDesign([
-      { kind: 'Source', id: 'a', order: 0 },
-      { kind: 'Source', id: 'b', order: 1, visible: false },
-      { kind: 'Derived', id: 's', order: 2 },
+      { kind: 'Source', id: 'a', order: 0 }, { kind: 'Source', id: 'b', order: 1, visible: false }, { kind: 'Derived', id: 's', order: 2 },
     ])
     values({ a: 312.456, b: 3, s: null })
     mount()
@@ -359,6 +357,8 @@ describe('the Site data panel', () => {
     expect(trailing('b')).toBe('')
     expect(trailing('s')).toBe('—')
     expect(row('s').querySelector('[data-trailing]')?.getAttribute('aria-label')).toBe('No data')
+    void act(() => { values({ a: 'read-failed', s: 12.3 }, 'pin') })
+    expect(trailing('a')).toBe('Couldn’t read')
   })
 
   it('marks an out-of-date result with Refresh, says why when opened, and shows a refresh in progress', async () => {

@@ -2137,6 +2137,7 @@
     "collapse": "Collapse {{name}}",
     "missing": "Missing",
     "noData": "No data",
+    "readFailed": "Couldn’t read",
     "missingReason": {
       "not-in-library": "Not in this computer’s Data library",
       "needs-newer-canopi": "The Data library needs a newer Canopi",

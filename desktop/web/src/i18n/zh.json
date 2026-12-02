@@ -2137,6 +2137,7 @@
     "collapse": "折叠{{name}}",
     "missing": "缺失",
     "noData": "无数据",
+    "readFailed": "无法读取",
     "missingReason": {
       "not-in-library": "不在这台电脑的数据资料库中",
       "needs-newer-canopi": "数据资料库需要更新版本的 Canopi",

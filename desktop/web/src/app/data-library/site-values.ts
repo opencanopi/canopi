@@ -12,15 +12,16 @@ import type { LidarSampleTarget } from '../../generated/contracts'
 import type { GeoPoint } from '../../types/design'
 import { sidePanel } from '../shell/state'
 import { siteDataLines } from './analysis-groups'
-import { readCurrentLidarPresentation } from './library-store'
+import { isReadableSiteDataItem, readCurrentLidarPresentation } from './library-store'
 import { referenceRows } from './reference-tree'
 import { siteSampler } from './sampler'
 import { pin, setPin } from './site-transients'
 
-/** One row's value: a number in the item's own units, or no data at that point. */
+/** One row's value: a number in the item's own units, no data at that point, or a failed read. */
 export type SiteRowValue =
   | { readonly kind: 'value'; readonly value: number }
   | { readonly kind: 'no-data' }
+  | { readonly kind: 'read-failed' }
 
 /** The values the rows show, by entry id, and where they were read; a row with no entry shows no value. */
 export interface SiteValues {
@@ -112,7 +113,7 @@ effect(() => {
   // together), as SiteData.tsx draws its lines.
   const rows = siteDataLines(referenceRows(readCurrentLidarPresentation()))
     .flatMap((line) => (line.kind === 'item' ? [line.row] : []))
-    .filter((item) => item.shown && item.availability === 'present' && item.state === 'Ready' && item.generationId !== null)
+    .filter(isReadableSiteDataItem)
   if (!point || rows.length === 0) {
     stopReading()
     return
@@ -120,7 +121,7 @@ effect(() => {
   const targets: LidarSampleTarget[] = rows.map((row) => ({
     kind: row.kind,
     entity_id: row.id,
-    expected_generation_id: row.generationId!,
+    expected_generation_id: row.generationId,
   }))
   const key = JSON.stringify([at, point.lon, point.lat, targets])
   if (key === askedKey) return
@@ -141,6 +142,8 @@ effect(() => {
       if ('Values' in answer) {
         const value = answer.Values.values[0]
         merged.set(id, value === null || value === undefined ? { kind: 'no-data' } : { kind: 'value', value })
+      } else if (answer.Unavailable.reason === 'ReadFailed') {
+        merged.set(id, { kind: 'read-failed' })
       } else {
         // A moved or missing head shows no value; the next snapshot re-aims the row.
         merged.delete(id)

@@ -501,6 +501,9 @@ function Trailing({ row }: { readonly row: LidarPresentationItem }) {
   if (display?.state === 'Preparing') return <span className={`${styles.trailing} ${styles.muted}`} data-trailing>{t('canvas.lidar.library.preparing')}</span>
   const value = siteValues.value?.rows.get(row.id)
   if (!value) return <span className={styles.trailing} data-trailing />
+  if (value.kind === 'read-failed') {
+    return <span className={`${styles.trailing} ${styles.warning}`} data-trailing>{t('siteData.readFailed')}</span>
+  }
   if (value.kind === 'no-data') {
     return <span className={`${styles.trailing} ${styles.muted}`} data-trailing role="img" aria-label={t('siteData.noData')}>—</span>
   }

@@ -2137,6 +2137,7 @@
     "collapse": "{{name}} samenvouwen",
     "missing": "Ontbreekt",
     "noData": "Geen data",
+    "readFailed": "Kon niet lezen",
     "missingReason": {
       "not-in-library": "Niet in de Databibliotheek van deze computer",
       "needs-newer-canopi": "De Databibliotheek vereist een nieuwere Canopi",
