@@ -1,0 +1,26 @@
+[package]
+name = "canopi-library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# Data library crate (ADR 0023, ADR 0026; 2.1-M4, 2.1-M21, 2.1-M474):
+# internal order: leaves (grid, kinds, lineage, names) < engines < repository < extensions < jobs < facade.
+# No Tauri dependency; `catalogue` feature builds for wasm32-unknown-unknown.
+[features]
+default = ["native"]
+catalogue = []
+native = ["catalogue", "dep:canopi-support"]
+
+[dependencies]
+canopi-support = { path = "../canopi-support", optional = true }
+canopi-types = { path = "../canopi-types" }
+rusqlite = { workspace = true, features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
