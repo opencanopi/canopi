@@ -5,6 +5,7 @@
 //! [`crate::lineage::parse_lineage`]; unknown literals are refused with a typed
 //! [`LibraryFailure`].
 
+pub mod jobs_repo;
 pub mod migrate;
 pub mod schema;
 

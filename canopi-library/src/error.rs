@@ -2,9 +2,49 @@
 
 use std::fmt;
 
+/// Typed reason why an analysis parameter value is invalid (`param_invalid{key, code}`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParamInvalidCode {
+    /// Required parameter was not supplied.
+    Missing,
+    /// Numeric parameter is outside its allowed bounds.
+    OutOfRange,
+    /// Choice parameter is not one of the declared options.
+    UnknownChoice,
+    /// Parameter value has the wrong JSON type.
+    InvalidType,
+}
+
+impl ParamInvalidCode {
+    /// Stable wire literal for this code.
+    #[must_use]
+    pub const fn literal(self) -> &'static str {
+        match self {
+            Self::Missing => "missing",
+            Self::OutOfRange => "out_of_range",
+            Self::UnknownChoice => "unknown_choice",
+            Self::InvalidType => "invalid_type",
+        }
+    }
+}
+
 /// Typed failure returned by `canopi-library` leaves and repository operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LibraryFailure {
+    /// An analysis parameter failed validation (`param_invalid{key, code}`).
+    ParamInvalid {
+        /// Parameter key from the analysis registry.
+        key: String,
+        /// Typed validation failure code.
+        code: ParamInvalidCode,
+    },
+    /// A guarded `library_jobs` transition matched 0 rows (`conflict{what: job}`).
+    JobConflict {
+        /// Job identifier.
+        job_id: String,
+        /// Expected state or conflict reason.
+        reason: String,
+    },
     /// Stored `library_items.kind` literal is unknown to this build.
     UnknownKind {
         /// The unrecognised stored literal.
@@ -62,6 +102,12 @@ pub enum LibraryFailure {
 impl fmt::Display for LibraryFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::ParamInvalid { key, code } => {
+                write!(f, "invalid parameter {key:?}: {}", code.literal())
+            }
+            Self::JobConflict { job_id, reason } => {
+                write!(f, "library job conflict for {job_id:?}: {reason}")
+            }
             Self::UnknownKind { literal } => {
                 write!(f, "unknown library item kind literal: {literal:?}")
             }
