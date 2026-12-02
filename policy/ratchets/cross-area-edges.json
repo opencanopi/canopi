@@ -828,6 +828,10 @@
     "canopi-desktop -> canopi-format": {
       "count": 1
     },
+    "canopi-desktop -> canopi-library": {
+      "count": 1,
+      "bead": "canopi-f47t.52.190"
+    },
     "canopi-desktop -> canopi-redact": {
       "count": 1
     },

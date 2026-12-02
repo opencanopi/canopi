@@ -259,6 +259,7 @@ flowchart LR
   canopi_desktop --> canopi_support
   canopi_desktop --> canopi_format
   canopi_desktop --> canopi_search_text
+  canopi_desktop --> canopi_library
   canopi_format --> canopi_types
   canopi_support --> canopi_types
   canopi_library --> canopi_types
