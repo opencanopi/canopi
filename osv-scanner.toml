@@ -2,14 +2,29 @@
 # osv-scanner reads it for direct runs; CI checks the table against an unfiltered scan.
 
 [[IgnoredVulns]]
+id = "GHSA-37g9-w4hg-h9qr"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "W20: ws: Dev-only: ws 8.22.0 is a bundled dependency of appium-xcuitest-driver 12.22.7 in desktop/web/e2e/platform/phones/ios/appium/package-lock.json (iOS simulator test runner) and cannot be overridden by npm."
+
+[[IgnoredVulns]]
 id = "GHSA-3g3m-2fjr-6pw4"
 ignoreUntil = 2027-01-31T00:00:00Z
 reason = "W20: glob: Dev-only: an aborted async walk keeps reading directories; glob 9 to 14.0.1 comes through mocha, WebdriverIO (@wdio/config) and Appium (@appium/support pins 13.0.6) on the tools' own trusted patterns; fixed only in glob 14.0.2, which no parent accepts."
 
 [[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "W20: minimatch: Dev-only: minimatch 9.0.9 comes through WebdriverIO (@wdio/config -> glob@10.5.0) on the test runner's own trusted patterns; no patched 9.x version is accepted by @wdio/config."
+
+[[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2027-01-31T00:00:00Z
 reason = "W20: minimatch: Dev-only: pattern amplification from an attacker-controlled pattern; minimatch 5, 9 and 10 come through mocha, Stryker, glob, readdir-glob (archiver, WebdriverIO), jake/filelist and appium-ios-remotexpc on the tools' own trusted patterns; fixed only in minimatch 11.0.1, which no parent accepts."
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "W20: glob: Dev-only: glob 13.0.6 comes through mocha and Appium (@appium/support pins 13.0.6) on the test runners' own trusted patterns; no patched 13.x version is accepted by parents."
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2024-0370"
@@ -40,3 +55,8 @@ reason = "W17: zvariant_derive: Unmaintained; zbus 5's derive macros, pulled on 
 id = "RUSTSEC-2026-0543"
 ignoreUntil = 2027-04-27T00:00:00Z
 reason = "W23: chrono: Unmaintained; never compiled or linked in Canopi (cargo tree --target all --all-features -i chrono is empty). Present in Cargo.lock solely as an unactivated weak optional dependency of serde_with (via tauri-utils) because Cargo records weak-dep targets in the lockfile."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0620"
+ignoreUntil = 2027-04-27T00:00:00Z
+reason = "W24: curve25519-dalek: curve25519-dalek 4.1.3 is the latest 4.x release in Cargo.lock (pulled transitively by ed25519-dalek / updater signature verification); no patched 4.x release is published yet."
