@@ -101,18 +101,28 @@ const FOLDED_TEXT_CACHE_LIMIT = 8192
 const MARK = /\p{M}/u
 const NON_LATIN = /[^\u0000-ɏ]/u
 
+export interface PlantFinderOptions {
+  /** Whether a query word may match inside a word (default true). Catalog highlights set false. */
+  readonly allowInsideWord?: boolean
+  /** Whether to fall back to typo-tolerant matching when nothing matches exactly (default true). */
+  readonly allowTypos?: boolean
+}
+
 export function findPlants<K>(
   records: readonly PlantFinderRecord<K>[],
   query: string,
+  options?: PlantFinderOptions,
 ): PlantFinderResult<K> {
+  const allowInsideWord = options?.allowInsideWord ?? true
+  const allowTypos = options?.allowTypos ?? true
   const tokens = foldText(query).words.map((word) => word.value)
   if (tokens.length === 0) return inactiveResult()
   const phrase = tokens.join(' ')
   const folded = records.map((record) => record.names.map((name) => foldText(name.text)))
 
-  const exact = collectHits(records, folded, tokens, phrase, false)
-  if (exact.length > 0) return activeResult(exact.map((entry) => entry.hit), null)
-  const typo = collectHits(records, folded, tokens, phrase, true)
+  const exact = collectHits(records, folded, tokens, phrase, allowInsideWord, false)
+  if (exact.length > 0 || !allowTypos) return activeResult(exact.map((entry) => entry.hit), null)
+  const typo = collectHits(records, folded, tokens, phrase, allowInsideWord, true)
   return activeResult(typo.map((entry) => entry.hit), typo[0]?.correction ?? null)
 }
 
@@ -138,6 +148,7 @@ function collectHits<K>(
   folded: readonly (readonly FoldedText[])[],
   tokens: readonly string[],
   phrase: string,
+  allowInsideWord: boolean,
   allowTypos: boolean,
 ): { readonly hit: PlantFinderHit<K>; readonly correction: string; readonly index: number }[] {
   const hits: { hit: PlantFinderHit<K>; correction: string; index: number }[] = []
@@ -145,7 +156,7 @@ function collectHits<K>(
     const names = folded[index]!
     const matches: TokenMatch[] = []
     for (const token of tokens) {
-      const match = bestTokenMatch(token, record.names, names, allowTypos)
+      const match = bestTokenMatch(token, record.names, names, allowInsideWord, allowTypos)
       if (!match) return
       matches.push(match)
     }
@@ -171,6 +182,7 @@ function bestTokenMatch(
   token: string,
   names: readonly PlantFinderName[],
   folded: readonly FoldedText[],
+  allowInsideWord: boolean,
   allowTypos: boolean,
 ): TokenMatch | null {
   let best: TokenMatch | null = null
@@ -178,7 +190,7 @@ function bestTokenMatch(
     const text = folded[nameIndex]!
     const match = name.kind === 'code'
       ? matchCode(token, text, nameIndex)
-      : matchName(token, text, nameIndex) ?? (allowTypos ? matchTypo(token, text, nameIndex) : null)
+      : matchName(token, text, nameIndex, allowInsideWord) ?? (allowTypos ? matchTypo(token, text, nameIndex) : null)
     if (!match) return
     const scored = { ...match, score: match.score + KIND_BONUS[name.kind] }
     if (!best || scored.score > best.score) best = scored
@@ -193,7 +205,12 @@ function matchCode(token: string, code: FoldedText, nameIndex: number): TokenMat
   return null
 }
 
-function matchName(token: string, name: FoldedText, nameIndex: number): TokenMatch | null {
+function matchName(
+  token: string,
+  name: FoldedText,
+  nameIndex: number,
+  allowInsideWord: boolean,
+): TokenMatch | null {
   let best: TokenMatch | null = null
   for (const [wordIndex, word] of name.words.entries()) {
     const firstWord = wordIndex === 0 ? FIRST_WORD_BONUS : 0
@@ -204,7 +221,7 @@ function matchName(token: string, name: FoldedText, nameIndex: number): TokenMat
       best = { score: WORD_START + firstWord, nameIndex, start: word.start, end: word.start + token.length, correction: null }
     }
   }
-  if (best) return best
+  if (best || !allowInsideWord) return best
   if (token.length < 3 && !NON_LATIN.test(token)) return null
   const index = name.folded.indexOf(token)
   return index < 0 ? null : { score: INSIDE_WORD, nameIndex, start: index, end: index + token.length, correction: null }

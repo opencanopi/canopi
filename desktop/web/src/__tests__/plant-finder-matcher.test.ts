@@ -110,4 +110,15 @@ describe('plant finder matcher', () => {
     expect(findPlants(extra, 'dorn').hits.map((hit) => hit.key)).toEqual(['a'])
     expect(findPlants(extra, '果').hits.map((hit) => hit.key)).toEqual(['b'])
   })
+
+  it('canopi-f47t.52.69: the highlight marks the word that matched', () => {
+    // Word-start mode (used by CatalogBrowser) marks matched word starts only:
+    // never a mid-word fragment ("pear" inside "Spearmint") and never a typo fragment.
+    const wordStart = findPlants(records, 'pear', { allowInsideWord: false, allowTypos: false })
+    expect(plantFinderRangesIn(wordStart.byKey.get('Pyrus communis'), 'Pear')).toEqual([{ start: 0, end: 4 }])
+    expect(plantFinderRangesIn(wordStart.byKey.get('Mentha spicata'), 'Spearmint')).toEqual([])
+
+    const typo = findPlants(records, 'pomier', { allowInsideWord: false, allowTypos: false })
+    expect(plantFinderRangesIn(typo.byKey.get('Malus sylvestris'), 'Pommier sauvage')).toEqual([])
+  })
 })
