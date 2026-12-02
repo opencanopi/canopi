@@ -1,7 +1,7 @@
 // Site data row values and the pin (canopi-f47t.42, spec §1.10, §3.8): through the real presentation join, the real
 // sampler, the real transients and the test canvas query surface's pointer; only the native command is faked.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { LidarSamplePointsRequest, LidarSampleSeries } from '../generated/contracts'
+import type { LidarSamplePointsRequest, LidarSampleSeries, LidarSampleUnavailableReason } from '../generated/contracts'
 import { installEditionPorts } from '../platform/edition-ports'
 import { createTestEditionPorts } from './support/test-edition-ports'
 
@@ -9,6 +9,8 @@ const native = vi.hoisted(() => ({
   requests: [] as LidarSamplePointsRequest[],
   /** Entity ids that answer no data. */
   empty: new Set<string>(),
+  /** Entity ids that answer Unavailable with a given reason. */
+  unavailable: new Map<string, LidarSampleUnavailableReason>(),
   /** While holding, each answer waits here until the test releases it. */
   holding: false,
   held: [] as (() => void)[],
@@ -25,9 +27,13 @@ vi.mock('../ipc/lidar', async (importOriginal) => ({
     }
     if (native.holding) await new Promise<void>((release) => native.held.push(release))
     // Each target answers the point's longitude, so a row shows where it was read.
-    return request.targets.map((target) => ({
-      Values: { values: request.points.map(([lon]) => (native.empty.has(target.entity_id) ? null : lon)) },
-    }))
+    return request.targets.map((target) => {
+      const reason = native.unavailable.get(target.entity_id)
+      if (reason) return { Unavailable: { reason } }
+      return {
+        Values: { values: request.points.map(([lon]) => (native.empty.has(target.entity_id) ? null : lon)) },
+      }
+    })
   },
 }))
 
@@ -92,6 +98,7 @@ describe('Site data row values', () => {
     disposePorts = installEditionPorts(createTestEditionPorts())
     native.requests.length = 0
     native.empty.clear()
+    native.unavailable.clear()
     native.refusals = 0
     lidarLibrary.value = librarySnapshot([sourceItem('mnt', 'MNT'), sourceItem('dsm', 'DSM'), sourceItem('dtm', 'DTM')])
     openDesign([{ id: 'mnt', visible: true }, { id: 'dsm', visible: true }])
@@ -162,6 +169,19 @@ describe('Site data row values', () => {
     hover(1, 1)
     await flush()
     expect(siteValues.value?.rows.get('mnt')).toEqual({ kind: 'no-data' })
+  })
+
+  it('canopi-eon8.11: marks a ReadFailed row as read-failed under the pointer and at the pin, while omitting moved or missing heads', async () => {
+    native.unavailable.set('mnt', 'ReadFailed')
+    native.unavailable.set('dsm', 'MissingGeneration')
+    hover(2, 3)
+    await flush()
+    expect(shown()).toEqual({ at: 'pointer', mnt: { kind: 'read-failed' } })
+
+    setPin({ lon: 1.5, lat: 47 })
+    surface.emitPointerWorld(null)
+    await flush()
+    expect(shown()).toEqual({ at: 'pin', mnt: { kind: 'read-failed' } })
   })
 
   it('re-samples at once when an eye is toggled, and a hidden row reads nothing', async () => {

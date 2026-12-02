@@ -2137,6 +2137,7 @@
     "collapse": "{{name}} 접기",
     "missing": "없음",
     "noData": "데이터 없음",
+    "readFailed": "읽을 수 없음",
     "missingReason": {
       "not-in-library": "이 컴퓨터의 데이터 라이브러리에 없습니다",
       "needs-newer-canopi": "데이터 라이브러리에는 최신 Canopi가 필요합니다",

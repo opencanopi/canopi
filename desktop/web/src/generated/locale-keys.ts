@@ -1810,6 +1810,7 @@ export type LocaleKey =
   | "siteData.noData"
   | "siteData.profile"
   | "siteData.profileNeedsLayer"
+  | "siteData.readFailed"
   | "siteData.reorder"
   | "siteData.show"
   | "siteData.unpin"

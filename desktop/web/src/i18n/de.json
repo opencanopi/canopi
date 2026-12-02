@@ -2137,6 +2137,7 @@
     "collapse": "{{name}} zuklappen",
     "missing": "Fehlt",
     "noData": "Keine Daten",
+    "readFailed": "Lesefehler",
     "missingReason": {
       "not-in-library": "Nicht in der Datenbibliothek dieses Computers",
       "needs-newer-canopi": "Die Datenbibliothek benötigt ein neueres Canopi",
