@@ -18,7 +18,7 @@ const MAX_EVENTS = 4000
 function readEnabled(): boolean {
   try {
     return globalThis.localStorage?.getItem('canopi.rasterDiagnostics') === '1'
-  } catch {
+  } catch { // Storage unavailable in restricted browser context; diagnostics stay off.
     return false
   }
 }

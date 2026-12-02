@@ -16,6 +16,7 @@ import { ButtonTooltip } from '../shared/ButtonTooltip'
 import { useCoarsePointer } from '../shared/useCoarsePointer'
 import { useMapOccluder, useUnderRail } from '../shared/useMapChrome'
 import styles from './InspectionLens.module.css'
+import { reportFailure } from '../../failures/report'
 
 /** The lens's arrow steps in preview pixels: plain, and with mod (Cmd on macOS, else Ctrl; spec §4.13). */
 const ARROW_STEP_PX = 20
@@ -114,7 +115,7 @@ function InspectionPanel({ id, documents, queries, canvasRef, onClose }: {
     if (!preview.current) return
     let view: CanvasInspectionHandle
     try { view = documents.attachInspectionTo(preview.current) }
-    catch (error) { console.error('Unable to open the inspection lens:', error); failed.value = true; return }
+    catch (error) { reportFailure(error, { shown: 'inline', source: 'inspection-lens', echo: ['Unable to open the inspection lens:', error] }); failed.value = true; return }
     handle.value = view
     const frame = panel.current?.querySelector<HTMLElement>('[data-inspection-frame]')
     let drag: { id: number; x: number; y: number } | null = null

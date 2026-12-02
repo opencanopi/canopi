@@ -1,6 +1,7 @@
 import { computed, signal, type ReadonlySignal } from "@preact/signals";
 import type { DesignSaveStatus } from "../app/document-session/live-core";
 import type { ReadOnlyOrigin } from "../app/document-session/store";
+import { reportFailure } from '../failures/report'
 
 export interface BrowserShellDesignIdentity {
   readonly name: string;
@@ -66,7 +67,7 @@ interface BrowserDraftPersistenceOptions {
 
 export function createBrowserDraftPersistence({
   navigator: readNavigator = () => globalThis.navigator as BrowserDraftPersistenceNavigator | undefined,
-  logError = (message, name) => console.error(message, name),
+  logError = (message, name) => reportFailure(new Error(message), { shown: 'none', source: 'draft-persistence', echo: [message, name] }),
 }: BrowserDraftPersistenceOptions = {}): BrowserDraftPersistence {
   const state = signal<BrowserDraftPersistenceState>("checking");
   const hadDrafts = signal(false);
@@ -172,7 +173,7 @@ async function readPermission(permissions: BrowserDraftPersistenceNavigator["per
     if (typeof permissions?.query !== "function") return null;
     const status = await permissions.query({ name: "persistent-storage" as PermissionName });
     return status.state;
-  } catch {
+  } catch { // Permissions API unsupported or denied for persistent-storage.
     return null;
   }
 }

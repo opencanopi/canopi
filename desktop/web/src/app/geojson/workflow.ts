@@ -24,6 +24,7 @@ import {
   type GeoJsonImportErrorCode,
 } from './codec'
 import type { LocaleKey } from '../../generated/locale-keys'
+import { reportFailure } from '../../failures/report'
 
 export interface GeoJsonSourceFile {
   readonly name: string
@@ -123,7 +124,7 @@ export function createGeoJsonWorkflow({
     try {
       file = await pickGeoJsonFile()
     } catch (cause) {
-      console.error('GeoJSON import could not read the file:', cause)
+      reportFailure(cause, { shown: 'notice', source: 'geojson', echo: ['GeoJSON import could not read the file:', cause] })
       await error(importTitle, 'geojson.readFailed')
       return { status: 'read-failed' }
     }
@@ -185,7 +186,7 @@ export function createGeoJsonWorkflow({
       const delivery = fileDelivery()
       outcome = await delivery.deliverFile('geojson', designName(), { text })
     } catch (cause) {
-      console.error('GeoJSON export could not write the file:', cause)
+      reportFailure(cause, { shown: 'notice', source: 'geojson', echo: ['GeoJSON export could not write the file:', cause] })
       await error(exportTitle, 'geojson.writeFailed')
       return { status: 'write-failed' }
     }

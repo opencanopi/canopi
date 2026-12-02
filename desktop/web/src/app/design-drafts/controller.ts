@@ -1,6 +1,7 @@
 import { signal, type ReadonlySignal } from '@preact/signals'
 import { deleteDesignDraft, listDesignDrafts } from '../../ipc/design'
 import type { DesignDraftSummary } from '../../generated/contracts'
+import { reportFailure } from '../../failures/report'
 
 /** Desktop Design Drafts listed on the welcome screen. */
 export interface DesignDraftsController {
@@ -32,7 +33,7 @@ export function createDesignDraftsController(
       drafts.value = listed
     } catch (error) {
       if (disposed || requestGeneration !== generation) return
-      console.error('Failed to list Design Drafts:', error)
+      reportFailure(error, { shown: 'none', source: 'design-drafts', echo: ['Failed to list Design Drafts:', error] })
       drafts.value = []
     }
   }

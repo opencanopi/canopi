@@ -44,6 +44,7 @@ import styles from './FavoritesPanel.module.css'
 import { placeSpeciesOnMap } from '../plant-db/place-species'
 import type { LocaleKey } from '../../generated/locale-keys'
 import { readFailureCode } from '../../failures/store-read'
+import { reportFailure } from '../../failures/report'
 
 const SAVED_STAMP_PREVIEW_DELAY_MS = 120
 const SAVED_STAMP_PREVIEW_GAP = 8
@@ -174,7 +175,7 @@ export function FavoritesPanel() {
     } catch (error) {
       // The workbench rejects only when saving the read stamp fails; a read-only user database's notice says it (M487).
       if (readFailureCode(error).kind === 'store_read_only') return
-      console.error('Saved stamp import failed:', error)
+      reportFailure(error, { shown: 'none', source: 'favorites', echo: ['Saved stamp import failed:', error] })
       setImportRefusalKey('savedObjectStamps.importSaveFailed')
     }
   }

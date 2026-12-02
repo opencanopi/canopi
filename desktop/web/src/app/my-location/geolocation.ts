@@ -54,7 +54,7 @@ export function watchDevicePosition(
 export async function queryGeolocationPermission(): Promise<PermissionStatus | null> {
   try {
     return await navigator.permissions?.query({ name: 'geolocation' }) ?? null
-  } catch {
+  } catch { // Permissions API unsupported for geolocation; return null.
     return null
   }
 }

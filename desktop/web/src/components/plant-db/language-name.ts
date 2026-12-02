@@ -2,7 +2,7 @@
 export function interfaceLanguageName(locale: string): string {
   try {
     return new Intl.DisplayNames([locale], { type: 'language' }).of(locale) ?? locale
-  } catch {
+  } catch { // Intl.DisplayNames unsupported for locale; fall back to raw tag.
     return locale
   }
 }

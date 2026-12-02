@@ -214,7 +214,7 @@ function getMeasureContext(): MeasureContext | null {
     cache.measureContext = !globalThis.document?.fonts ? null
       : typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(1, 1).getContext('2d')
         : document.createElement('canvas').getContext('2d')
-  } catch {
+  } catch { // Canvas 2D context unavailable; fall back to approximate width.
     cache.measureContext = null
   }
   return cache.measureContext

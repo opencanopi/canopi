@@ -1,6 +1,7 @@
 import { signal, type ReadonlySignal } from '@preact/signals'
 import type { SceneRendererSnapshot, SceneRenderTarget } from '../renderers/scene-types'
 import type { DraftPresentation } from '../tools/draft'
+import { reportFailure } from '../../../failures/report'
 
 interface SceneRuntimePreparedRender {
   publish(): SceneRendererSnapshot
@@ -124,7 +125,7 @@ export class SceneRuntimeRenderScheduler {
     this._renderEpoch += 1
     this._frame ??= requestAnimationFrame(() => {
       this._frame = null
-      void this.renderScene().catch((error) => { console.error('Scene Canvas render failed:', error) })
+      void this.renderScene().catch((error) => { reportFailure(error, { shown: 'none', source: 'canvas', echo: ['Scene Canvas render failed:', error] }) })
     })
     this._publishScenePending()
   }

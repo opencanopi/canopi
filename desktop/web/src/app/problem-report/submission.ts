@@ -191,7 +191,7 @@ export function createProblemReportSubmission(
     try {
       await show(fileName)
       if (wanted === generation) showFolderState.value = 'idle'
-    } catch {
+    } catch { // Reveal-in-folder failed; surfaced inline via showFolderState.
       if (wanted === generation) showFolderState.value = 'failed'
     }
   }

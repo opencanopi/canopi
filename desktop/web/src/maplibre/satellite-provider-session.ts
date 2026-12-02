@@ -306,7 +306,7 @@ export class SatelliteImageryProvider {
     let session: GoogleSession | null = null
     try {
       session = await this.runSessionRequest(generation, key)
-    } catch {
+    } catch { // Session request failed; handled as null session below.
       session = null
     }
     if (!this.isCurrent(generation)) return
@@ -473,7 +473,7 @@ export class SatelliteImageryProvider {
         googleViewportRequestUrl(session.sessionToken, key, viewport),
         { method: 'GET' },
       )
-    } catch {
+    } catch { // Viewport request failed; handled as null response below.
       response = null
     }
     if (!this.isCurrent(generation)) return
@@ -549,7 +549,7 @@ export class SatelliteImageryProvider {
             ? { url, signal: timeout.signal, method: 'POST', body: options.body }
             : { url, signal: timeout.signal },
         )
-      } catch {
+      } catch { // Transport error or abort; normalize to failed response.
         response = { ok: false, status: 0, json: null }
       } finally {
         clearTimeout(timer)

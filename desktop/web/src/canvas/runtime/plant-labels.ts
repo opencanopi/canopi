@@ -40,7 +40,7 @@ export class CanvasPlantLabelResolver implements CanvasPlantLabelSource {
     let resolved: CanvasSpeciesDisplayNames
     try {
       resolved = await this._resolveDisplayNames(missingNames, locale)
-    } catch {
+    } catch { // Species name lookup failed; keep existing labels.
       return false
     }
 

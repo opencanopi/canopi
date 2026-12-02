@@ -22,7 +22,7 @@ export function photoFromCatalogUrl(url: string): SpeciesPhoto {
   let host: string | null = null
   try {
     host = new URL(url).hostname.toLowerCase()
-  } catch {
+  } catch { // Malformed photo URL falls back to unknown source.
     host = null
   }
   const known = host === null ? undefined : KNOWN_SOURCES.find(([pattern]) => pattern.test(host!))

@@ -204,7 +204,7 @@ export function bootWebEdition(): () => void {
   const settingsInstallation = installSettingsProjection(browserSettingsPlatformAdapter);
   let disposed = false;
   void settingsInstallation.ready.catch((error) => {
-    if (!disposed) console.error("Failed to bootstrap settings:", error);
+    if (!disposed) reportFailure(error, { shown: "none", source: "boot", echo: ["Failed to bootstrap settings:", error] });
   });
   if (browserAppDataStore.takeEarlierDataNotice(new Date().toISOString())) raiseEarlierDataNotice();
   browserAppDataStore.openSpeciesLists(readSpeciesListRecord);
@@ -247,7 +247,7 @@ export function bootWebEdition(): () => void {
     try {
       draftCount = await restoreIdbDrafts();
     } catch (error) {
-      if (!disposed) console.error("Failed to restore the latest Design Draft:", error);
+      if (!disposed) reportFailure(error, { shown: "none", source: "boot", echo: ["Failed to restore the latest Design Draft:", error] });
     } finally {
       setWebLaunching(false);
       if (!disposed) {

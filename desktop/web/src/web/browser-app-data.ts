@@ -197,7 +197,7 @@ export function createBrowserAppDataStore({
     try {
       successor = partition.successor?.(storage, readers);
       raw = storage.getItem(key);
-    } catch {
+    } catch { // Storage read failed; fall back to normalized defaults.
       return partition.normalize(null);
     }
     if (successor !== undefined && successor.state !== "absent") {
@@ -301,7 +301,7 @@ export function createBrowserAppDataStore({
       let found: boolean;
       try {
         found = EARLIER_KEYS.some((key) => storage.getItem(key) !== null);
-      } catch {
+      } catch { // Storage unavailable; treat earlier keys as absent.
         return false;
       }
       return noteKeptInPlace(storage, found, now);
@@ -379,7 +379,7 @@ function noteKeptInPlace(storage: BrowserStorageAdapter, found: boolean, now: st
       return false;
     }
     if (told) return false;
-  } catch {
+  } catch { // Storage unavailable; keep caller-supplied found flag.
     return found;
   }
   try {

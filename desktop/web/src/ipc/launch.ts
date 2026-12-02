@@ -6,6 +6,7 @@ import { listen } from '@tauri-apps/api/event'
  * the launch named several files, of which only this first one opens (2.1-Q228).
  */
 import type { FileGrantId } from '../generated/contracts'
+import { reportFailure } from '../failures/report'
 
 interface PendingOpen {
   readonly path: string
@@ -35,7 +36,7 @@ export function subscribePendingOpen(onPending: () => void): () => void {
       return unlisten
     },
     (error: unknown) => {
-      console.error('The launch file listener could not be set up:', error)
+      reportFailure(error, { shown: 'none', source: 'launch', echo: ['The launch file listener could not be set up:', error] })
       return null
     },
   )

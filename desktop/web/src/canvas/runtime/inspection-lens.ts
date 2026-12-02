@@ -11,6 +11,7 @@ import { inspectionLayout, inspectionScale } from './inspection-layout'
 import { runCanvasRuntimeCleanups } from './cleanup'
 import { buildViewTransform } from '../../geo/view/view-transform'
 import type { ViewFrameSource, ViewTransform, WorldQuad } from '../../geo/view/types'
+import { reportFailure } from '../../failures/report'
 
 /** 100 % lens zoom: 20 px per metre, the main map's zoom reference. */
 const LENS_ZOOM_REFERENCE_PIXELS_PER_METRE = 20
@@ -36,7 +37,7 @@ export class SceneCanvasInspectionOwner {
     canvas.style.width = '100%'; canvas.style.height = '100%'
     canvas.setAttribute('aria-hidden', 'true')
     let ctx: CanvasRenderingContext2D | null = null
-    try { ctx = canvas.getContext('2d') } catch (error) { console.error('Canvas inspection preview unavailable:', error) }
+    try { ctx = canvas.getContext('2d') } catch (error) { reportFailure(error, { shown: 'none', source: 'inspection-lens', echo: ['Canvas inspection preview unavailable:', error] }) }
     container.appendChild(canvas)
     // Offscreen, made on the first translucent Plants layer and reused: the plants are composited from it once. Asked for
     // once; without one they are drawn opaque, and an opaque layer never needs it.
@@ -46,7 +47,7 @@ export class SceneCanvasInspectionOwner {
       if (!scratchAsked) {
         scratchAsked = true
         try { scratch = document.createElement('canvas').getContext('2d') } catch (error) {
-          console.error('Canvas inspection plant compositing unavailable:', error)
+          reportFailure(error, { shown: 'none', source: 'inspection-lens', echo: ['Canvas inspection plant compositing unavailable:', error] })
         }
       }
       if (scratch && (scratch.canvas.width !== widthPx || scratch.canvas.height !== heightPx)) {
@@ -145,7 +146,7 @@ export class SceneCanvasInspectionOwner {
           },
             view, { widthPx: width, heightPx: height, dpr, scratch: sizedScratch })
         } catch (error) {
-          console.error('Canvas inspection preview unavailable:', error)
+          reportFailure(error, { shown: 'none', source: 'inspection-lens', echo: ['Canvas inspection preview unavailable:', error] })
           ctx = null
         }
       }

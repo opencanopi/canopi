@@ -86,7 +86,7 @@ export function presentDesignOpenFailure(error: unknown): void {
   recordDesignOpenFailure(error, presenter ? 'inline' : 'none')
   if (!presenter) return
   void Promise.resolve(presenter(designOpenFailureNoticeOf(error))).catch((cause) => {
-    console.error('Design open failure could not be presented:', cause)
+    reportFailure(cause, { shown: 'none', source: 'document-session', echo: ['Design open failure could not be presented:', cause] })
   })
 }
 

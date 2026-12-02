@@ -106,14 +106,14 @@ async function readBoundedJson(response: Response): Promise<unknown> {
       text += decoder.decode(chunk.value, { stream: true })
     }
     text += decoder.decode()
-  } catch {
+  } catch { // Response stream aborted or unreadable; return null.
     return null
   } finally {
     reader.releaseLock()
   }
   try {
     return JSON.parse(text) as unknown
-  } catch {
+  } catch { // Malformed JSON response body; return null.
     return null
   }
 }

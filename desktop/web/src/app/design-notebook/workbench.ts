@@ -162,7 +162,7 @@ export function createDesignNotebookWorkbench(
       ) return
       writeSnapshot(snapshot)
       loadError.value = false
-    } catch {
+    } catch { // Notebook load failed; surfaced inline via loadError.
       if (isLoadStale(requestGeneration, requestSnapshotEpoch)) return
       entries.value = []
       sections.value = []
@@ -185,7 +185,7 @@ export function createDesignNotebookWorkbench(
         || isRecentStale(requestGeneration)
       ) return
       recentEntries.value = nextRecentEntries
-    } catch {
+    } catch { // Recent notebook load failed; surfaced inline via recentLoadError.
       if (
         !queue.isCurrent(admittedLifetime)
         || isRecentStale(requestGeneration)
