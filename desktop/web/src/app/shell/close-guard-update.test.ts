@@ -33,6 +33,8 @@ function makeUpdateCloseHarness(options: {
   readonly install?: Result<null>
   readonly settingsSaveable?: boolean
   readonly answers?: readonly SaveProblemChoice[]
+  readonly hasRunningJobs?: () => boolean
+  readonly confirmQuitWithRunningJobs?: (purpose: 'close' | 'update') => Promise<'proceed' | 'cancel'>
 }) {
   const order: string[] = []
   const restarts: number[] = []
@@ -67,7 +69,10 @@ function makeUpdateCloseHarness(options: {
 
   session.core.document('dirty', () => ({ description: 'pending-before-update' }))
 
-  const guard = registerCloseGuard()
+  const guard = registerCloseGuard({
+    ...(options.hasRunningJobs ? { hasRunningJobs: options.hasRunningJobs } : {}),
+    ...(options.confirmQuitWithRunningJobs ? { confirmQuitWithRunningJobs: options.confirmQuitWithRunningJobs } : {}),
+  })
   const stopAutoAnswer = effect(() => {
     const req = saveProblem.value
     if (!req) return
@@ -266,6 +271,33 @@ describe('Desktop updater window close', () => {
       waiting: null,
       state: 'verified',
     })
+    h.dispose()
+  })
+
+  it('an update install while a job runs asks first', async () => {
+    const jobPrompts: Array<'close' | 'update'> = []
+    let nextAnswer: 'proceed' | 'cancel' = 'cancel'
+    const h = makeUpdateCloseHarness({
+      platform: 'windows',
+      hasRunningJobs: () => true,
+      confirmQuitWithRunningJobs: async (purpose) => {
+        jobPrompts.push(purpose)
+        return nextAnswer
+      },
+    })
+    await h.updater.check().then(() => h.updater.download())
+
+    // User cancels when asked: install does not run.
+    await h.updater.install()
+    expect(jobPrompts).toEqual(['update'])
+    expect(h.order).toEqual([])
+    expect(h.updater.state.value.kind).toBe('verified')
+
+    // User confirms on the second try: install proceeds.
+    nextAnswer = 'proceed'
+    await h.updater.install()
+    expect(jobPrompts).toEqual(['update', 'update'])
+    expect(h.order).toContain('install')
     h.dispose()
   })
 })

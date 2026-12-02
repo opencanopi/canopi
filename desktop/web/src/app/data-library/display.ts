@@ -3,6 +3,7 @@ import type { RasterDisplayLayer } from '../../maplibre/raster-display/adapter'
 import { editionPorts } from '../../platform/edition-ports'
 import type { LidarDisplayDescriptor } from '../../platform/library'
 import type { LibraryItemRole } from '../../generated/contracts'
+import { failureOf } from '../../failures/ipc-failure'
 import { lidarFailureMessage } from './lidar-failures'
 import { cutOutlierRange, requestCutOutlierRange, resetCutOutlierRanges } from './display-range'
 import { displayVariant, itemTypeStyle, type DisplayVariant, type LidarDisplayStyle, type RasterStyleInput } from './item-types'
@@ -100,10 +101,9 @@ function wanted(key: string): boolean {
   return (holders.get(key) ?? 0) > 0 || effectWanted.has(key)
 }
 
-/** A busy executor refused admission: wait it out, it says nothing about the derivative. */
+/** A busy executor refused admission: wait it out, it says nothing about the derivative (2.1-M41). */
 function isBusyRefusal(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
-  return /^Native [\w-]+ operations are busy; try again$/.test(message)
+  return failureOf(error)?.code.kind === 'busy'
 }
 
 /** Nothing wants the key any more: stop its re-asks, and drop a Display failed that came from failed calls. */

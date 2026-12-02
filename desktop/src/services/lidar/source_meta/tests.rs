@@ -155,3 +155,42 @@ fn meta_round_trips_and_an_unknown_version_reads_as_absent() {
     assert_eq!(read(&path), None);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+/// 2.1-M35: a source meta written during a crash leaves the previous meta readable.
+#[test]
+fn a_source_meta_written_during_a_crash_leaves_the_previous_meta_readable() {
+    use canopi_support::durable::{DurableFs, TargetLocks};
+    use canopi_support::fault_fs::{CrashMode, FaultAction, FaultFs, FaultOp};
+
+    let fs = FaultFs::new();
+    let locks = TargetLocks::new();
+    let path = std::path::PathBuf::from("/meta.json");
+
+    let initial = SourceMeta {
+        version: META_VERSION,
+        sha256: "sha-initial".into(),
+        original_filename: "first.tif".into(),
+        size_bytes: 100,
+        imported_at: "2026-01-01T00:00:00Z".into(),
+        items: Vec::new(),
+    };
+    assert!(write_with_fs(&fs, &locks, &path, &initial).unwrap());
+
+    // Simulate a power-loss crash right before the rename/publish of the updated meta.
+    fs.inject(
+        FaultOp::RenameReplace,
+        FaultAction::CrashBefore(CrashMode::DropUnsynced),
+    );
+    let updated = SourceMeta {
+        original_filename: "second.tif".into(),
+        ..initial.clone()
+    };
+    let err = write_with_fs(&fs, &locks, &path, &updated).unwrap_err();
+    assert!(err.contains("Failed to publish"), "{err}");
+
+    // The previous meta must remain intact and readable.
+    let bytes = fs.read_bytes(&path).expect("previous meta still exists");
+    let decoded: SourceMeta =
+        serde_json::from_slice(&bytes).expect("previous meta still parses cleanly");
+    assert_eq!(decoded, initial);
+}

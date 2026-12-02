@@ -28,36 +28,20 @@ pub(crate) struct SyncCommandAllowance {
     reason: &'static str,
 }
 
-pub(crate) const SYNC_COMMAND_ALLOWLIST: &[SyncCommandAllowance] = &[
-    SyncCommandAllowance {
-        path: "commands::health::get_health",
-        reason: "returns a clone of the in-memory health snapshot under its lock; it cannot fail, so it returns SubsystemHealth itself",
-    },
-    SyncCommandAllowance {
-        path: "commands::health::dismiss_store_notice",
-        reason: "clears one store's one-time notice in the in-memory health snapshot under its lock; no I/O",
-    },
-    SyncCommandAllowance {
-        path: "commands::host::take_pending_open",
-        reason: "takes the one in-memory pending-open value a launch left; no I/O",
-    },
-    SyncCommandAllowance {
-        path: "commands::species::supersede_species_search",
-        reason: "delivers a bounded in-memory cancellation signal that must bypass queued Catalog work",
-    },
-    SyncCommandAllowance {
-        path: "commands::update::update_cancel",
-        reason: "moves the updater's in-memory cancel generation so a running check or download stops; no I/O",
-    },
-    SyncCommandAllowance {
-        path: "commands::update::update_restart",
-        reason: "runs off the main thread (`async`): waits for the writes in flight up to the bounded exit drain deadline, releases the single-instance name, runs Tauri's exit cleanup and spawns the relaunch, then the process exits",
-    },
-    SyncCommandAllowance {
-        path: "commands::lidar::lidar_cancel_analysis_job",
-        reason: "delivers a bounded in-memory cancellation flag that must bypass a busy Local raster queue",
-    },
-];
+fn bounded_sync_allowances_from_commands() -> Vec<SyncCommandAllowance> {
+    canopi_types::commands::ALL_COMMANDS
+        .iter()
+        .filter_map(|row| match row.sync {
+            canopi_types::commands::CommandSyncKind::BoundedSync { reason } => {
+                Some(SyncCommandAllowance {
+                    path: row.path,
+                    reason,
+                })
+            }
+            canopi_types::commands::CommandSyncKind::Async => None,
+        })
+        .collect()
+}
 
 /// One reviewed operation an async command performs on managed state (`State<...>` or a value
 /// derived from it) before or around its executor work. Everything else, including any
@@ -1091,10 +1075,11 @@ fn audit_repository() -> Vec<String> {
         .map(|(module, source)| (module.as_str(), source.as_str()))
         .collect::<Vec<_>>();
 
+    let sync_allowances = bounded_sync_allowances_from_commands();
     let mut violations = audit_command_policy(
         &registry_source,
         &command_sources,
-        SYNC_COMMAND_ALLOWLIST,
+        &sync_allowances,
         STATE_ACCESS_ALLOWLIST,
     );
 

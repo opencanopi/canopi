@@ -421,12 +421,24 @@ fn declared_version(json: &str) -> Option<u64> {
         .as_u64()
 }
 
-/// Write `meta` to `path` atomically; unchanged content is left alone.
-/// Returns whether the file changed.
+/// Write `meta` to `path` atomically via `canopi-support::durable::publish_durably`;
+/// unchanged content is left alone. Returns whether the file changed.
 pub fn write(path: &Path, meta: &SourceMeta) -> Result<bool, String> {
+    let locks = canopi_support::durable::TargetLocks::new();
+    write_with_fs(&canopi_support::durable::OsDurableFs, &locks, path, meta)
+}
+
+fn write_with_fs(
+    fs: &dyn canopi_support::durable::DurableFs,
+    locks: &canopi_support::durable::TargetLocks,
+    path: &Path,
+    meta: &SourceMeta,
+) -> Result<bool, String> {
     let json = serde_json::to_string_pretty(meta)
         .map_err(|e| format!("Failed to encode source meta: {e}"))?;
-    if let Ok(existing) = std::fs::read_to_string(path) {
+    if let Ok(existing_bytes) = fs.read_bytes(path)
+        && let Ok(existing) = String::from_utf8(existing_bytes)
+    {
         if existing == json {
             return Ok(false);
         }
@@ -437,13 +449,15 @@ pub fn write(path: &Path, meta: &SourceMeta) -> Result<bool, String> {
             );
         }
     }
-    let temporary = path.with_extension("json.tmp");
-    std::fs::write(&temporary, json.as_bytes())
-        .map_err(|e| format!("Failed to write {}: {e}", temporary.display()))?;
-    std::fs::rename(&temporary, path).map_err(|e| {
-        let _ = std::fs::remove_file(&temporary);
-        format!("Failed to publish {}: {e}", path.display())
-    })?;
+    canopi_support::durable::publish_durably(
+        fs,
+        locks,
+        canopi_support::durable::PublishSource::Bytes(json.as_bytes()),
+        path,
+        "source-meta",
+        canopi_support::durable::Precondition::Any,
+    )
+    .map_err(|e| format!("Failed to publish {}: {e}", path.display()))?;
     Ok(true)
 }
 
