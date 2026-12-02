@@ -888,7 +888,8 @@
       "adr": "0023",
       "owner_today": "desktop/src/services/lidar/rust_engine/crs.rs",
       "also_owners": [
-        "desktop/src/services/lidar/rust_engine/crs_table.rs"
+        "desktop/src/services/lidar/rust_engine/crs_table.rs",
+        "canopi-library/src/crs.rs"
       ],
       "owner_target": {
         "path": "canopi-library/src/crs",
