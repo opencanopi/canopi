@@ -6,6 +6,7 @@ import type { DataLibraryPort } from '../../platform/library'
 import { activeCommandTransport } from '../../types/command-transport'
 import { mintOperationId } from '../../utils/ids'
 import { createFakeFileDelivery } from './fakes/file-delivery.fake'
+import { createTranscriptLibraryFake, type LibraryTranscriptStep } from './fakes/library-transcript.fake'
 
 const UNAVAILABLE = 'not_on_this_edition' as const
 
@@ -49,7 +50,13 @@ function createGalleryDataLibraryPort(): DataLibraryPort {
   }
 }
 
-export function createGalleryEditionPorts(edition: 'desktop' | 'web'): EditionPorts {
+export function createGalleryEditionPorts(
+  edition: 'desktop' | 'web',
+  overrides: {
+    readonly dataLibrary?: DataLibraryPort
+    readonly libraryTranscript?: readonly LibraryTranscriptStep[]
+  } = {},
+): EditionPorts {
   return {
     capabilities: capabilitiesForEdition(edition, 'linux'),
     settings: {
@@ -72,7 +79,8 @@ export function createGalleryEditionPorts(edition: 'desktop' | 'web'): EditionPo
     },
     geocoding: async () => [],
     fileDelivery: createFakeFileDelivery('downloaded'),
-    dataLibrary: createGalleryDataLibraryPort(),
+    dataLibrary: overrides.dataLibrary
+      ?? (overrides.libraryTranscript ? createTranscriptLibraryFake(overrides.libraryTranscript) : createGalleryDataLibraryPort()),
     designHome: {
       read: async () => ({ kind: 'absent' }),
       write: async () => ({ kind: 'written', version: 'gallery-v1' }),
