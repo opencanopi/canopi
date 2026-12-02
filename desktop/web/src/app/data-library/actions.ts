@@ -34,7 +34,7 @@ import { lidarFailureMessage } from './lidar-failures'
 import { siblingMoveOrders } from './reference-tree'
 import { kindDisplayDefaults } from './item-types'
 import { designSessionStore } from '../document-session/store'
-import { isPresentableOutput } from '../analyses/registry'
+import { isPresentableAnalysisOutput } from './analysis-facts'
 import { isAdmittedColourRange, isAdmittedOpacity } from '../design-edit'
 
 /**
@@ -333,7 +333,7 @@ export function settleResultAttachments(snapshot: LibrarySnapshot | null): void 
     for (const item of items) {
       if (pending.kind === 'import') {
         upsertLidarEntry('Source', item!.id, libraryItemName(item!, snapshot))
-      } else if (item?.provenance && isPresentableOutput(item.provenance.analysis_id, item.provenance.output_key)) {
+      } else if (item?.provenance && isPresentableAnalysisOutput(item.provenance.analysis_id, item.provenance.output_key)) {
         upsertLidarEntry('Derived', item.id, libraryItemName(item, snapshot))
       }
     }

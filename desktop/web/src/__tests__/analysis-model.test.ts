@@ -29,7 +29,8 @@ import {
   type StripChoiceField,
   type StripControlField,
 } from '../app/plant-browser/species-catalog-filters'
-import { analysisTitle, derivedItemName } from '../app/analyses/registry'
+import { analysisTitle } from '../app/analyses/registry'
+import { derivedItemNameFromFacts } from '../app/data-library/analysis-facts'
 import { t } from '../i18n'
 
 const water = 'water' as unknown as AnalysisGroup
@@ -337,7 +338,7 @@ describe('generated registry texts', () => {
   it('names an analysis by its title, and one this build no longer knows by its id', () => {
     expect(analysisTitle('terrain.slope')).toBe('Slope')
     expect(analysisTitle('hydrology.retired')).toBe('hydrology.retired')
-    expect(derivedItemName('Ground', 'terrain.slope')).toBe('Ground · Slope')
-    expect(derivedItemName(null, 'terrain.slope')).toBe('Slope')
+    expect(derivedItemNameFromFacts('Ground', 'terrain.slope')).toBe('Ground · Slope')
+    expect(derivedItemNameFromFacts(null, 'terrain.slope')).toBe('Slope')
   })
 })

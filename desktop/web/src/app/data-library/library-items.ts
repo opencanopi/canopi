@@ -11,7 +11,7 @@ import type {
   LidarResultState,
   Provenance,
 } from '../../generated/contracts'
-import { analysisGroup } from '../analyses/registry'
+import { analysisGroupOf } from './analysis-facts'
 import { itemDisplayRange, libraryItemName } from './library-store'
 import { filterKeepingAncestors, treeRows } from './reference-tree'
 
@@ -109,7 +109,7 @@ export function libraryItems(snapshot: LibrarySnapshot | null, sort: LibrarySort
       offers: summary.offers,
       dependents: summary.dependents,
       parentId: summary.provenance?.inputs[0]?.item_id ?? null,
-      group: summary.provenance ? analysisGroup(summary.provenance.analysis_id) : null,
+      group: summary.provenance ? analysisGroupOf(summary.provenance.analysis_id) : null,
       createdAt: summary.created_at,
     }
   })

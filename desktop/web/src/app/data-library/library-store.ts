@@ -12,7 +12,8 @@ import type {
   StoreOpenStatus,
 } from '../../generated/contracts'
 import { editionPorts } from '../../platform/edition-ports'
-import { derivedItemName } from '../analyses/registry'
+import { foldShownSiteDataEntries } from '../../utils/site-data-visibility'
+import { derivedItemNameFromFacts } from './analysis-facts'
 import { currentDesign } from '../document-session/store'
 import { storeStatus } from '../../failures/health'
 import { raiseNotice, withdrawNotice } from '../../failures/notices'
@@ -290,7 +291,7 @@ export function libraryItemName(item: LibraryItemSummary, library: LibrarySnapsh
   if (!provenance) return item.id
   const inputId = provenance.inputs[0]?.item_id
   const input = inputId ? library?.items.find((candidate) => candidate.id === inputId) : undefined
-  return derivedItemName(input?.name, provenance.analysis_id)
+  return derivedItemNameFromFacts(input?.name, provenance.analysis_id)
 }
 
 /** Whether an entry's library item is missing, rather than present or still loading. */
@@ -343,10 +344,8 @@ export function readLidarPresentation(
   library: LibrarySnapshot | null,
   libraryStatus: LibraryOpenKind = { kind: 'ready' },
 ): LidarPresentationItem[] {
-  const entries = design?.site_data?.entries ?? []
-  const sectionVisible = design?.site_data?.visible ?? true
   const items: Omit<LidarPresentationItem, 'parentId' | 'depth'>[] = []
-  for (const entry of entries) {
+  for (const { entry, shown } of foldShownSiteDataEntries(design?.site_data)) {
     // An id names one item, whatever kind the entry stored or left out (a v10 Design's Site data); the item's role
     // is the kind (2.1-M493).
     const listed = library?.items.find((candidate) => candidate.id === entry.id)
@@ -356,7 +355,7 @@ export function readLidarPresentation(
       kind: listed?.role ?? entry.kind ?? 'Source',
       id: entry.id,
       visible: entry.visible,
-      shown: entry.visible && sectionVisible,
+      shown,
       opacity: entry.opacity,
       order: entry.order,
       ramp: (entry.ramp ?? null) as LidarRamp | null,

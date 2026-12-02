@@ -350,6 +350,10 @@
       "ceiling": 1466,
       "tolerance": 0.05
     },
+    "desktop chunk: site-data-visibility": {
+      "ceiling": 100,
+      "tolerance": 0.05
+    },
     "desktop chunk: species-row.module": {
       "ceiling": 14377,
       "tolerance": 0.05
