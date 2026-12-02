@@ -417,7 +417,7 @@ pub fn migrate_file_v25_to_v26(path: &std::path::Path) -> Result<(), LibraryFail
         })
     })();
 
-    let _ = std::fs::remove_file(&staging);
+    let _ = canopi_support::durable::DurableFs::remove_file(&OsDurableFs, &staging);
     let verified_bytes = migrate_result?;
 
     let locks = TargetLocks::new();
@@ -432,7 +432,7 @@ pub fn migrate_file_v25_to_v26(path: &std::path::Path) -> Result<(), LibraryFail
     .map_err(|e| LibraryFailure::Io {
         reason: format!("failed to swap verified v26 catalogue into place: {e}"),
     })?;
-    let _ = std::fs::remove_file(&wal_path);
-    let _ = std::fs::remove_file(&shm_path);
+    let _ = canopi_support::durable::DurableFs::remove_file(&OsDurableFs, &wal_path);
+    let _ = canopi_support::durable::DurableFs::remove_file(&OsDurableFs, &shm_path);
     Ok(())
 }

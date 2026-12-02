@@ -240,13 +240,21 @@ pub async fn lidar_display_descriptor(
     library: State<'_, LidarLibrary>,
     executor: State<'_, NativeOperationExecutor>,
     request: canopi_types::lidar::LidarDisplayRequest,
-) -> Result<canopi_types::lidar::LidarDisplayDescriptor, String> {
+) -> Result<canopi_types::lidar::LidarDisplayDescriptor, canopi_types::failure::Failure> {
     let library = library.inner().clone();
     executor
-        .run(
+        .run_typed(
             crate::native_operation::NativeOperationClass::UserData,
             "lidar display descriptor",
-            move || library.display_descriptor(&request),
+            move || {
+                library.display_descriptor(&request).map_err(|detail| {
+                    canopi_types::failure::Failure::new(
+                        canopi_types::failure::FailureCode::Internal,
+                        "lidar display descriptor",
+                    )
+                    .with_english(&detail)
+                })
+            },
         )
         .await
 }

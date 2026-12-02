@@ -57,6 +57,10 @@ export type ExitAnswer = "proceed" | "cancel";
 export interface CloseGuardOptions {
   /** Web release reload offers Download a copy (`save-copy`) and asks again (2.1-Q83, Q188). */
   readonly downloadCopy?: () => Promise<void> | void;
+  /** Returns whether any background Data library job is currently running (2.1-Q61, 2.1-M63). */
+  readonly hasRunningJobs?: () => boolean;
+  /** Asks the user before quitting or installing an update while a job is running (2.1-Q61, 2.1-M63). */
+  readonly confirmQuitWithRunningJobs?: (purpose: "close" | "update") => Promise<ExitAnswer>;
 }
 
 async function promptForQuestion(
@@ -121,6 +125,10 @@ export async function waitForCloseHold(): Promise<ExitAnswer> {
  */
 export async function flushBeforeExit(purpose: ExitPurpose): Promise<ExitAnswer> {
   if (purpose === "close" && (await waitForCloseHold()) === "cancel") return "cancel";
+  if ((purpose === "close" || purpose === "update") && activeGuard?.options?.hasRunningJobs?.()) {
+    const answer = (await activeGuard.options.confirmQuitWithRunningJobs?.(purpose)) ?? "cancel";
+    if (answer === "cancel") return "cancel";
+  }
   const core = getLiveSessionCore();
   if (!core) return "proceed";
   const outcome = await core.close(purpose === "close" ? "quit" : purpose);
@@ -133,14 +141,14 @@ export function reloadAfterExitFlush(reload: () => void = () => location.reload(
   });
 }
 
-let activeStop: (() => void) | null = null;
+let activeGuard: { readonly dispose: () => void; readonly options?: CloseGuardOptions } | null = null;
 
 /**
  * Subscribes to `SessionCore.state` closing/replacing questions and bridges each one to
  * `requestSaveProblemDecision`, calling `core.answer(id, choice)`.
  */
 export function registerCloseGuard(options?: CloseGuardOptions): CloseGuardLifetime {
-  activeStop?.();
+  activeGuard?.dispose();
   let disposed = false;
   let promptedId: QuestionId | null = null;
 
@@ -177,14 +185,14 @@ export function registerCloseGuard(options?: CloseGuardOptions): CloseGuardLifet
       answerSaveProblem("cancel");
     }
     stop();
-    if (activeStop === dispose) activeStop = null;
+    if (activeGuard?.dispose === dispose) activeGuard = null;
   };
-  activeStop = dispose;
+  activeGuard = options ? { dispose, options } : { dispose };
   return { dispose };
 }
 
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
-    activeStop?.();
+    activeGuard?.dispose();
   });
 }

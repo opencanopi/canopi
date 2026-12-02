@@ -139,7 +139,7 @@ pub(crate) fn render_typescript_command_map() -> String {
     for row in ALL_COMMANDS {
         let kind = match row.sync {
             CommandSyncKind::Async => "async",
-            CommandSyncKind::BoundedSync => "bounded_sync",
+            CommandSyncKind::BoundedSync { .. } => "bounded_sync",
         };
         let _ = writeln!(out, "  '{}': '{}',", row.name, kind);
     }

@@ -1,7 +1,7 @@
 //! Command-table parity test for `canopi_types::commands::ALL_COMMANDS` (Stage 2 B2 / A2).
 //! Loaded as a submodule of `native_command_policy::tests` so the `#[tauri::command]` gate runs it.
 
-use super::super::{SYNC_COMMAND_ALLOWLIST, parse_command_registry};
+use super::super::parse_command_registry;
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::PathBuf,
@@ -237,16 +237,15 @@ fn commands_table_matches_tauri_generate_handler_sync_allowlist_and_syn_signatur
         declared, registered,
         "canopi_types::commands::ALL_COMMANDS must match tauri::generate_handler! 1-to-1"
     );
-    let declared_sync: BTreeSet<&str> = canopi_types::commands::ALL_COMMANDS
-        .iter()
-        .filter(|row| row.sync == canopi_types::commands::CommandSyncKind::BoundedSync)
-        .map(|row| row.path)
-        .collect();
-    let allowlisted_sync: BTreeSet<&str> = SYNC_COMMAND_ALLOWLIST.iter().map(|a| a.path).collect();
-    assert_eq!(
-        declared_sync, allowlisted_sync,
-        "BoundedSync rows in ALL_COMMANDS must match SYNC_COMMAND_ALLOWLIST"
-    );
+    for row in canopi_types::commands::ALL_COMMANDS {
+        if let canopi_types::commands::CommandSyncKind::BoundedSync { reason } = row.sync {
+            assert!(
+                !reason.trim().is_empty(),
+                "BoundedSync row {} must carry a non-empty reason",
+                row.path
+            );
+        }
+    }
 
     let handlers = parse_command_handlers(&manifest_dir.join("src/commands"));
 

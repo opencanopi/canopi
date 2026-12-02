@@ -269,6 +269,12 @@ impl ImageCache {
             .into_iter()
             .flatten()
             .filter_map(|e| e.ok())
+            .filter(|e| {
+                // NAT-09 (2.1-M35): never evict an in-flight publish_durably temp file.
+                let name = e.file_name();
+                let name = name.to_string_lossy();
+                !name.starts_with('.') && !name.ends_with(".tmp")
+            })
             .filter_map(|e| {
                 let meta = e.metadata().ok()?;
                 let accessed = meta.accessed().or_else(|_| meta.modified()).ok()?;
@@ -553,5 +559,35 @@ mod tests {
             "waiter should block until the writer publishes the file"
         );
         assert_eq!(fs::read(&path).expect("read cached image"), b"cached-bytes");
+    }
+
+    #[test]
+    fn nat_09_eviction_while_a_fetch_temp_is_in_flight_keeps_the_temp() {
+        let dir = crate::test_scratch::TestScratch::new("canopi-image-cache-nat09");
+        fs::create_dir_all(&dir).expect("create cache dir");
+        let cache = ImageCache::new(&dir).expect("create image cache");
+
+        // Seed an in-flight publish_durably staging temp and an already-cached image.
+        let temp_path = cache.cache_dir.join(".canopi-999-1.image");
+        let cached_path = cache.cache_dir.join("0123456789abcdef.jpg");
+        fs::write(&temp_path, vec![0xAB; 4096]).expect("write staging temp");
+        fs::write(&cached_path, vec![0xCD; 4096]).expect("write cached image");
+
+        // Force tracked_size above the 500 MB eviction threshold so evict_if_needed runs.
+        cache.tracked_size.store(
+            500 * 1024 * 1024 + 4096,
+            std::sync::atomic::Ordering::Relaxed,
+        );
+        cache.evict_if_needed();
+
+        assert!(
+            temp_path.exists(),
+            "NAT-09: eviction must keep an in-flight publish_durably temp file"
+        );
+        assert!(
+            !cached_path.exists(),
+            "eviction should still reclaim ordinary cached images"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 }

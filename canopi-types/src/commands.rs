@@ -15,8 +15,11 @@
 pub enum CommandSyncKind {
     /// Executor-backed async command (default).
     Async,
-    /// Reviewed bounded synchronous command (in `SYNC_COMMAND_ALLOWLIST`).
-    BoundedSync,
+    /// Reviewed bounded synchronous command with its mandatory inline justification (2.1-M153).
+    BoundedSync {
+        /// Why this command is allowed to run synchronously without an executor lane.
+        reason: &'static str,
+    },
 }
 
 /// One typed IPC argument (camelCase wire name + TypeScript type expression).
@@ -45,10 +48,20 @@ pub struct CommandRow {
     pub reply: &'static str,
 }
 
+macro_rules! command_sync_kind {
+    (Async) => {
+        CommandSyncKind::Async
+    };
+    (BoundedSync { reason: $reason:literal }) => {{
+        const { assert!(!$reason.is_empty(), "BoundedSync reason must be non-empty") };
+        CommandSyncKind::BoundedSync { reason: $reason }
+    }};
+}
+
 macro_rules! commands {
     (
         $(
-            $name:ident => $path:literal : $sync:ident ( $($arg_name:ident $(? $opt:tt)? : $arg_ty:literal),* $(,)? ) -> $reply:literal
+            $name:ident => $path:literal : $sync:ident $({ reason: $reason:literal })? ( $($arg_name:ident $(? $opt:tt)? : $arg_ty:literal),* $(,)? ) -> $reply:literal
         ),* $(,)?
     ) => {
         /// Every Tauri command registered by `canopi-desktop`.
@@ -57,7 +70,7 @@ macro_rules! commands {
                 CommandRow {
                     name: stringify!($name),
                     path: $path,
-                    sync: CommandSyncKind::$sync,
+                    sync: command_sync_kind!($sync $({ reason: $reason })?),
                     args: &[
                         $(
                             CommandArg {
@@ -78,7 +91,7 @@ commands! {
     get_settings_record => "commands::settings::get_settings_record": Async () -> "{ readonly record: Record<string, unknown>; readonly reset_fields: readonly string[]; readonly newer_read_only: boolean }",
     patch_settings_record => "commands::settings::patch_settings_record": Async (patch: "Record<string, unknown>") -> "void",
     search_species => "commands::species::search_species": Async (request: "SpeciesSearchRequest") -> "PaginatedResult<SpeciesListItem>",
-    supersede_species_search => "commands::species::supersede_species_search": BoundedSync () -> "void",
+    supersede_species_search => "commands::species::supersede_species_search": BoundedSync { reason: "delivers a bounded in-memory cancellation signal that must bypass queued Catalog work" } () -> "void",
     get_species_detail => "commands::species::get_species_detail": Async (canonicalName: "string", locale: "string") -> "SpeciesDetail",
     get_common_names => "commands::species::get_common_names": Async (canonicalNames: "readonly string[]", locale: "string") -> "Record<string, string>",
     get_species_habits => "commands::species::get_species_habits": Async (canonicalNames: "readonly string[]") -> "Record<string, string>",
@@ -126,9 +139,9 @@ commands! {
     relocate_design_reference => "commands::design_notebook::relocate_design_reference": Async (path: "string", sectionId? opt: "string | null", paths: "readonly string[]") -> "void",
     deliver_file => "commands::export::deliver_file": Async () -> "string",
     pick_geojson_file => "commands::export::pick_geojson_file": Async (extensions? opt: "readonly string[]") -> "GeoJsonSource | null",
-    get_health => "commands::health::get_health": BoundedSync () -> "SubsystemHealth",
-    dismiss_store_notice => "commands::health::dismiss_store_notice": BoundedSync (store: "StoreId") -> "void",
-    take_pending_open => "commands::host::take_pending_open": BoundedSync () -> "PendingOpen | null",
+    get_health => "commands::health::get_health": BoundedSync { reason: "returns a clone of the in-memory health snapshot under its lock; it cannot fail, so it returns SubsystemHealth itself" } () -> "SubsystemHealth",
+    dismiss_store_notice => "commands::health::dismiss_store_notice": BoundedSync { reason: "clears one store's one-time notice in the in-memory health snapshot under its lock; no I/O" } (store: "StoreId") -> "void",
+    take_pending_open => "commands::host::take_pending_open": BoundedSync { reason: "takes the one in-memory pending-open value a launch left; no I/O" } () -> "PendingOpen | null",
     home_read => "commands::host::home_read": Async (key: "string") -> "HomeRead",
     home_write => "commands::host::home_write": Async (key: "string", bytes: "readonly number[]", expected? opt: "HomeVersion | null", keepPrevious? opt: "boolean | null") -> "HomeWrite",
     grant_for_recent => "commands::host::grant_for_recent": Async (recentId: "string") -> "FileHomeGrant | null",
@@ -137,8 +150,8 @@ commands! {
     update_check => "commands::update::update_check": Async (operation: "string") -> "UpdateOffer | null",
     update_download => "commands::update::update_download": Async (operation: "string", progress: "unknown") -> "UpdateDownload",
     update_install => "commands::update::update_install": Async () -> "void",
-    update_cancel => "commands::update::update_cancel": BoundedSync (operation: "string") -> "void",
-    update_restart => "commands::update::update_restart": BoundedSync () -> "void",
+    update_cancel => "commands::update::update_cancel": BoundedSync { reason: "moves the updater's in-memory cancel generation so a running check or download stops; no I/O" } (operation: "string") -> "void",
+    update_restart => "commands::update::update_restart": BoundedSync { reason: "runs off the main thread (`async`): waits for the writes in flight up to the bounded exit drain deadline, releases the single-instance name, runs Tauri's exit cleanup and spawns the relaunch, then the process exits" } () -> "void",
     update_take_launch_notice => "commands::update::update_take_launch_notice": Async () -> "boolean",
     create_problem_report => "commands::problem_report::create_problem_report": Async (request: "ProblemReportRequest") -> "ProblemReportResult",
     show_problem_report_folder => "commands::problem_report::show_problem_report_folder": Async (fileName: "string") -> "void",
@@ -153,7 +166,7 @@ commands! {
     lidar_create_analysis => "commands::lidar::lidar_create_analysis": Async (request: "AnalysisRequest") -> "AnalysisReceipt",
     lidar_rerun_analysis => "commands::lidar::lidar_rerun_analysis": Async (definitionId: "string") -> "AnalysisReceipt",
     lidar_processing_history => "commands::lidar::lidar_processing_history": Async (definitionId: "string", cursor? opt: "string | null") -> "ProcessingHistoryPage",
-    lidar_cancel_analysis_job => "commands::lidar::lidar_cancel_analysis_job": BoundedSync (jobId: "string") -> "void",
+    lidar_cancel_analysis_job => "commands::lidar::lidar_cancel_analysis_job": BoundedSync { reason: "delivers a bounded in-memory cancellation flag that must bypass a busy Local raster queue" } (jobId: "string") -> "void",
     lidar_sample_points => "commands::lidar::lidar_sample_points": Async (request: "LidarSamplePointsRequest") -> "LidarSampleSeries[]",
     lidar_display_descriptor => "commands::lidar::lidar_display_descriptor": Async (request: "LidarDisplayRequest") -> "LidarDisplayDescriptor",
     lidar_import_item => "commands::lidar::lidar_import_item": Async (name: "string", quantity: "RasterQuantity", unitLabel? opt: "string | null", unitUnknown? opt: "boolean | null", paths: "readonly string[]") -> "LidarImportReceipt",
