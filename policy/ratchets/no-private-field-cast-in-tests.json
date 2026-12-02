@@ -2,7 +2,6 @@
   "$schema": "./ratchet.schema.json",
   "family": "no-private-field-cast-in-tests",
   "entries": {
-    "desktop/web/src/__tests__/lidar-site-data.test.tsx": { "count": 2, "bead": "canopi-f47t.52.65" },
     "desktop/web/src/__tests__/maplibre-surface.test.ts": { "count": 1, "bead": "canopi-f47t.52.54" },
     "desktop/web/src/__tests__/raster-display-adapter.test.ts": { "count": 1, "bead": "canopi-f47t.52.54" },
     "desktop/web/src/canvas/runtime/scene-runtime.test.ts": { "count": 25, "bead": "canopi-f47t.52.218" },

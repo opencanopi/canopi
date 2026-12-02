@@ -13,7 +13,7 @@ const actions = vi.hoisted(() => ({
   moveReferenceTo: vi.fn(), removeFromDesign: vi.fn(), rerunAnalysis: vi.fn().mockResolvedValue(undefined),
   setLidarEntryDisplay: vi.fn(), setLidarEntryVisibility: vi.fn(), setSiteDataShown: vi.fn(),
 }))
-const pending = vi.hoisted(() => ({ attachments: null as unknown, failure: null as unknown, values: null as unknown }))
+const pending = vi.hoisted(() => ({ attachments: null as unknown, failure: null as unknown, values: null as unknown, design: null as Signal<unknown> | null, sessionIdentity: null as Signal<object> | null }))
 
 vi.mock('../app/data-library/actions', async () => {
   const { signal } = await import('@preact/signals')
@@ -35,17 +35,15 @@ vi.mock('../ipc/lidar', () => ({
 }))
 vi.mock('../app/document-session/store', async () => {
   const { signal } = await import('@preact/signals')
-  return {
-    currentDesign: signal<unknown>(null),
-    designSessionStore: { sessionIdentity: signal({ session: 'design-a' }) },
-  }
+  pending.design = signal<unknown>(null); pending.sessionIdentity = signal({ session: 'design-a' })
+  return { currentDesign: pending.design, designSessionStore: { sessionIdentity: pending.sessionIdentity } }
 })
 
 import { SiteDataPanel } from '../components/panels/lidar/SiteDataPanel'
 import { lidarLibrary, lidarLibraryStale, refreshLidarLibrary, resetLidarLibraryForTests } from '../app/data-library/library-store'
 import { applyHealthSnapshot, resetStoreHealthForTests } from '../failures/health'
 import { lidarListLibrary } from '../ipc/lidar'
-import { currentDesign, designSessionStore } from '../app/document-session/store'
+import { designSessionStore } from '../app/document-session/store'
 import { dataDialog, libraryView } from '../app/data-library/library-navigation'
 import { showInSiteData, siteDataViewFor } from '../app/data-library/site-data-view'
 import { pin, setPin, unpin } from '../app/data-library/site-transients'
@@ -62,13 +60,13 @@ let container: HTMLDivElement
 interface Entry { kind: 'Source' | 'Derived'; id: string; order: number; visible?: boolean; opacity?: number; name?: string }
 
 function setDesign(entries: readonly Entry[], visible = true): void {
-  (currentDesign as unknown as { value: unknown }).value = {
+  pending.design!.value = {
     site_data: { visible, entries: entries.map((entry) => ({ name: entry.id, visible: true, opacity: 1, ramp: null, reversed: false, range: null, ...entry })) },
   }
 }
 
 function newSession(): void {
-  (designSessionStore.sessionIdentity as unknown as { value: object }).value = { session: Math.random() }
+  pending.sessionIdentity!.value = { session: Math.random() }
 }
 
 function buttons(root: ParentNode = container): HTMLButtonElement[] {
