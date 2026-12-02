@@ -57,6 +57,13 @@
       "reason": "Unmaintained; never compiled or linked in Canopi (cargo tree --target all --all-features -i chrono is empty). Present in Cargo.lock solely as an unactivated weak optional dependency of serde_with (via tauri-utils) because Cargo records weak-dep targets in the lockfile.",
       "until": "2027-04-27",
       "upstream": "W23"
+    },
+    {
+      "id": "GHSA-c859-jr93-m5j4",
+      "package": "minimatch",
+      "reason": "Dev-only: minimatch 9.0.9 comes through WebdriverIO (@wdio/config -> glob@10.5.0) on the test runner's own trusted patterns; no patched 9.x version is accepted by @wdio/config.",
+      "until": "2027-01-31",
+      "upstream": "W20"
     }
   ]
 }

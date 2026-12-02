@@ -206,6 +206,10 @@
         {
           "file": "policy/advisories.json",
           "pointer": "/advisories/6/upstream"
+        },
+        {
+          "file": "policy/advisories.json",
+          "pointer": "/advisories/8/upstream"
         }
       ],
       "pin_test": {
