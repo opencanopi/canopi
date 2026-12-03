@@ -356,6 +356,44 @@ describe('DuckDB-WASM Species Catalog executable SQL', () => {
       await reader.dispose()
     }
   })
+
+  it('filters species before resolving primary names on filtered browse and saved-list lookups', async () => {
+    const reader = createDuckDbReducedSpeciesCatalogReader({
+      catalogBaseUrl: new URL('https://cdn.example.test/app/canopi-catalog/'),
+      fetchJson: async () => validWebCatalogManifest(),
+      createDatabase: createExecutableDuckDb,
+    })
+
+    try {
+      const filtered = await reader.searchSpecies({
+        text: '',
+        filters: { ...createEmptySpeciesFilter(), habit: ['Tree'] },
+        sort: 'Recommended',
+        cursor: null,
+        locale: 'fr',
+        limit: 10,
+        include_total: true,
+      }, new Set())
+      expect(filtered.total_estimate).toBe(3)
+      expect(filtered.items.map((item) => [item.canonical_name, item.common_name])).toEqual([
+        ['Malus domestica', 'A'],
+        ['Prunus armeniaca', 'Arbre fruitier'],
+        ['Pyrus communis', null],
+      ])
+
+      const listed = await reader.listSpeciesByCanonicalNames(
+        ['Prunus armeniaca', 'Malus domestica'],
+        'fr',
+        new Set(['Malus domestica']),
+      )
+      expect(listed.map((item) => [item.canonical_name, item.common_name, item.is_favorite])).toEqual([
+        ['Prunus armeniaca', 'Arbre fruitier', false],
+        ['Malus domestica', 'A', true],
+      ])
+    } finally {
+      await reader.dispose()
+    }
+  })
 })
 
 /**

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate reduced Web Edition Species Catalog assets.
 
-The primary Species rows are emitted as small uncompressed Parquet shards that
+The primary Species rows are emitted as GZIP-compressed Parquet shards that
 DuckDB-WASM can query with read_parquet(). Keeping generation in the Python
 standard library avoids a native DuckDB or PyArrow dependency in the repository
 while still producing DuckDB-queryable static assets for the browser adapter.
@@ -17,6 +17,7 @@ import sqlite3
 import stat
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -168,8 +169,8 @@ def generate_web_catalog(
     export_path: Path | None = None,
     output_dir: Path | None = None,
     *,
-    species_shard_count: int = 24,
-    image_shard_count: int = 12,
+    species_shard_count: int = 1,
+    image_shard_count: int = 1,
     max_asset_bytes: int = CLOUDFLARE_PAGES_MAX_ASSET_BYTES,
 ) -> dict[str, Any]:
     export_path = export_path or find_latest_export(DEFAULT_EXPORTS_DIR)
@@ -713,35 +714,26 @@ def write_json(path: Path, value: Any) -> None:
 
 
 def write_simple_parquet(path: Path, columns: list[str], rows: list[dict[str, Any]]) -> None:
-    """Write a minimal uncompressed Parquet file with required UTF-8 columns.
-
-    The reduced Web catalog schema is deliberately narrow. Lists are encoded as
-    JSON strings so the browser reader can parse them back to arrays while
-    DuckDB can still project columns from Parquet row groups.
-    """
+    """Write a minimal GZIP-compressed Parquet file with required UTF-8 columns."""
     body = bytearray(b"PAR1")
     column_chunks: list[dict[str, Any]] = []
 
     for column in columns:
         offset = len(body)
-        values = b"".join(
-            plain_byte_array(parquet_cell(row[column])) for row in rows
-        )
-        page_header = parquet_data_page_header(num_values=len(rows), data_size=len(values))
-        page = page_header + values
+        values = b"".join(plain_byte_array(parquet_cell(row[column])) for row in rows)
+        compressed = zlib.compress(values, level=6, wbits=31)
+        page_header = parquet_data_page_header(num_values=len(rows), uncompressed_size=len(values), compressed_size=len(compressed))
+        page = page_header + compressed
         body.extend(page)
         column_chunks.append({
             "path": [column],
             "num_values": len(rows),
             "data_page_offset": offset,
-            "total_size": len(page),
+            "total_uncompressed_size": len(page_header) + len(values),
+            "total_compressed_size": len(page),
         })
 
-    footer = parquet_file_metadata(
-        columns=columns,
-        column_chunks=column_chunks,
-        num_rows=len(rows),
-    )
+    footer = parquet_file_metadata(columns=columns, column_chunks=column_chunks, num_rows=len(rows))
     body.extend(footer)
     body.extend(len(footer).to_bytes(4, "little", signed=False))
     body.extend(b"PAR1")
@@ -763,7 +755,7 @@ def plain_byte_array(value: str) -> bytes:
     return len(data).to_bytes(4, "little", signed=False) + data
 
 
-def parquet_data_page_header(*, num_values: int, data_size: int) -> bytes:
+def parquet_data_page_header(*, num_values: int, uncompressed_size: int, compressed_size: int) -> bytes:
     data_page_header = thrift_struct([
         thrift_i32_field(1, num_values),
         thrift_i32_field(2, 0),  # PLAIN
@@ -772,8 +764,8 @@ def parquet_data_page_header(*, num_values: int, data_size: int) -> bytes:
     ])
     return thrift_struct([
         thrift_i32_field(1, 0),  # DATA_PAGE
-        thrift_i32_field(2, data_size),
-        thrift_i32_field(3, data_size),
+        thrift_i32_field(2, uncompressed_size),
+        thrift_i32_field(3, compressed_size),
         thrift_struct_field(5, data_page_header),
     ])
 
@@ -800,7 +792,7 @@ def parquet_file_metadata(
     if column_chunks:
         row_groups.append(thrift_struct([
             thrift_list_field(1, 12, [parquet_column_chunk(chunk) for chunk in column_chunks]),
-            thrift_i64_field(2, sum(int(chunk["total_size"]) for chunk in column_chunks)),
+            thrift_i64_field(2, sum(int(chunk["total_uncompressed_size"]) for chunk in column_chunks)),
             thrift_i64_field(3, num_rows),
         ]))
 
@@ -842,15 +834,14 @@ def parquet_column_chunk(chunk: dict[str, Any]) -> bytes:
 
 
 def parquet_column_metadata(chunk: dict[str, Any]) -> bytes:
-    total_size = int(chunk["total_size"])
     return thrift_struct([
         thrift_i32_field(1, 6),  # BYTE_ARRAY
         thrift_list_field(2, 5, [0]),  # PLAIN
         thrift_list_field(3, 8, chunk["path"]),
-        thrift_i32_field(4, 0),  # UNCOMPRESSED
+        thrift_i32_field(4, 2),  # GZIP
         thrift_i64_field(5, int(chunk["num_values"])),
-        thrift_i64_field(6, total_size),
-        thrift_i64_field(7, total_size),
+        thrift_i64_field(6, int(chunk["total_uncompressed_size"])),
+        thrift_i64_field(7, int(chunk["total_compressed_size"])),
         thrift_i64_field(9, int(chunk["data_page_offset"])),
     ])
 
@@ -1029,8 +1020,8 @@ def main() -> int:
         default=DEFAULT_OUTPUT_DIR,
         help=f"Output directory (default: {DEFAULT_OUTPUT_DIR})",
     )
-    parser.add_argument("--species-shard-count", type=int, default=24)
-    parser.add_argument("--image-shard-count", type=int, default=12)
+    parser.add_argument("--species-shard-count", type=int, default=1)
+    parser.add_argument("--image-shard-count", type=int, default=1)
     parser.add_argument(
         "--max-asset-bytes",
         type=int,
