@@ -37,7 +37,10 @@ export function WebCanvasWorkspace({
   const host = useCanvasHost(containerRef)
   const surface = host.surface.value
 
-  useEffect(() => scheduleIdleCatalogPrewarm((signal) => prewarmWebCatalogAssets(signal)), [])
+  useEffect(() => {
+    if (!import.meta.env.PROD || __CANOPI_WEB_CATALOG_PATH__ === 'assets/catalog/none/') return
+    return scheduleIdleCatalogPrewarm((signal) => prewarmWebCatalogAssets(signal))
+  }, [])
 
   const mapNotice = getMapNoticeReadModel({
     hasDesign,

@@ -23,7 +23,7 @@ export function readWebDuckDbAssets() {
   const workerBytes = readFileSync(join(DUCKDB_DIST_DIR, "duckdb-browser-eh.worker.js"));
   const workerHash = createHash("sha256").update(workerBytes).digest("hex").slice(0, 16);
   return {
-    wasmGzPath: `assets/duckdb-eh-${wasmHash}.wasm.gz`,
+    wasmGzPath: `assets/duckdb-eh-wasm-${wasmHash}.gz`,
     wasmGzBytes,
     workerPath: `assets/duckdb-browser-eh.worker-${workerHash}.js`,
     workerBytes,
@@ -73,7 +73,7 @@ export function computeWebServiceWorkerPath(appVersion) {
     .update(appVersion)
     .digest("hex")
     .slice(0, 16);
-  return `canopi-sw-${hash}.js`;
+  return `assets/canopi-sw-${hash}.js`;
 }
 
 function webServiceWorkerPlugin(enabled, fileName, appVersion, target) {

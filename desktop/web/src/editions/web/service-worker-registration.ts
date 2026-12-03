@@ -51,9 +51,9 @@ export function createWebServiceWorkerController(
   const runtime = createServiceWorkerRuntime()
   const releaseId = options.releaseId ?? CANOPI_VERSION
   const baseUrl = import.meta.env?.BASE_URL ?? '/'
-  const defaultSwPath = typeof __CANOPI_SW_PATH__ === 'string' ? __CANOPI_SW_PATH__ : 'canopi-sw.js'
+  const defaultSwPath = typeof __CANOPI_SW_PATH__ === 'string' ? __CANOPI_SW_PATH__ : 'assets/canopi-sw.js'
   const scriptUrl = options.scriptUrl ?? `${baseUrl}${defaultSwPath}`
-  const scope = options.scope ?? baseUrl
+  const scope = options.scope ?? `${baseUrl}assets/`
   let registration: ServiceWorkerRegistrationLike | null = null
   let controllerListenerAttached = false
 
