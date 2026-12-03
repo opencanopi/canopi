@@ -31,6 +31,7 @@ import { browserDraftPersistence } from "../../web/browser-draft-persistence";
 import { browserReleaseWatch } from "./browser-release-watch";
 import { browserSettingsPlatformAdapter } from "./settings";
 import { readSpeciesListRecord, type BrowserStorage } from "../../platform/browser-record";
+import { createBrowserDesignNotebookStore } from "../../platform/design-notebook.browser";
 import { createBrowserSavedStampStore } from "../../platform/saved-stamps.browser";
 import { createDesignCore } from "../../platform/design-core";
 import { createBrowserDesignHomeStore, type BrowserDesignHomeStore } from "../../platform/design-home.browser";
@@ -150,6 +151,7 @@ export function bootWebEdition(): () => void {
       appLifecycle: browserAppLifecyclePort,
       designCore: formatCore,
       savedStamps: createBrowserSavedStampStore(legacyStorageBridge),
+      designNotebook: createBrowserDesignNotebookStore(legacyStorageBridge),
     },
     speciesCatalog: browserSpeciesCatalogWorkbench,
     createCanvasHostRuntime: () => createBrowserCanvasHostRuntime(),
