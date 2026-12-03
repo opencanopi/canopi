@@ -18,6 +18,7 @@ import type { DataLibraryPort } from './library'
 import type { ProblemReportPort } from './problem-report'
 import type { SavedStampStorePort } from './saved-stamps'
 import type { SettingsPlatformAdapter } from './settings'
+import type { SpeciesListsStorePort } from './species-lists'
 
 /** L1 port for fetching JSON from a geocoding endpoint (native HTTP on Desktop, browser fetch on Web). */
 type GeocodingTransportPort = (url: string, signal?: AbortSignal) => Promise<unknown>
@@ -40,6 +41,7 @@ export interface EditionPorts {
   readonly designCore: DesignCore
   readonly savedStamps?: SavedStampStorePort
   readonly designNotebook?: DesignNotebookStorePort
+  readonly speciesLists?: SpeciesListsStorePort
 }
 
 let activePorts: EditionPorts | null = null
