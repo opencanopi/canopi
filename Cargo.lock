@@ -266,7 +266,7 @@ checksum = "23f756521115a60a84bc45722261eaf03aa6a59d886c9c3b41d08ac1c39e3e24"
 
 [[package]]
 name = "bindings-gen"
-version = "2.1.0-beta.4"
+version = "2.1.0"
 dependencies = [
  "canopi-format",
  "canopi-types",
@@ -456,7 +456,7 @@ dependencies = [
 
 [[package]]
 name = "canopi-desktop"
-version = "2.1.0-beta.4"
+version = "2.1.0"
 dependencies = [
  "base64 0.22.1",
  "canopi-format",
@@ -497,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "canopi-format"
-version = "2.1.0-beta.4"
+version = "2.1.0"
 dependencies = [
  "canopi-types",
  "proptest",
@@ -507,7 +507,7 @@ dependencies = [
 
 [[package]]
 name = "canopi-format-wasm"
-version = "2.1.0-beta.4"
+version = "2.1.0"
 dependencies = [
  "canopi-format",
  "canopi-types",
@@ -518,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "canopi-library"
-version = "2.1.0-beta.4"
+version = "2.1.0"
 dependencies = [
  "canopi-support",
  "canopi-types",
@@ -529,7 +529,7 @@ dependencies = [
 
 [[package]]
 name = "canopi-library-wasm"
-version = "2.1.0-beta.4"
+version = "2.1.0"
 dependencies = [
  "canopi-library",
  "serde_json",
@@ -538,7 +538,7 @@ dependencies = [
 
 [[package]]
 name = "canopi-page-rules-wasm"
-version = "2.1.0-beta.4"
+version = "2.1.0"
 dependencies = [
  "canopi-search-text",
  "serde",
@@ -548,7 +548,7 @@ dependencies = [
 
 [[package]]
 name = "canopi-redact"
-version = "2.1.0-beta.4"
+version = "2.1.0"
 dependencies = [
  "proptest",
  "serde",
@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "canopi-search-text"
-version = "2.1.0-beta.4"
+version = "2.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -566,7 +566,7 @@ dependencies = [
 
 [[package]]
 name = "canopi-store"
-version = "2.1.0-beta.4"
+version = "2.1.0"
 dependencies = [
  "canopi-support",
  "canopi-types",
@@ -577,7 +577,7 @@ dependencies = [
 
 [[package]]
 name = "canopi-support"
-version = "2.1.0-beta.4"
+version = "2.1.0"
 dependencies = [
  "canopi-types",
  "fs4",
@@ -590,7 +590,7 @@ dependencies = [
 
 [[package]]
 name = "canopi-types"
-version = "2.1.0-beta.4"
+version = "2.1.0"
 dependencies = [
  "canopi-redact",
  "schemars 1.2.1",
