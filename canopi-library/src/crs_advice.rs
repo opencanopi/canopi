@@ -5,7 +5,7 @@
 //! or a short curated list when the extent is unreadable.
 
 /// A supported projected CRS entry for unsupported-CRS advice (`2.1-Q99`).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 pub struct SupportedCrsInfo {
     /// EPSG code (e.g. `2154`).
     pub epsg: u32,

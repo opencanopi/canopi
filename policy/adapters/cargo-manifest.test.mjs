@@ -22,7 +22,7 @@ function workspace(manifest) {
 }
 
 test('the repository workspace members are its crates', () => {
-  assert.deepEqual(workspaceMemberDirs(REPO), ['desktop', 'canopi-types', 'canopi-redact', 'canopi-support', 'canopi-format', 'canopi-format-wasm', 'canopi-search-text', 'canopi-page-rules-wasm', 'canopi-library', 'canopi-store', 'bindings-gen']);
+  assert.deepEqual(workspaceMemberDirs(REPO), ['desktop', 'canopi-types', 'canopi-redact', 'canopi-support', 'canopi-format', 'canopi-format-wasm', 'canopi-search-text', 'canopi-page-rules-wasm', 'canopi-library', 'canopi-library-wasm', 'canopi-store', 'bindings-gen']);
 });
 
 test('members on several lines, with comments and a trailing comma, read in order', () => {

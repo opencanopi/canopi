@@ -255,6 +255,7 @@ flowchart LR
   canopi_library["canopi-library: Data library"]
   canopi_store["canopi-store: user DB, Drafts, Design files"]
   canopi_page_rules_wasm["canopi-page-rules-wasm: search folding, param rules"]
+  canopi_library_wasm["canopi-library-wasm: portable library + terrain engines"]
   bindings_gen["bindings-gen: emitter"]
   canopi_desktop --> canopi_types
   canopi_desktop --> canopi_redact
@@ -273,6 +274,7 @@ flowchart LR
   canopi_format_wasm --> canopi_types
   canopi_format_wasm --> canopi_format
   canopi_page_rules_wasm --> canopi_search_text
+  canopi_library_wasm --> canopi_library
   bindings_gen --> canopi_types
   bindings_gen --> canopi_format
 ```
@@ -300,7 +302,7 @@ flowchart BT
   fw["canopi-format-wasm"]
   sw["canopi-page-rules-wasm"]
   rd["canopi-redact: Redactor, RedactedText"]
-  lw["canopi-library-wasm (2.1): catalogue feature, no native"]:::target
+  lw["canopi-library-wasm: catalogue feature, no native"]
   fmt --> types
   st --> types
   sup --> types
