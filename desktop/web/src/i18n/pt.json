@@ -630,7 +630,9 @@
           "SurfaceElevation": "Elevação da superfície (MDS)",
           "AboveGroundHeight": "Altura acima do solo (CHM)",
           "OtherContinuous": "Outros valores",
-          "Slope": "Declividade"
+          "Slope": "Declividade",
+          "Aspect": "Exposição",
+          "FrostPockets": "Bolsas de geada"
         },
         "analyze": "Analisar…",
         "runAgainWithChanges": "Calcular de novo com alterações…",
@@ -1726,6 +1728,20 @@
         },
         "outputs": {
           "slope": "Declividade"
+        }
+      },
+      "aspect": {
+        "title": "Exposição",
+        "summary": "Direção cardeal para a qual o terreno está voltado, a partir da elevação do solo.",
+        "outputs": {
+          "aspect": "Exposição"
+        }
+      },
+      "frost-pockets": {
+        "title": "Bolsas de geada",
+        "summary": "Depressões locais (vizinhança de 1–2 células) onde o ar frio pode acumular-se, a partir da elevação do solo.",
+        "outputs": {
+          "pockets": "Bolsas de geada"
         }
       }
     },

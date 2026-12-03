@@ -131,6 +131,22 @@ export const RASTER_QUANTITIES: Readonly<Record<RasterQuantity, RasterQuantityTy
     // a percent result is never coloured as degrees and two slopes compare at a glance.
     defaultRange: (units) => ({ mode: 'Custom', min: 0, max: slopeDomainMax(units) }),
   },
+  Aspect: {
+    labelKey: 'canvas.lidar.library.quantity.Aspect',
+    importable: false,
+    declaresUnits: false,
+    profile: null,
+    ramps: ['Terrain', 'YellowRed', 'Gray'],
+    defaultRange: () => ({ mode: 'Custom', min: 0, max: 360 }),
+  },
+  FrostPockets: {
+    labelKey: 'canvas.lidar.library.quantity.FrostPockets',
+    importable: false,
+    declaresUnits: false,
+    profile: null,
+    ramps: ['Magma', 'YellowRed', 'Gray'],
+    defaultRange: DATA_RANGE,
+  },
 }
 
 /** Quantities a user can declare when importing a source, in menu order. */

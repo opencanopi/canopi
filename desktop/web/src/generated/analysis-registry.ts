@@ -101,6 +101,54 @@ export const ANALYSIS_REGISTRY: readonly AnalysisEntry[] = [
       },
     ],
   },
+  {
+    id: "terrain.aspect",
+    version: 1,
+    group: "terrain",
+    titleKey: "analyses.terrain.aspect.title",
+    summaryKey: "analyses.terrain.aspect.summary",
+    lane: { kind: 'geolibre-windowed', halo: 1 },
+    inputs: [
+      { key: "dem", accepts: [{ kind: 'Raster', quantity: "GroundElevation" }], requires: ["projected-metre-grid", "metre-values"] },
+    ],
+    params: [
+    ],
+    outputs: [
+      {
+        key: "aspect",
+        labelKey: "analyses.terrain.aspect.outputs.aspect",
+        item: { kind: 'Raster', quantity: "Aspect" },
+        units: { kind: 'fixed', value: "°" },
+        optional: false,
+        defaultSelected: true,
+        presentable: true,
+      },
+    ],
+  },
+  {
+    id: "terrain.frost-pockets",
+    version: 1,
+    group: "terrain",
+    titleKey: "analyses.terrain.frost-pockets.title",
+    summaryKey: "analyses.terrain.frost-pockets.summary",
+    lane: { kind: 'geolibre-windowed', halo: 2 },
+    inputs: [
+      { key: "dem", accepts: [{ kind: 'Raster', quantity: "GroundElevation" }], requires: ["projected-metre-grid", "metre-values"] },
+    ],
+    params: [
+    ],
+    outputs: [
+      {
+        key: "pockets",
+        labelKey: "analyses.terrain.frost-pockets.outputs.pockets",
+        item: { kind: 'Raster', quantity: "FrostPockets" },
+        units: { kind: 'fixed', value: "m" },
+        optional: false,
+        defaultSelected: true,
+        presentable: true,
+      },
+    ],
+  },
 ]
 
 /** Every i18n key the registry names; each locale must define all of them. */
@@ -113,4 +161,10 @@ export const ANALYSIS_I18N_KEYS: readonly string[] = [
   "analyses.terrain.slope.params.unit.options.degrees",
   "analyses.terrain.slope.params.unit.options.percent",
   "analyses.terrain.slope.outputs.slope",
+  "analyses.terrain.aspect.title",
+  "analyses.terrain.aspect.summary",
+  "analyses.terrain.aspect.outputs.aspect",
+  "analyses.terrain.frost-pockets.title",
+  "analyses.terrain.frost-pockets.summary",
+  "analyses.terrain.frost-pockets.outputs.pockets",
 ]

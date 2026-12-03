@@ -5,41 +5,97 @@ use canopi_types::analysis_registry as r;
 use canopi_types::library::{LibraryItemType, RasterQuantity};
 
 /// Every registered analysis, in registry order.
-pub(crate) static ANALYSIS_REGISTRY: &[r::AnalysisDefinition] = &[r::AnalysisDefinition {
-    id: "terrain.slope",
-    version: 1,
-    group: r::AnalysisGroup::Terrain,
-    lane: r::AnalysisLane::GeolibreWindowed { halo: 2 },
-    inputs: &[r::AnalysisInputSpec {
-        key: "dem",
-        accepts: &[LibraryItemType::Raster {
-            quantity: RasterQuantity::GroundElevation,
+pub(crate) static ANALYSIS_REGISTRY: &[r::AnalysisDefinition] = &[
+    r::AnalysisDefinition {
+        id: "terrain.slope",
+        version: 1,
+        group: r::AnalysisGroup::Terrain,
+        lane: r::AnalysisLane::GeolibreWindowed { halo: 2 },
+        inputs: &[r::AnalysisInputSpec {
+            key: "dem",
+            accepts: &[LibraryItemType::Raster {
+                quantity: RasterQuantity::GroundElevation,
+            }],
+            requires: &[
+                r::GridRequirement::ProjectedMetreGrid,
+                r::GridRequirement::MetreValues,
+            ],
         }],
-        requires: &[
-            r::GridRequirement::ProjectedMetreGrid,
-            r::GridRequirement::MetreValues,
-        ],
-    }],
-    params: &[r::AnalysisParamSpec {
-        key: "unit",
-        kind: r::AnalysisParamKind::Choice {
-            options: &["degrees", "percent"],
-        },
-        default: r::ParamDefault::Required,
-        advanced: false,
-        visible_when: None,
-    }],
-    outputs: &[r::AnalysisOutputSpec {
-        key: "slope",
-        item: LibraryItemType::Raster {
-            quantity: RasterQuantity::Slope,
-        },
-        units: r::OutputUnits::ByParam {
-            param: "unit",
-            map: &[("degrees", "°"), ("percent", "%")],
-        },
-        optional: false,
-        default_selected: true,
-        presentable: true,
-    }],
-}];
+        params: &[r::AnalysisParamSpec {
+            key: "unit",
+            kind: r::AnalysisParamKind::Choice {
+                options: &["degrees", "percent"],
+            },
+            default: r::ParamDefault::Required,
+            advanced: false,
+            visible_when: None,
+        }],
+        outputs: &[r::AnalysisOutputSpec {
+            key: "slope",
+            item: LibraryItemType::Raster {
+                quantity: RasterQuantity::Slope,
+            },
+            units: r::OutputUnits::ByParam {
+                param: "unit",
+                map: &[("degrees", "°"), ("percent", "%")],
+            },
+            optional: false,
+            default_selected: true,
+            presentable: true,
+        }],
+    },
+    r::AnalysisDefinition {
+        id: "terrain.aspect",
+        version: 1,
+        group: r::AnalysisGroup::Terrain,
+        lane: r::AnalysisLane::GeolibreWindowed { halo: 1 },
+        inputs: &[r::AnalysisInputSpec {
+            key: "dem",
+            accepts: &[LibraryItemType::Raster {
+                quantity: RasterQuantity::GroundElevation,
+            }],
+            requires: &[
+                r::GridRequirement::ProjectedMetreGrid,
+                r::GridRequirement::MetreValues,
+            ],
+        }],
+        params: &[],
+        outputs: &[r::AnalysisOutputSpec {
+            key: "aspect",
+            item: LibraryItemType::Raster {
+                quantity: RasterQuantity::Aspect,
+            },
+            units: r::OutputUnits::Fixed("°"),
+            optional: false,
+            default_selected: true,
+            presentable: true,
+        }],
+    },
+    r::AnalysisDefinition {
+        id: "terrain.frost-pockets",
+        version: 1,
+        group: r::AnalysisGroup::Terrain,
+        lane: r::AnalysisLane::GeolibreWindowed { halo: 2 },
+        inputs: &[r::AnalysisInputSpec {
+            key: "dem",
+            accepts: &[LibraryItemType::Raster {
+                quantity: RasterQuantity::GroundElevation,
+            }],
+            requires: &[
+                r::GridRequirement::ProjectedMetreGrid,
+                r::GridRequirement::MetreValues,
+            ],
+        }],
+        params: &[],
+        outputs: &[r::AnalysisOutputSpec {
+            key: "pockets",
+            item: LibraryItemType::Raster {
+                quantity: RasterQuantity::FrostPockets,
+            },
+            units: r::OutputUnits::Fixed("m"),
+            optional: false,
+            default_selected: true,
+            presentable: true,
+        }],
+    },
+];

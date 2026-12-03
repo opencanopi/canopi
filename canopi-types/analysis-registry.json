@@ -32,6 +32,54 @@
           "presentable": true
         }
       ]
+    },
+    {
+      "id": "terrain.aspect",
+      "version": 1,
+      "group": "terrain",
+      "lane": { "kind": "geolibre_windowed", "halo": 1 },
+      "inputs": [
+        {
+          "key": "dem",
+          "accepts": [{ "kind": "raster", "quantity": "ground-elevation" }],
+          "requires": ["projected-metre-grid", "metre-values"]
+        }
+      ],
+      "params": [],
+      "outputs": [
+        {
+          "key": "aspect",
+          "item": { "kind": "raster", "quantity": "aspect" },
+          "units": { "kind": "fixed", "value": "°" },
+          "optional": false,
+          "default_selected": true,
+          "presentable": true
+        }
+      ]
+    },
+    {
+      "id": "terrain.frost-pockets",
+      "version": 1,
+      "group": "terrain",
+      "lane": { "kind": "geolibre_windowed", "halo": 2 },
+      "inputs": [
+        {
+          "key": "dem",
+          "accepts": [{ "kind": "raster", "quantity": "ground-elevation" }],
+          "requires": ["projected-metre-grid", "metre-values"]
+        }
+      ],
+      "params": [],
+      "outputs": [
+        {
+          "key": "pockets",
+          "item": { "kind": "raster", "quantity": "frost-pockets" },
+          "units": { "kind": "fixed", "value": "m" },
+          "optional": false,
+          "default_selected": true,
+          "presentable": true
+        }
+      ]
     }
   ]
 }

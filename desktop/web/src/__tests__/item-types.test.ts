@@ -26,6 +26,8 @@ describe('library item types', () => {
     expect(profileRole(raster('SurfaceElevation'))).toBe('elevation')
     expect(profileRole(raster('AboveGroundHeight'))).toBe('height')
     expect(profileRole(raster('Slope'))).toBeNull()
+    expect(profileRole(raster('Aspect'))).toBeNull()
+    expect(profileRole(raster('FrostPockets'))).toBeNull()
     expect(profileRole(raster('OtherContinuous'))).toBeNull()
   })
 
@@ -37,6 +39,8 @@ describe('library item types', () => {
     expect(kindRamps(raster('SurfaceElevation'))).toEqual(['Relief', 'Terrain', 'Earth', 'Gray'])
     expect(kindRamps(raster('AboveGroundHeight'))).toEqual(['Relief', 'Greens', 'Magma', 'Gray'])
     expect(kindRamps(raster('Slope'))).toEqual(['YellowRed', 'Magma', 'Gray'])
+    expect(kindRamps(raster('Aspect'))).toEqual(['Terrain', 'YellowRed', 'Gray'])
+    expect(kindRamps(raster('FrostPockets'))).toEqual(['Magma', 'YellowRed', 'Gray'])
     expect(kindRamps(raster('OtherContinuous'))).toEqual(['Magma', 'YellowRed', 'Gray'])
   })
 
@@ -141,6 +145,8 @@ describe('library item types', () => {
 
   it('labels every quantity through its own key', () => {
     expect(itemTypeLabel(raster('Slope'))).toBe('Slope')
+    expect(itemTypeLabel(raster('Aspect'))).toBe('Aspect')
+    expect(itemTypeLabel(raster('FrostPockets'))).toBe('Frost pockets')
     expect(itemTypeLabel(raster('AboveGroundHeight'))).toBe('Height above ground (CHM)')
     locale.value = 'fr'
     expect(itemTypeLabel(raster('GroundElevation'))).toBe('Altitude du sol (MNT)')

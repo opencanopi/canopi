@@ -630,7 +630,9 @@
           "SurfaceElevation": "Altitude de surface (MNS)",
           "AboveGroundHeight": "Hauteur au-dessus du sol (MNH)",
           "OtherContinuous": "Autres valeurs",
-          "Slope": "Pente"
+          "Slope": "Pente",
+          "Aspect": "Exposition",
+          "FrostPockets": "Poches de gel"
         },
         "analyze": "Analyser…",
         "runAgainWithChanges": "Recalculer avec des modifications…",
@@ -1726,6 +1728,20 @@
         },
         "outputs": {
           "slope": "Pente"
+        }
+      },
+      "aspect": {
+        "title": "Exposition",
+        "summary": "Orientation de la pente, calculée à partir du relief du sol.",
+        "outputs": {
+          "aspect": "Exposition"
+        }
+      },
+      "frost-pockets": {
+        "title": "Poches de gel",
+        "summary": "Creux locaux (voisinage de 1 à 2 cellules) où l'air froid peut s'accumuler, à partir du relief du sol.",
+        "outputs": {
+          "pockets": "Poches de gel"
         }
       }
     },

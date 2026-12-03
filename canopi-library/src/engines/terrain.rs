@@ -17,6 +17,13 @@ pub enum SlopeUnit {
 /// Flat-terrain sentinel for [`aspect_window`] (contracts §7 Display recipe).
 pub const ASPECT_FLAT_SENTINEL: f32 = -1.0;
 
+/// Stable version of the in-process windowed terrain kernels; bump only when
+/// kernel outputs change.
+pub const TERRAIN_KERNEL_VERSION: &str = "1";
+
+/// Stable revision tag of the in-process windowed terrain kernels.
+pub const TERRAIN_KERNEL_REVISION: &str = "windowed-v1";
+
 /// Maximum halo supported by windowed terrain kernels (contracts §7).
 pub const MAX_TERRAIN_HALO: usize = 8;
 

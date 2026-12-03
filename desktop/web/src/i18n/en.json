@@ -630,7 +630,9 @@
           "SurfaceElevation": "Surface elevation (DSM)",
           "AboveGroundHeight": "Height above ground (CHM)",
           "OtherContinuous": "Other values",
-          "Slope": "Slope"
+          "Slope": "Slope",
+          "Aspect": "Aspect",
+          "FrostPockets": "Frost pockets"
         },
         "analyze": "Analyze…",
         "runAgainWithChanges": "Run again with changes…",
@@ -1726,6 +1728,20 @@
         },
         "outputs": {
           "slope": "Slope"
+        }
+      },
+      "aspect": {
+        "title": "Aspect",
+        "summary": "Compass direction the ground faces, from ground elevation.",
+        "outputs": {
+          "aspect": "Aspect"
+        }
+      },
+      "frost-pockets": {
+        "title": "Frost pockets",
+        "summary": "Local hollows (1–2 cell neighbourhood) where cold air can collect, from ground elevation.",
+        "outputs": {
+          "pockets": "Frost pockets"
         }
       }
     },

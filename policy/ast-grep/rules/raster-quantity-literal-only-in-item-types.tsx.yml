@@ -16,4 +16,4 @@ ignores:
 rule:
   kind: string_fragment
   # members: generate.mjs refuses this list when it differs from generated/contracts.ts's RasterQuantity union
-  regex: ^(GroundElevation|SurfaceElevation|AboveGroundHeight|OtherContinuous|Slope)$
+  regex: ^(GroundElevation|SurfaceElevation|AboveGroundHeight|OtherContinuous|Slope|Aspect|FrostPockets)$

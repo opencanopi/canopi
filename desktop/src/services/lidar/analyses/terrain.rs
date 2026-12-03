@@ -26,6 +26,7 @@ impl AnalysisExecutor for Slope {
             // A slope is never negative, so a negative marker cannot collide.
             marker_is_unambiguous: |marker| marker < 0.0,
             stencil_quality: true,
+            in_process: None,
         };
         let engine = context.library.inner.geolibre.discover()?;
         let staged = windowed::run(context, "dem", output, &tool)?;
@@ -33,5 +34,145 @@ impl AnalysisExecutor for Slope {
             outputs: vec![staged],
             tool: engine.provenance(vec![tool.tool.to_string()]),
         })
+    }
+}
+
+fn in_process_provenance(tool: &str) -> canopi_types::library::ToolProvenance {
+    canopi_types::library::ToolProvenance {
+        engine: "canopi-library-terrain".to_string(),
+        version: canopi_library::engines::terrain::TERRAIN_KERNEL_VERSION.to_string(),
+        revision: canopi_library::engines::terrain::TERRAIN_KERNEL_REVISION.to_string(),
+        tools: vec![tool.to_string()],
+    }
+}
+
+/// Runs `aspect_window` in process, mapping flat cells (`ASPECT_FLAT_SENTINEL`)
+/// to `NaN` (NoData) so flat ground never renders as a compass direction or
+/// skews region aggregates.
+fn run_aspect_kernel(dem: &[f32], w: usize, h: usize, cell_x: f64, cell_y: f64) -> Vec<f32> {
+    canopi_library::engines::terrain::aspect_window(dem, w, h, cell_x, cell_y)
+        .into_iter()
+        .map(|v| {
+            if v == canopi_library::engines::terrain::ASPECT_FLAT_SENTINEL {
+                f32::NAN
+            } else {
+                v
+            }
+        })
+        .collect()
+}
+
+/// Runs `frost_pockets_window` in process over a 1–2 cell local neighbourhood
+/// (`round(2.0 / cell_size)` clamped to `1..=2`, matching the recipe's halo 2;
+/// detects local hollows at the DEM's cell scale).
+fn run_frost_pockets_kernel(dem: &[f32], w: usize, h: usize, cell_x: f64, cell_y: f64) -> Vec<f32> {
+    let cell = cell_x.max(cell_y).max(0.1);
+    let radius = (2.0 / cell).round().clamp(1.0, 2.0) as usize;
+    canopi_library::engines::terrain::frost_pockets_window(dem, w, h, radius)
+}
+
+/// `terrain.aspect@1`: clockwise compass direction of steepest descent (`0–360°`,
+/// flat cells NoData), computed on the in-process windowed engine (`2.1-M44`).
+pub(super) struct Aspect;
+
+pub(super) static ASPECT: Aspect = Aspect;
+
+impl AnalysisExecutor for Aspect {
+    fn analysis_id(&self) -> &'static str {
+        "terrain.aspect"
+    }
+
+    fn in_process_provenance(&self) -> Option<canopi_types::library::ToolProvenance> {
+        Some(in_process_provenance("aspect"))
+    }
+
+    fn run(&self, context: &RunContext<'_>) -> Result<ExecutorOutcome, String> {
+        let output = context.output("aspect")?;
+        let tool = WindowedTool {
+            tool: "aspect",
+            args: Vec::new(),
+            marker_is_unambiguous: |marker| marker < 0.0,
+            stencil_quality: true,
+            in_process: Some(run_aspect_kernel),
+        };
+        let staged = windowed::run(context, "dem", output, &tool)?;
+        Ok(ExecutorOutcome {
+            outputs: vec![staged],
+            tool: in_process_provenance(tool.tool),
+        })
+    }
+}
+
+/// `terrain.frost-pockets@1`: local depression depth indicating cold-air pooling
+/// (`>= 0 m`), computed on the in-process windowed engine (halo 2; `2.1-M44`).
+pub(super) struct FrostPockets;
+
+pub(super) static FROST_POCKETS: FrostPockets = FrostPockets;
+
+impl AnalysisExecutor for FrostPockets {
+    fn analysis_id(&self) -> &'static str {
+        "terrain.frost-pockets"
+    }
+
+    fn in_process_provenance(&self) -> Option<canopi_types::library::ToolProvenance> {
+        Some(in_process_provenance("frost-pockets"))
+    }
+
+    fn run(&self, context: &RunContext<'_>) -> Result<ExecutorOutcome, String> {
+        let output = context.output("pockets")?;
+        let tool = WindowedTool {
+            tool: "frost-pockets",
+            args: Vec::new(),
+            marker_is_unambiguous: |marker| marker < 0.0,
+            stencil_quality: true,
+            in_process: Some(run_frost_pockets_kernel),
+        };
+        let staged = windowed::run(context, "dem", output, &tool)?;
+        Ok(ExecutorOutcome {
+            outputs: vec![staged],
+            tool: in_process_provenance(tool.tool),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{run_aspect_kernel, run_frost_pockets_kernel};
+    use canopi_library::engines::terrain::run_chunked_rows;
+
+    #[test]
+    fn aspect_golden_and_chunk_seam_and_flat_nodata() {
+        let (w, h) = (7usize, 9usize);
+        // Flat plane: interior cells must emit NaN (NoData), never -1.0.
+        let flat = vec![42.0f32; w * h];
+        let flat_out = run_aspect_kernel(&flat, w, h, 1.0, 1.0);
+        assert!(flat_out[3 * w + 3].is_nan());
+
+        // East-sloping plane z = -x: steepest descent faces east (90°).
+        let mut east = vec![0.0f32; w * h];
+        for y in 0..h {
+            for x in 0..w {
+                east[y * w + x] = -(x as f32);
+            }
+        }
+        let whole = run_aspect_kernel(&east, w, h, 1.0, 1.0);
+        assert!((whole[4 * w + 3] - 90.0).abs() < 1e-3);
+        let chunked = run_chunked_rows(&east, w, h, 3, 1, |s, cw, ch| {
+            run_aspect_kernel(s, cw, ch, 1.0, 1.0)
+        });
+        assert!((whole[4 * w + 3] - chunked[4 * w + 3]).abs() < 1e-6);
+    }
+
+    #[test]
+    fn frost_pockets_golden_and_chunk_seam() {
+        let (w, h) = (9usize, 11usize);
+        let mut bowl = vec![10.0f32; w * h];
+        bowl[5 * w + 4] = 4.0; // 6 m depression below surrounding 10 m
+        let whole = run_frost_pockets_kernel(&bowl, w, h, 1.0, 1.0);
+        assert!((whole[5 * w + 4] - 6.0).abs() < 1e-3);
+        let chunked = run_chunked_rows(&bowl, w, h, 4, 2, |s, cw, ch| {
+            run_frost_pockets_kernel(s, cw, ch, 1.0, 1.0)
+        });
+        assert!((whole[5 * w + 4] - chunked[5 * w + 4]).abs() < 1e-6);
     }
 }
