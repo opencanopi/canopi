@@ -17,21 +17,12 @@ class WebCatalogArtifactContractTests(unittest.TestCase):
     def test_compiles_the_species_row_projection_for_generation(self):
         plan = contract.compile_web_catalog_artifact(root=REPO_ROOT)
 
+        field_names = plan.field_names(contract.ArtifactTable.SPECIES)
         self.assertEqual(
-            plan.field_names(contract.ArtifactTable.SPECIES),
-            (
-                "id",
-                "slug",
-                "canonical_name",
-                "common_name",
-                "normalized_canonical_name",
-                "normalized_common_name",
-                "climate_zones",
-                "habit",
-                "growth_form",
-                "life_cycles",
-            ),
+            field_names[:10],
+            ("id", "slug", "canonical_name", "common_name", "normalized_canonical_name", "normalized_common_name", "climate_zones", "habit", "growth_form", "life_cycles"),
         )
+        self.assertTrue({"family", "genus", "height_max_m", "width_max_m", "uses", "browse_score"}.issubset(field_names))
 
     def test_compiles_the_required_common_name_locales(self):
         plan = contract.compile_web_catalog_artifact(root=REPO_ROOT)
@@ -76,7 +67,7 @@ class WebCatalogArtifactContractTests(unittest.TestCase):
             },
         )
         self.assertEqual(
-            manifest["schema"]["species_fields"],
+            manifest["schema"]["species_fields"][:10],
             [
                 {"name": "id", "logical_type": "required_text"},
                 {"name": "slug", "logical_type": "required_text"},
@@ -90,6 +81,7 @@ class WebCatalogArtifactContractTests(unittest.TestCase):
                 {"name": "life_cycles", "logical_type": "json_text_array"},
             ],
         )
+        self.assertEqual(manifest["schema"]["excluded_detail_fields"], [])
         self.assertEqual(
             manifest["duckdb"]["tables"],
             {
@@ -168,18 +160,13 @@ class WebCatalogArtifactContractTests(unittest.TestCase):
             for table in plan.tables
             if table.table is contract.ArtifactTable.SPECIES
         )
-        row = {
-            "id": "species-1",
-            "slug": "species-1",
-            "canonical_name": "Species one",
-            "common_name": None,
-            "normalized_canonical_name": "species one",
-            "normalized_common_name": None,
-            "climate_zones": ["Temperate"],
-            "habit": "Tree",
-            "growth_form": None,
-            "life_cycles": ["Perennial"],
-        }
+        row = {field.name: None for field in species.fields}
+        row.update({
+            "id": "species-1", "slug": "species-1", "canonical_name": "Species one",
+            "common_name": None, "normalized_canonical_name": "species one",
+            "normalized_common_name": None, "climate_zones": ["Temperate"],
+            "habit": "Tree", "growth_form": None, "life_cycles": ["Perennial"], "browse_score": 100,
+        })
 
         self.assertIs(species.admit_row(row, path="species[0]"), row)
         invalid = {**row, "climate_zones": "Temperate", "unexpected": True}
@@ -420,6 +407,7 @@ class WebCatalogArtifactContractTests(unittest.TestCase):
                 )
             )
             raw["contract_format_version"] = 2
+            appended_index = len(raw["tables"]["species"]["fields"])
             raw["tables"]["species"]["fields"].append(
                 {"name": "id", "logical_type": "binary"}
             )
@@ -433,8 +421,8 @@ class WebCatalogArtifactContractTests(unittest.TestCase):
                 raised.exception.violations,
                 (
                     "contract_format_version: unsupported version 2",
-                    "tables.species.fields[10].name: duplicate field 'id'",
-                    "tables.species.fields[10].logical_type: unsupported logical type 'binary'",
+                    f"tables.species.fields[{appended_index}].name: duplicate field 'id'",
+                    f"tables.species.fields[{appended_index}].logical_type: unsupported logical type 'binary'",
                     "supported_filters[0].predicate.kind: unsupported predicate kind 'unknown'",
                 ),
             )
@@ -450,7 +438,7 @@ class WebCatalogArtifactContractTests(unittest.TestCase):
             raw["tables"]["species"]["directory"] = "../species"
             raw["tables"]["names"]["duckdb_table"] = "web_species"
             raw["supported_filters"][1]["options_key"] = "climate_zones"
-            raw["excluded_detail_fields"][0] = "bad/path"
+            raw["excluded_detail_fields"] = ["bad/path"]
             write_contract(root, raw)
 
             with self.assertRaises(contract.ContractInvariantError) as raised:

@@ -4,18 +4,8 @@
 const CONTRACT = deepFreeze({
   "assetFormat": "parquet",
   "duckdbReader": "read_parquet",
-  "excludedDetailFields": [
-    "edibility",
-    "hardiness",
-    "height",
-    "stratum",
-    "soil",
-    "ecology",
-    "propagation",
-    "risk",
-    "taxonomy"
-  ],
-  "fingerprint": "7cd1d6704a8625139214c2cd8ba379bf583aaa2fca7a67edc353ef25b6301801",
+  "excludedDetailFields": [],
+  "fingerprint": "c8cdafbe4b52f6b4ac72a12c1f751d6f4e67019c219acc2c2d2845197d256fc5",
   "generatedBy": "canopi-web-catalog-v1",
   "locales": [
     "en",
@@ -181,6 +171,602 @@ const CONTRACT = deepFreeze({
         {
           "logical_type": "json_text_array",
           "name": "life_cycles"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "family"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "genus"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "taxonomic_order"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "taxonomic_class"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "is_hybrid"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "match_confidence"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "tnrs_taxonomic_status"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "match_score"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "enriched_at"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "height_min_m"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "height_max_m"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "width_max_m"
+        },
+        {
+          "logical_type": "nullable_integer_text",
+          "name": "hardiness_zone_min"
+        },
+        {
+          "logical_type": "nullable_integer_text",
+          "name": "hardiness_zone_max"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "age_of_maturity_years"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "growth_rate"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "is_annual"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "is_biennial"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "is_perennial"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "lifespan"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "deciduous_evergreen"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "leaf_retention"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "active_growth_period"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "growth_form_type"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "growth_form_shape"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "growth_habit"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "woody"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "canopy_position"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "resprout_ability"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "coppice_potential"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "tolerates_full_sun"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "tolerates_semi_shade"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "tolerates_full_shade"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "frost_tender"
+        },
+        {
+          "logical_type": "nullable_integer_text",
+          "name": "frost_free_days_min"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "drought_tolerance"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "precip_min_inches"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "precip_max_inches"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "soil_ph_min"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "soil_ph_max"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "well_drained"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "heavy_clay"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "tolerates_light_soil"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "tolerates_medium_soil"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "tolerates_heavy_soil"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "tolerates_acid"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "tolerates_alkaline"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "tolerates_saline"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "tolerates_wind"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "tolerates_pollution"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "tolerates_nutritionally_poor"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "fertility_requirement"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "moisture_use"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "anaerobic_tolerance"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "root_depth_min_cm"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "salinity_tolerance"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "stratum"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "succession_stage"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "stratum_confidence"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "succession_confidence"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "nitrogen_fixer"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "ecological_system"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "mycorrhizal_type"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "grime_strategy"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "raunkiaer_life_form"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "cn_ratio"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "allelopathic"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "root_system_type"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "taproot_persistent"
+        },
+        {
+          "logical_type": "nullable_integer_text",
+          "name": "edibility_rating"
+        },
+        {
+          "logical_type": "nullable_integer_text",
+          "name": "medicinal_rating"
+        },
+        {
+          "logical_type": "nullable_integer_text",
+          "name": "other_uses_rating"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "attracts_wildlife"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "scented"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "propagated_by_seed"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "propagated_by_cuttings"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "propagated_by_bare_root"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "propagated_by_container"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "propagated_by_sprigs"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "propagated_by_bulb"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "propagated_by_sod"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "propagated_by_tubers"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "propagated_by_corm"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "cold_stratification_required"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "vegetative_spread_rate"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "seed_spread_rate"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "propagation_method"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "sowing_period"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "harvest_period"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "dormancy_conditions"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "management_types"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "fruit_type"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "fruit_seed_color"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "fruit_seed_period_begin"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "fruit_seed_period_end"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "fruit_seed_abundance"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "fruit_seed_persistence"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "seed_mass_mg"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "seed_length_mm"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "seed_germination_rate"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "seed_dispersal_mechanism"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "seed_storage_behaviour"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "seed_dormancy_type"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "seed_dormancy_depth"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "serotinous"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "seedbank_type"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "leaf_type"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "leaf_compoundness"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "leaf_shape"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "sla_mm2_mg"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "ldmc_g_g"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "leaf_nitrogen_mg_g"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "leaf_carbon_mg_g"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "leaf_phosphorus_mg_g"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "leaf_dry_mass_mg"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "bloom_period"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "flower_color"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "pollinators"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "pollination_syndrome"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "sexual_system"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "mating_system"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "self_fertile"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "reproductive_type"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "clonal_growth_form"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "storage_organ"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "toxicity"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "invasive_potential"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "biogeographic_status"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "noxious_status"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "invasive_usda"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "weed_potential"
+        },
+        {
+          "logical_type": "nullable_boolean_text",
+          "name": "fire_resistant"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "fire_tolerance"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "hedge_tolerance"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "native_distribution"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "introduced_distribution"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "conservation_status"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "ellenberg_light"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "ellenberg_temperature"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "ellenberg_moisture"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "ellenberg_reaction"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "ellenberg_nitrogen"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "ellenberg_salt"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "data_quality_tier"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "wood_density_g_cm3"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "photosynthesis_pathway"
+        },
+        {
+          "logical_type": "nullable_number_text",
+          "name": "overall_confidence"
+        },
+        {
+          "logical_type": "nullable_text",
+          "name": "uses"
+        },
+        {
+          "logical_type": "integer_text",
+          "name": "browse_score"
         }
       ],
       "filenameIndexWidth": 4,
@@ -192,6 +778,8 @@ const CONTRACT = deepFreeze({
 });
 
 export const WEB_CATALOG_ARTIFACT_CONTRACT_FINGERPRINT = CONTRACT.fingerprint;
+export const WEB_CATALOG_ARTIFACT_SPECIES_FIELDS = CONTRACT.tables.species.fields;
+export const WEB_CATALOG_ARTIFACT_EXCLUDED_DETAIL_FIELDS = CONTRACT.excludedDetailFields;
 
 export class WebCatalogManifestError extends Error {
   constructor(violations) {

@@ -1116,8 +1116,8 @@ class ContractProjectionTests(unittest.TestCase):
             copy_contract_sources(root)
             contract_path = root / "scripts/schema-contract.json"
             source = json.loads(contract_path.read_text(encoding="utf-8"))
-            self.assertNotIn("family", source["web_projection"]["species_columns"])
-            source["web_projection"]["species_columns"].append("family")
+            self.assertIn("family", source["web_projection"]["species_columns"])
+            source["web_projection"]["species_columns"].remove("family")
             contract_path.write_text(json.dumps(source), encoding="utf-8")
 
             changed_prepare = contract.project(
@@ -1141,33 +1141,14 @@ class ContractProjectionTests(unittest.TestCase):
         projection = contract.project(contract.ProjectionTarget.WEB_CATALOG)
 
         column_names = tuple(column.name for column in projection.species_columns)
-        self.assertEqual(
-            column_names,
-            (
-                "id",
-                "slug",
-                "canonical_name",
-                "common_name",
-                "habit",
-                "growth_form_type",
-                "growth_form_shape",
-                "growth_habit",
-                "is_annual",
-                "is_biennial",
-                "is_perennial",
-                "climate_zones",
-                "image_urls",
-            ),
+        self.assertTrue(
+            {"id", "slug", "canonical_name", "common_name", "family", "genus", "height_max_m", "width_max_m", "habit", "growth_form_type", "growth_form_shape", "growth_habit", "is_annual", "is_biennial", "is_perennial", "climate_zones", "image_urls"}.issubset(column_names)
         )
         self.assertNotIn("growth_form", column_names)
         self.assertNotIn("life_cycles", column_names)
         self.assertEqual(
             tuple(table.name for table in projection.supporting_tables),
-            (
-                "species_common_names",
-                "species_images",
-                "species_climate_zones",
-            ),
+            ("species_common_names", "species_images", "species_climate_zones", "species_uses", "translated_values"),
         )
         self.assertEqual(
             projection.supported_filter_keys,
