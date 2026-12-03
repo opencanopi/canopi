@@ -1,7 +1,0 @@
-{
-  "$schema": "./ratchet.schema.json",
-  "family": "tauri-only-in-shell",
-  "entries": {
-    "desktop/src/services/external_links.rs": { "count": 1, "bead": "canopi-f47t.52.190" }
-  }
-}

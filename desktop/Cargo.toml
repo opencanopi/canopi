@@ -68,6 +68,7 @@ canopi-store = { path = "../canopi-store" }
 canopi-search-text = { path = "../canopi-search-text" }
 sha2 = "0.10"
 ureq = "3"
+url = "2"
 sys-locale = "0.3"
 tauri-plugin-mcp-bridge = { version = "=0.13.1", optional = true }
 # The pure-Rust raster engine (ADR 0014): GeoTIFF/COG primitives selected by

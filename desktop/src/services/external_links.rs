@@ -12,7 +12,7 @@
 //! new-window requests. Logs carry the URL's scheme, never the URL: a link can
 //! hold an address, a search or a token.
 
-use tauri::Url;
+use url::Url;
 
 /// What the main webview does with a URL it is asked to load.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,7 +132,7 @@ fn open_in_system(url: &Url, open_outside: impl FnOnce(&Url) -> bool) {
 #[cfg(test)]
 mod tests {
     use super::{AppOrigins, LinkDecision, decide, follow_navigation, follow_new_window};
-    use tauri::Url;
+    use ::url::Url;
 
     fn url(text: &str) -> Url {
         Url::parse(text).unwrap()
