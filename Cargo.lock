@@ -527,6 +527,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "canopi-page-rules-wasm"
+version = "2.1.0-beta.4"
+dependencies = [
+ "canopi-search-text",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "canopi-redact"
 version = "2.1.0-beta.4"
 dependencies = [
