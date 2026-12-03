@@ -2,6 +2,8 @@
 // Do not edit by hand.
 
 export declare const WEB_CATALOG_ARTIFACT_CONTRACT_FINGERPRINT: string;
+export declare const WEB_CATALOG_ARTIFACT_SPECIES_FIELDS: readonly { readonly name: string; readonly logical_type: string }[];
+export declare const WEB_CATALOG_ARTIFACT_EXCLUDED_DETAIL_FIELDS: readonly string[];
 export type WebCatalogLocale = "en" | "fr" | "es" | "pt" | "it" | "zh" | "de" | "ja" | "ko" | "nl" | "ru";
 export type WebCatalogFilterKey = "climate_zones" | "habit" | "life_cycle";
 export type WebCatalogFilterOptionsKey = "climate_zones" | "habits" | "life_cycles";

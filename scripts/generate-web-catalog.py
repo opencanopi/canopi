@@ -45,73 +45,38 @@ class OutputDestinationAdmission:
     identity: tuple[int, int, int] | None
     publication_mode: int | None
 
+_WEB_PROJECTION = storage_contract.project(storage_contract.ProjectionTarget.WEB_CATALOG)
+assert isinstance(_WEB_PROJECTION, storage_contract.WebCatalogProjection)
+
 WEB_STORAGE_USES = (
-    storage_contract.WebStorageUse(
-        "species",
-        (
-            "id",
-            "slug",
-            "canonical_name",
-            "common_name",
-            "habit",
-            "growth_form_type",
-            "growth_form_shape",
-            "growth_habit",
-            "is_annual",
-            "is_biennial",
-            "is_perennial",
-            "climate_zones",
-            "image_urls",
-        ),
-    ),
-    storage_contract.WebStorageUse(
-        "species_common_names",
-        (
-            "species_id",
-            "language",
-            "common_name",
-            "is_primary",
-            "display_order",
-        ),
-    ),
-    storage_contract.WebStorageUse(
-        "species_images",
-        ("id", "species_id", "url", "sort_order", "source"),
-    ),
-    storage_contract.WebStorageUse(
-        "species_climate_zones",
-        ("species_id", "climate_zone"),
-    ),
+    storage_contract.WebStorageUse("species", tuple(c.name for c in _WEB_PROJECTION.species_columns)),
+    storage_contract.WebStorageUse("species_common_names", ("species_id", "language", "common_name", "is_primary", "display_order")),
+    storage_contract.WebStorageUse("species_images", ("id", "species_id", "url", "sort_order", "source")),
+    storage_contract.WebStorageUse("species_climate_zones", ("species_id", "climate_zone")),
+    storage_contract.WebStorageUse("species_uses", ("species_id", "use_category", "use_description", "glossary_description")),
+    storage_contract.WebStorageUse("translated_values", ("field_name", "value_en", "value_fr", "value_es", "value_pt", "value_it", "value_zh", "value_de", "value_ja", "value_ko", "value_nl", "value_ru")),
 )
+
+_SPECIES_BASE_FIELDS = {
+    "id": "required_text", "slug": "required_text", "canonical_name": "required_text",
+    "common_name": "nullable_text", "normalized_canonical_name": "required_text",
+    "normalized_common_name": "nullable_text", "climate_zones": "json_text_array",
+    "habit": "nullable_text", "growth_form": "nullable_text", "life_cycles": "json_text_array",
+    "uses": "nullable_text", "browse_score": "integer_text",
+}
 
 PROJECTED_ROW_CAPABILITIES = {
     artifact_contract.ArtifactTable.SPECIES: {
-        "id": "required_text",
-        "slug": "required_text",
-        "canonical_name": "required_text",
-        "common_name": "nullable_text",
-        "normalized_canonical_name": "required_text",
-        "normalized_common_name": "nullable_text",
-        "climate_zones": "json_text_array",
-        "habit": "nullable_text",
-        "growth_form": "nullable_text",
-        "life_cycles": "json_text_array",
+        **{f.name: f.logical_type for f in ARTIFACT_PLAN.table_plan(artifact_contract.ArtifactTable.SPECIES).fields},
+        **_SPECIES_BASE_FIELDS,
     },
     artifact_contract.ArtifactTable.NAMES: {
-        "species_id": "required_text",
-        "language": "required_text",
-        "common_name": "required_text",
-        "normalized_name": "required_text",
-        "is_primary": "boolean_text",
-        "display_order": "integer_text",
+        "species_id": "required_text", "language": "required_text", "common_name": "required_text",
+        "normalized_name": "required_text", "is_primary": "boolean_text", "display_order": "integer_text",
     },
     artifact_contract.ArtifactTable.IMAGES: {
-        "species_id": "required_text",
-        "url": "required_text",
-        "source": "nullable_text",
-        "source_page_url": "nullable_text",
-        "credit": "nullable_text",
-        "license": "nullable_text",
+        "species_id": "required_text", "url": "required_text", "source": "nullable_text",
+        "source_page_url": "nullable_text", "credit": "nullable_text", "license": "nullable_text",
     },
 }
 
@@ -224,11 +189,15 @@ def generate_web_catalog(
         conn.row_factory = sqlite3.Row
         try:
             climate_zones = load_climate_zones(conn)
+            species_uses = load_species_uses(conn)
+            species_with_photos = load_species_with_images(conn)
 
             species_assets = write_species_assets(
                 conn,
                 staging_dir,
                 climate_zones,
+                species_uses=species_uses,
+                species_with_photos=species_with_photos,
                 source_columns=projection.species_columns,
                 table_plan=artifact_plan.table_plan(
                     artifact_contract.ArtifactTable.SPECIES
@@ -251,6 +220,7 @@ def generate_web_catalog(
                 ),
                 shard_count=image_shard_count,
             )
+            write_glossary_asset(conn, staging_dir, locales=artifact_plan.locales)
 
             manifest = artifact_plan.build_manifest(
                 source=artifact_contract.ArtifactSource(
@@ -459,69 +429,37 @@ def remove_path_if_present(path: Path) -> None:
 
 
 def write_species_assets(
-    conn: sqlite3.Connection,
-    output_dir: Path,
-    climate_zones: dict[str, list[str]],
-    *,
+    conn: sqlite3.Connection, output_dir: Path, climate_zones: dict[str, list[str]], *,
+    species_uses: dict[str, list[dict[str, Any]]], species_with_photos: set[str],
     source_columns: tuple[storage_contract.StorageColumn, ...],
-    table_plan: artifact_contract.ArtifactTablePlan,
-    shard_count: int,
+    table_plan: artifact_contract.ArtifactTablePlan, shard_count: int,
 ) -> list[artifact_contract.ArtifactAsset]:
-    relative_paths = table_plan.indexed_asset_paths(shard_count)
-    output_paths = tuple(output_dir / path for path in relative_paths)
-    for parent in {path.parent for path in output_paths}:
-        parent.mkdir(parents=True, exist_ok=True)
+    output_paths = tuple(output_dir / path for path in table_plan.indexed_asset_paths(shard_count))
+    for parent in {path.parent for path in output_paths}: parent.mkdir(parents=True, exist_ok=True)
     shards: list[list[dict[str, Any]]] = [[] for _ in range(shard_count)]
     species_columns = table_columns(conn, "species")
-    select_columns = [column.name for column in source_columns]
-    select_sql = ", ".join(select_expr(species_columns, column) for column in select_columns)
-    rows = conn.execute(
-        f"""
-        SELECT {select_sql}
-        FROM species
-        ORDER BY canonical_name, id
-        """
-    )
-    for row in rows:
+    select_sql = ", ".join(select_expr(species_columns, c.name) for c in source_columns)
+    detail_fields = [f for f in table_plan.fields if f.name not in _SPECIES_BASE_FIELDS]
+    for row in conn.execute(f"SELECT {select_sql} FROM species ORDER BY canonical_name, id"):
         species_id = row["id"]
-        payload = table_plan.admit_row(
-            {
-                "id": species_id,
-                "slug": row["slug"],
-                "canonical_name": row["canonical_name"],
-                "common_name": row["common_name"],
-                "normalized_canonical_name": normalize_search_name(
-                    row["canonical_name"] or ""
-                ),
-                "normalized_common_name": (
-                    normalize_search_name(row["common_name"])
-                    if row["common_name"]
-                    else None
-                ),
-                "climate_zones": climate_zones.get(species_id)
-                or parse_list_field(row["climate_zones"]),
-                "habit": row["habit"],
-                "growth_form": first_present(
-                    row["growth_form_type"],
-                    row["growth_form_shape"],
-                    row["growth_habit"],
-                ),
-                "life_cycles": life_cycles_from_flags(
-                    row["is_annual"],
-                    row["is_biennial"],
-                    row["is_perennial"],
-                ),
-            },
-            path=f"species[{species_id!r}]",
-        )
-        shards[shard_index(species_id, shard_count)].append(payload)
-
+        uses_list = species_uses.get(species_id)
+        raw_payload: dict[str, Any] = {
+            "id": species_id, "slug": row["slug"], "canonical_name": row["canonical_name"],
+            "common_name": row["common_name"],
+            "normalized_canonical_name": normalize_search_name(row["canonical_name"] or ""),
+            "normalized_common_name": normalize_search_name(row["common_name"]) if row["common_name"] else None,
+            "climate_zones": climate_zones.get(species_id) or parse_list_field(row["climate_zones"]),
+            "habit": row["habit"],
+            "growth_form": first_present(row["growth_form_type"], row["growth_form_shape"], row["growth_habit"]),
+            "life_cycles": life_cycles_from_flags(row["is_annual"], row["is_biennial"], row["is_perennial"]),
+            "uses": json.dumps(uses_list, ensure_ascii=False, separators=(",", ":")) if uses_list else None,
+            "browse_score": compute_browse_score(row, has_image=species_id in species_with_photos),
+        }
+        for field in detail_fields:
+            raw_payload[field.name] = coerce_logical_value(row[field.name], field.logical_type)
+        shards[shard_index(species_id, shard_count)].append(table_plan.admit_row(raw_payload, path=f"species[{species_id!r}]"))
     for path, shard_rows in zip(output_paths, shards, strict=True):
-        write_simple_parquet(
-            path,
-            list(table_plan.field_names),
-            shard_rows,
-        )
+        write_simple_parquet(path, list(table_plan.field_names), shard_rows)
     return [asset_entry(output_dir, path) for path in output_paths]
 
 
@@ -592,28 +530,12 @@ def write_image_assets(
     species_with_images: set[str] = set()
     if table_exists(conn, "species_images"):
         image_columns = table_columns(conn, "species_images")
-        source_expr = "source" if "source" in image_columns else "NULL AS source"
-        rows = conn.execute(
-            f"""
-            SELECT species_id, url, {source_expr}
-            FROM species_images
-            WHERE url IS NOT NULL AND url != ''
-            ORDER BY species_id, sort_order, id
-            """
-        )
-        for row in rows:
+        opt = ", ".join(c if c in image_columns else f"NULL AS {c}" for c in ("source", "source_page_url", "credit", "license"))
+        for row in conn.execute(f"SELECT species_id, url, {opt} FROM species_images WHERE url IS NOT NULL AND url != '' ORDER BY species_id, sort_order, id"):
             species_id = row["species_id"]
-            if species_id in species_with_images:
-                continue
+            if species_id in species_with_images: continue
             species_with_images.add(species_id)
-            append_image_row(
-                shards,
-                species_id,
-                row["url"],
-                row["source"],
-                shard_count,
-                table_plan,
-            )
+            append_image_row(shards, species_id, normalize_commons_url(row["url"]), row["source"], shard_count, table_plan, source_page_url=row["source_page_url"], credit=row["credit"], license_name=row["license"])
 
     species_columns = table_columns(conn, "species")
     if "image_urls" in species_columns:
@@ -636,7 +558,7 @@ def write_image_assets(
             append_image_row(
                 shards,
                 species_id,
-                urls[0],
+                normalize_commons_url(urls[0]),
                 None,
                 shard_count,
                 table_plan,
@@ -658,19 +580,72 @@ def append_image_row(
     source: str | None,
     shard_count: int,
     table_plan: artifact_contract.ArtifactTablePlan,
+    *,
+    source_page_url: str | None = None,
+    credit: str | None = None,
+    license_name: str | None = None,
 ) -> None:
     payload = table_plan.admit_row(
         {
             "species_id": species_id,
             "url": url,
             "source": source,
-            "source_page_url": None,
-            "credit": None,
-            "license": None,
+            "source_page_url": source_page_url,
+            "credit": credit,
+            "license": license_name,
         },
         path=f"images[{species_id!r}]",
     )
     shards[shard_index(species_id, shard_count)].append(payload)
+
+
+def normalize_commons_url(url: str) -> str:
+    return "https://commons.wikimedia.org/" + url[29:] if url.startswith("http://commons.wikimedia.org/") else url
+
+
+def coerce_logical_value(value: Any, logical_type: str) -> Any:
+    if value is None: return None
+    if logical_type == "nullable_boolean_text": return value if isinstance(value, bool) else bool(int(value))
+    if logical_type == "nullable_integer_text": return int(value)
+    if logical_type == "nullable_number_text": return float(value)
+    return str(value)
+
+
+def compute_browse_score(row: sqlite3.Row, *, has_image: bool) -> int:
+    score = (100 if row["common_name"] else 0) + (50 if has_image else 0)
+    if row["edibility_rating"] is not None and int(row["edibility_rating"]) > 0: score += int(row["edibility_rating"]) * 10
+    if row["medicinal_rating"] is not None and int(row["medicinal_rating"]) > 0: score += int(row["medicinal_rating"]) * 5
+    tier = row["data_quality_tier"]
+    return score + (20 if tier in ("A", "high", "tier_1") else 10 if tier in ("B", "medium", "tier_2") else 0)
+
+
+def load_species_uses(conn: sqlite3.Connection) -> dict[str, list[dict[str, Any]]]:
+    if not table_exists(conn, "species_uses"): return {}
+    uses: dict[str, list[dict[str, Any]]] = {}
+    for row in conn.execute("SELECT species_id, use_category, use_description, glossary_description FROM species_uses ORDER BY species_id, use_category, use_description"):
+        entry: dict[str, Any] = {"use_category": row["use_category"], "use_description": row["use_description"]}
+        if row["glossary_description"]: entry["glossary_description"] = row["glossary_description"]
+        uses.setdefault(row["species_id"], []).append(entry)
+    return uses
+
+
+def load_species_with_images(conn: sqlite3.Connection) -> set[str]:
+    result: set[str] = set()
+    if table_exists(conn, "species_images"):
+        result.update(r["species_id"] for r in conn.execute("SELECT DISTINCT species_id FROM species_images WHERE url IS NOT NULL AND url != ''"))
+    if "image_urls" in table_columns(conn, "species"):
+        result.update(r["id"] for r in conn.execute("SELECT id FROM species WHERE image_urls IS NOT NULL AND image_urls != '' AND image_urls != '[]'"))
+    return result
+
+
+def write_glossary_asset(conn: sqlite3.Connection, output_dir: Path, *, locales: tuple[str, ...]) -> None:
+    if not table_exists(conn, "translated_values"): return
+    cols = table_columns(conn, "translated_values")
+    select_cols = ["field_name", *(f"value_{loc}" for loc in locales if f"value_{loc}" in cols)]
+    rows = [{col: row[col] for col in select_cols} for row in conn.execute(f"SELECT {', '.join(select_cols)} FROM translated_values ORDER BY field_name, value_en")]
+    path = output_dir / "glossary" / "translated-values.parquet"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_simple_parquet(path, select_cols, rows)
 
 
 def load_climate_zones(conn: sqlite3.Connection) -> dict[str, list[str]]:

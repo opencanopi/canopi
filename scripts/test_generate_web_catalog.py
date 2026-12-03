@@ -100,7 +100,7 @@ class GenerateWebCatalogTests(unittest.TestCase):
                 [field["key"] for field in manifest["supported_filters"]],
             )
             self.assertEqual(
-                manifest["schema"]["species_fields"],
+                manifest["schema"]["species_fields"][:10],
                 [
                     {"name": "id", "logical_type": "required_text"},
                     {"name": "slug", "logical_type": "required_text"},
@@ -114,6 +114,15 @@ class GenerateWebCatalogTests(unittest.TestCase):
                     {"name": "life_cycles", "logical_type": "json_text_array"},
                 ],
             )
+            species_field_names = {
+                field["name"] for field in manifest["schema"]["species_fields"]
+            }
+            self.assertTrue(
+                {"family", "genus", "height_max_m", "width_max_m", "uses", "browse_score"}.issubset(
+                    species_field_names
+                )
+            )
+            self.assertEqual(manifest["schema"]["excluded_detail_fields"], [])
             self.assertEqual(
                 sorted(asset["path"] for asset in manifest["assets"]["species"]),
                 ["species/species-0000.parquet", "species/species-0001.parquet"],
@@ -149,16 +158,13 @@ class GenerateWebCatalogTests(unittest.TestCase):
             self.assertEqual(balm["normalized_canonical_name"], "strasse officinalis")
             self.assertEqual(balm["normalized_common_name"], "cafe balm")
 
-            forbidden = json.dumps(species_rows)
-            for field in [
-                "edibility",
-                "hardiness",
-                "height",
-                "stratum",
-                "soil_ph",
-                "native_distribution",
-            ]:
-                self.assertNotIn(field, forbidden)
+            apple_row = next(r for r in species_rows if r["id"] == "species-apple")
+            self.assertEqual(apple_row["edibility_rating"], "5")
+            self.assertEqual(apple_row["hardiness_zone_min"], "5")
+            self.assertEqual(apple_row["height_max_m"], "8.0")
+            self.assertEqual(apple_row["stratum"], "Canopy")
+            self.assertEqual(apple_row["native_distribution"], "Europe")
+            self.assertEqual(apple_row["browse_score"], "200")
 
             french_names = read_manifest_rows(
                 output_dir,

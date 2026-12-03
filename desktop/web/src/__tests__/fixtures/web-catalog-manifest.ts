@@ -1,4 +1,8 @@
-import { WEB_CATALOG_ARTIFACT_CONTRACT_FINGERPRINT } from '../../generated/web-catalog-artifact.mjs'
+import {
+  WEB_CATALOG_ARTIFACT_CONTRACT_FINGERPRINT,
+  WEB_CATALOG_ARTIFACT_EXCLUDED_DETAIL_FIELDS,
+  WEB_CATALOG_ARTIFACT_SPECIES_FIELDS,
+} from '../../generated/web-catalog-artifact.mjs'
 import {
   SPECIES_SEARCH_NORMALIZATION_FINGERPRINT,
   SPECIES_SEARCH_NORMALIZATION_VERSION,
@@ -64,18 +68,7 @@ export function validWebCatalogManifest(): Record<string, unknown> {
       },
     ],
     schema: {
-      species_fields: [
-        { name: 'id', logical_type: 'required_text' },
-        { name: 'slug', logical_type: 'required_text' },
-        { name: 'canonical_name', logical_type: 'required_text' },
-        { name: 'common_name', logical_type: 'nullable_text' },
-        { name: 'normalized_canonical_name', logical_type: 'required_text' },
-        { name: 'normalized_common_name', logical_type: 'nullable_text' },
-        { name: 'climate_zones', logical_type: 'json_text_array' },
-        { name: 'habit', logical_type: 'nullable_text' },
-        { name: 'growth_form', logical_type: 'nullable_text' },
-        { name: 'life_cycles', logical_type: 'json_text_array' },
-      ],
+      species_fields: WEB_CATALOG_ARTIFACT_SPECIES_FIELDS.map((field) => ({ ...field })),
       names_fields: [
         { name: 'species_id', logical_type: 'required_text' },
         { name: 'language', logical_type: 'required_text' },
@@ -92,17 +85,7 @@ export function validWebCatalogManifest(): Record<string, unknown> {
         { name: 'credit', logical_type: 'nullable_text' },
         { name: 'license', logical_type: 'nullable_text' },
       ],
-      excluded_detail_fields: [
-        'edibility',
-        'hardiness',
-        'height',
-        'stratum',
-        'soil',
-        'ecology',
-        'propagation',
-        'risk',
-        'taxonomy',
-      ],
+      excluded_detail_fields: [...WEB_CATALOG_ARTIFACT_EXCLUDED_DETAIL_FIELDS],
     },
     duckdb: {
       reader: 'read_parquet',

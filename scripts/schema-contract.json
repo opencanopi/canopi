@@ -8,250 +8,838 @@
   },
   "description": "Maps canopi-data export columns to canopi-core.db species table. Update this file when canopi-data changes column names. v13: prepared search storage records its exact normalization identity and FTS preserves underscore tokens. v12: prepared search names and tokens use Species Search normalization v1. v11: canopi-data export v14 minimum, provenance/audit columns removed, unused supporting tables omitted from the prepared DB, and generated species_search_name_entries uses display_order for Common Name ranking.",
   "columns": [
-    {"name": "id", "type": "TEXT", "required": true},
-    {"name": "slug", "type": "TEXT", "required": true},
-    {"name": "canonical_name", "type": "TEXT", "required": true},
-    {"name": "common_name", "type": "TEXT"},
-    {"name": "family", "type": "TEXT"},
-    {"name": "genus", "type": "TEXT"},
-    {"name": "taxonomic_order", "type": "TEXT"},
-    {"name": "taxonomic_class", "type": "TEXT"},
-    {"name": "is_hybrid", "type": "INTEGER"},
-    {"name": "match_confidence", "type": "TEXT"},
-    {"name": "tnrs_taxonomic_status", "type": "TEXT"},
-    {"name": "match_score", "type": "REAL"},
-    {"name": "enriched_at", "type": "TEXT"},
-
-    {"name": "height_min_m", "type": "REAL"},
-    {"name": "height_max_m", "type": "REAL"},
-    {"name": "width_max_m", "type": "REAL"},
-    {"name": "hardiness_zone_min", "type": "INTEGER"},
-    {"name": "hardiness_zone_max", "type": "INTEGER"},
-    {"name": "age_of_maturity_years", "type": "REAL"},
-    {"name": "growth_rate", "type": "TEXT"},
-
-    {"name": "is_annual", "type": "INTEGER"},
-    {"name": "is_biennial", "type": "INTEGER"},
-    {"name": "is_perennial", "type": "INTEGER"},
-    {"name": "lifespan", "type": "TEXT"},
-    {"name": "deciduous_evergreen", "type": "TEXT"},
-    {"name": "leaf_retention", "type": "INTEGER"},
-    {"name": "active_growth_period", "type": "TEXT"},
-
-    {"name": "habit", "type": "TEXT"},
-    {"name": "growth_form_type", "type": "TEXT"},
-    {"name": "growth_form_shape", "type": "TEXT"},
-    {"name": "growth_habit", "type": "TEXT"},
-    {"name": "woody", "type": "INTEGER"},
-    {"name": "canopy_position", "type": "TEXT"},
-    {"name": "resprout_ability", "type": "INTEGER"},
-    {"name": "coppice_potential", "type": "INTEGER"},
-
-    {"name": "tolerates_full_sun", "type": "INTEGER"},
-    {"name": "tolerates_semi_shade", "type": "INTEGER"},
-    {"name": "tolerates_full_shade", "type": "INTEGER"},
-    {"name": "frost_tender", "type": "INTEGER"},
-    {"name": "frost_free_days_min", "type": "INTEGER"},
-    {"name": "drought_tolerance", "type": "TEXT"},
-    {"name": "precip_min_inches", "type": "REAL"},
-    {"name": "precip_max_inches", "type": "REAL"},
-
-    {"name": "soil_ph_min", "type": "REAL"},
-    {"name": "soil_ph_max", "type": "REAL"},
-    {"name": "well_drained", "type": "INTEGER"},
-    {"name": "heavy_clay", "type": "INTEGER"},
-    {"name": "tolerates_light_soil", "type": "INTEGER"},
-    {"name": "tolerates_medium_soil", "type": "INTEGER"},
-    {"name": "tolerates_heavy_soil", "type": "INTEGER"},
-    {"name": "tolerates_acid", "type": "INTEGER"},
-    {"name": "tolerates_alkaline", "type": "INTEGER"},
-    {"name": "tolerates_saline", "type": "INTEGER"},
-    {"name": "tolerates_wind", "type": "INTEGER"},
-    {"name": "tolerates_pollution", "type": "INTEGER"},
-    {"name": "tolerates_nutritionally_poor", "type": "INTEGER"},
-    {"name": "fertility_requirement", "type": "TEXT"},
-    {"name": "moisture_use", "type": "TEXT"},
-    {"name": "anaerobic_tolerance", "type": "TEXT"},
-    {"name": "root_depth_min_cm", "type": "REAL"},
-    {"name": "salinity_tolerance", "type": "TEXT"},
-
-    {"name": "stratum", "type": "TEXT"},
-    {"name": "succession_stage", "type": "TEXT"},
-    {"name": "stratum_confidence", "type": "REAL"},
-    {"name": "succession_confidence", "type": "REAL"},
-    {"name": "nitrogen_fixer", "type": "INTEGER"},
-    {"name": "ecological_system", "type": "TEXT"},
-    {"name": "mycorrhizal_type", "type": "TEXT"},
-    {"name": "grime_strategy", "type": "TEXT"},
-    {"name": "raunkiaer_life_form", "type": "TEXT"},
-    {"name": "cn_ratio", "type": "TEXT"},
-    {"name": "allelopathic", "type": "INTEGER"},
-    {"name": "root_system_type", "type": "TEXT"},
-    {"name": "taproot_persistent", "type": "INTEGER"},
-
-    {"name": "edibility_rating", "type": "INTEGER"},
-    {"name": "medicinal_rating", "type": "INTEGER"},
-    {"name": "other_uses_rating", "type": "INTEGER"},
-    {"name": "attracts_wildlife", "type": "INTEGER"},
-    {"name": "scented", "type": "INTEGER"},
-
-    {"name": "propagated_by_seed", "type": "INTEGER"},
-    {"name": "propagated_by_cuttings", "type": "INTEGER"},
-    {"name": "propagated_by_bare_root", "type": "INTEGER"},
-    {"name": "propagated_by_container", "type": "INTEGER"},
-    {"name": "propagated_by_sprigs", "type": "INTEGER"},
-    {"name": "propagated_by_bulb", "type": "INTEGER"},
-    {"name": "propagated_by_sod", "type": "INTEGER"},
-    {"name": "propagated_by_tubers", "type": "INTEGER"},
-    {"name": "propagated_by_corm", "type": "INTEGER"},
-    {"name": "cold_stratification_required", "type": "INTEGER"},
-    {"name": "vegetative_spread_rate", "type": "TEXT"},
-    {"name": "seed_spread_rate", "type": "TEXT"},
-    {"name": "propagation_method", "type": "TEXT"},
-    {"name": "sowing_period", "type": "TEXT"},
-    {"name": "harvest_period", "type": "TEXT"},
-    {"name": "dormancy_conditions", "type": "TEXT"},
-    {"name": "management_types", "type": "TEXT"},
-
-    {"name": "fruit_type", "type": "TEXT"},
-    {"name": "fruit_seed_color", "type": "TEXT"},
-    {"name": "fruit_seed_period_begin", "type": "TEXT"},
-    {"name": "fruit_seed_period_end", "type": "TEXT"},
-    {"name": "fruit_seed_abundance", "type": "TEXT"},
-    {"name": "fruit_seed_persistence", "type": "INTEGER"},
-    {"name": "seed_mass_mg", "type": "REAL"},
-    {"name": "seed_length_mm", "type": "REAL"},
-    {"name": "seed_germination_rate", "type": "REAL"},
-    {"name": "seed_dispersal_mechanism", "type": "TEXT"},
-    {"name": "seed_storage_behaviour", "type": "TEXT"},
-    {"name": "seed_dormancy_type", "type": "TEXT"},
-    {"name": "seed_dormancy_depth", "type": "TEXT"},
-    {"name": "serotinous", "type": "INTEGER"},
-    {"name": "seedbank_type", "type": "TEXT"},
-
-    {"name": "leaf_type", "type": "TEXT"},
-    {"name": "leaf_compoundness", "type": "TEXT"},
-    {"name": "leaf_shape", "type": "TEXT"},
-    {"name": "sla_mm2_mg", "type": "REAL"},
-    {"name": "ldmc_g_g", "type": "REAL"},
-    {"name": "leaf_nitrogen_mg_g", "type": "REAL"},
-    {"name": "leaf_carbon_mg_g", "type": "REAL"},
-    {"name": "leaf_phosphorus_mg_g", "type": "REAL"},
-    {"name": "leaf_dry_mass_mg", "type": "REAL"},
-
-    {"name": "bloom_period", "type": "TEXT"},
-    {"name": "flower_color", "type": "TEXT"},
-    {"name": "pollinators", "type": "TEXT"},
-
-    {"name": "pollination_syndrome", "type": "TEXT"},
-    {"name": "sexual_system", "type": "TEXT"},
-    {"name": "mating_system", "type": "TEXT"},
-    {"name": "self_fertile", "type": "INTEGER"},
-    {"name": "reproductive_type", "type": "TEXT"},
-    {"name": "clonal_growth_form", "type": "TEXT"},
-    {"name": "storage_organ", "type": "TEXT"},
-
-    {"name": "toxicity", "type": "TEXT"},
-    {"name": "invasive_potential", "type": "TEXT"},
-    {"name": "biogeographic_status", "type": "TEXT"},
-    {"name": "noxious_status", "type": "INTEGER"},
-    {"name": "invasive_usda", "type": "INTEGER"},
-    {"name": "weed_potential", "type": "INTEGER"},
-    {"name": "fire_resistant", "type": "INTEGER"},
-    {"name": "fire_tolerance", "type": "TEXT"},
-    {"name": "hedge_tolerance", "type": "TEXT"},
-
-    {"name": "native_distribution", "type": "TEXT"},
-    {"name": "introduced_distribution", "type": "TEXT"},
-    {"name": "climate_zones", "type": "TEXT"},
-    {"name": "conservation_status", "type": "TEXT"},
-
-    {"name": "image_urls", "type": "TEXT"},
-
-    {"name": "ellenberg_light", "type": "REAL"},
-    {"name": "ellenberg_temperature", "type": "REAL"},
-    {"name": "ellenberg_moisture", "type": "REAL"},
-    {"name": "ellenberg_reaction", "type": "REAL"},
-    {"name": "ellenberg_nitrogen", "type": "REAL"},
-    {"name": "ellenberg_salt", "type": "REAL"},
-
-    {"name": "data_quality_tier", "type": "TEXT"},
-    {"name": "wood_density_g_cm3", "type": "REAL"},
-    {"name": "photosynthesis_pathway", "type": "TEXT"},
-    {"name": "overall_confidence", "type": "REAL"}
+    {
+      "name": "id",
+      "type": "TEXT",
+      "required": true
+    },
+    {
+      "name": "slug",
+      "type": "TEXT",
+      "required": true
+    },
+    {
+      "name": "canonical_name",
+      "type": "TEXT",
+      "required": true
+    },
+    {
+      "name": "common_name",
+      "type": "TEXT"
+    },
+    {
+      "name": "family",
+      "type": "TEXT"
+    },
+    {
+      "name": "genus",
+      "type": "TEXT"
+    },
+    {
+      "name": "taxonomic_order",
+      "type": "TEXT"
+    },
+    {
+      "name": "taxonomic_class",
+      "type": "TEXT"
+    },
+    {
+      "name": "is_hybrid",
+      "type": "INTEGER"
+    },
+    {
+      "name": "match_confidence",
+      "type": "TEXT"
+    },
+    {
+      "name": "tnrs_taxonomic_status",
+      "type": "TEXT"
+    },
+    {
+      "name": "match_score",
+      "type": "REAL"
+    },
+    {
+      "name": "enriched_at",
+      "type": "TEXT"
+    },
+    {
+      "name": "height_min_m",
+      "type": "REAL"
+    },
+    {
+      "name": "height_max_m",
+      "type": "REAL"
+    },
+    {
+      "name": "width_max_m",
+      "type": "REAL"
+    },
+    {
+      "name": "hardiness_zone_min",
+      "type": "INTEGER"
+    },
+    {
+      "name": "hardiness_zone_max",
+      "type": "INTEGER"
+    },
+    {
+      "name": "age_of_maturity_years",
+      "type": "REAL"
+    },
+    {
+      "name": "growth_rate",
+      "type": "TEXT"
+    },
+    {
+      "name": "is_annual",
+      "type": "INTEGER"
+    },
+    {
+      "name": "is_biennial",
+      "type": "INTEGER"
+    },
+    {
+      "name": "is_perennial",
+      "type": "INTEGER"
+    },
+    {
+      "name": "lifespan",
+      "type": "TEXT"
+    },
+    {
+      "name": "deciduous_evergreen",
+      "type": "TEXT"
+    },
+    {
+      "name": "leaf_retention",
+      "type": "INTEGER"
+    },
+    {
+      "name": "active_growth_period",
+      "type": "TEXT"
+    },
+    {
+      "name": "habit",
+      "type": "TEXT"
+    },
+    {
+      "name": "growth_form_type",
+      "type": "TEXT"
+    },
+    {
+      "name": "growth_form_shape",
+      "type": "TEXT"
+    },
+    {
+      "name": "growth_habit",
+      "type": "TEXT"
+    },
+    {
+      "name": "woody",
+      "type": "INTEGER"
+    },
+    {
+      "name": "canopy_position",
+      "type": "TEXT"
+    },
+    {
+      "name": "resprout_ability",
+      "type": "INTEGER"
+    },
+    {
+      "name": "coppice_potential",
+      "type": "INTEGER"
+    },
+    {
+      "name": "tolerates_full_sun",
+      "type": "INTEGER"
+    },
+    {
+      "name": "tolerates_semi_shade",
+      "type": "INTEGER"
+    },
+    {
+      "name": "tolerates_full_shade",
+      "type": "INTEGER"
+    },
+    {
+      "name": "frost_tender",
+      "type": "INTEGER"
+    },
+    {
+      "name": "frost_free_days_min",
+      "type": "INTEGER"
+    },
+    {
+      "name": "drought_tolerance",
+      "type": "TEXT"
+    },
+    {
+      "name": "precip_min_inches",
+      "type": "REAL"
+    },
+    {
+      "name": "precip_max_inches",
+      "type": "REAL"
+    },
+    {
+      "name": "soil_ph_min",
+      "type": "REAL"
+    },
+    {
+      "name": "soil_ph_max",
+      "type": "REAL"
+    },
+    {
+      "name": "well_drained",
+      "type": "INTEGER"
+    },
+    {
+      "name": "heavy_clay",
+      "type": "INTEGER"
+    },
+    {
+      "name": "tolerates_light_soil",
+      "type": "INTEGER"
+    },
+    {
+      "name": "tolerates_medium_soil",
+      "type": "INTEGER"
+    },
+    {
+      "name": "tolerates_heavy_soil",
+      "type": "INTEGER"
+    },
+    {
+      "name": "tolerates_acid",
+      "type": "INTEGER"
+    },
+    {
+      "name": "tolerates_alkaline",
+      "type": "INTEGER"
+    },
+    {
+      "name": "tolerates_saline",
+      "type": "INTEGER"
+    },
+    {
+      "name": "tolerates_wind",
+      "type": "INTEGER"
+    },
+    {
+      "name": "tolerates_pollution",
+      "type": "INTEGER"
+    },
+    {
+      "name": "tolerates_nutritionally_poor",
+      "type": "INTEGER"
+    },
+    {
+      "name": "fertility_requirement",
+      "type": "TEXT"
+    },
+    {
+      "name": "moisture_use",
+      "type": "TEXT"
+    },
+    {
+      "name": "anaerobic_tolerance",
+      "type": "TEXT"
+    },
+    {
+      "name": "root_depth_min_cm",
+      "type": "REAL"
+    },
+    {
+      "name": "salinity_tolerance",
+      "type": "TEXT"
+    },
+    {
+      "name": "stratum",
+      "type": "TEXT"
+    },
+    {
+      "name": "succession_stage",
+      "type": "TEXT"
+    },
+    {
+      "name": "stratum_confidence",
+      "type": "REAL"
+    },
+    {
+      "name": "succession_confidence",
+      "type": "REAL"
+    },
+    {
+      "name": "nitrogen_fixer",
+      "type": "INTEGER"
+    },
+    {
+      "name": "ecological_system",
+      "type": "TEXT"
+    },
+    {
+      "name": "mycorrhizal_type",
+      "type": "TEXT"
+    },
+    {
+      "name": "grime_strategy",
+      "type": "TEXT"
+    },
+    {
+      "name": "raunkiaer_life_form",
+      "type": "TEXT"
+    },
+    {
+      "name": "cn_ratio",
+      "type": "TEXT"
+    },
+    {
+      "name": "allelopathic",
+      "type": "INTEGER"
+    },
+    {
+      "name": "root_system_type",
+      "type": "TEXT"
+    },
+    {
+      "name": "taproot_persistent",
+      "type": "INTEGER"
+    },
+    {
+      "name": "edibility_rating",
+      "type": "INTEGER"
+    },
+    {
+      "name": "medicinal_rating",
+      "type": "INTEGER"
+    },
+    {
+      "name": "other_uses_rating",
+      "type": "INTEGER"
+    },
+    {
+      "name": "attracts_wildlife",
+      "type": "INTEGER"
+    },
+    {
+      "name": "scented",
+      "type": "INTEGER"
+    },
+    {
+      "name": "propagated_by_seed",
+      "type": "INTEGER"
+    },
+    {
+      "name": "propagated_by_cuttings",
+      "type": "INTEGER"
+    },
+    {
+      "name": "propagated_by_bare_root",
+      "type": "INTEGER"
+    },
+    {
+      "name": "propagated_by_container",
+      "type": "INTEGER"
+    },
+    {
+      "name": "propagated_by_sprigs",
+      "type": "INTEGER"
+    },
+    {
+      "name": "propagated_by_bulb",
+      "type": "INTEGER"
+    },
+    {
+      "name": "propagated_by_sod",
+      "type": "INTEGER"
+    },
+    {
+      "name": "propagated_by_tubers",
+      "type": "INTEGER"
+    },
+    {
+      "name": "propagated_by_corm",
+      "type": "INTEGER"
+    },
+    {
+      "name": "cold_stratification_required",
+      "type": "INTEGER"
+    },
+    {
+      "name": "vegetative_spread_rate",
+      "type": "TEXT"
+    },
+    {
+      "name": "seed_spread_rate",
+      "type": "TEXT"
+    },
+    {
+      "name": "propagation_method",
+      "type": "TEXT"
+    },
+    {
+      "name": "sowing_period",
+      "type": "TEXT"
+    },
+    {
+      "name": "harvest_period",
+      "type": "TEXT"
+    },
+    {
+      "name": "dormancy_conditions",
+      "type": "TEXT"
+    },
+    {
+      "name": "management_types",
+      "type": "TEXT"
+    },
+    {
+      "name": "fruit_type",
+      "type": "TEXT"
+    },
+    {
+      "name": "fruit_seed_color",
+      "type": "TEXT"
+    },
+    {
+      "name": "fruit_seed_period_begin",
+      "type": "TEXT"
+    },
+    {
+      "name": "fruit_seed_period_end",
+      "type": "TEXT"
+    },
+    {
+      "name": "fruit_seed_abundance",
+      "type": "TEXT"
+    },
+    {
+      "name": "fruit_seed_persistence",
+      "type": "INTEGER"
+    },
+    {
+      "name": "seed_mass_mg",
+      "type": "REAL"
+    },
+    {
+      "name": "seed_length_mm",
+      "type": "REAL"
+    },
+    {
+      "name": "seed_germination_rate",
+      "type": "REAL"
+    },
+    {
+      "name": "seed_dispersal_mechanism",
+      "type": "TEXT"
+    },
+    {
+      "name": "seed_storage_behaviour",
+      "type": "TEXT"
+    },
+    {
+      "name": "seed_dormancy_type",
+      "type": "TEXT"
+    },
+    {
+      "name": "seed_dormancy_depth",
+      "type": "TEXT"
+    },
+    {
+      "name": "serotinous",
+      "type": "INTEGER"
+    },
+    {
+      "name": "seedbank_type",
+      "type": "TEXT"
+    },
+    {
+      "name": "leaf_type",
+      "type": "TEXT"
+    },
+    {
+      "name": "leaf_compoundness",
+      "type": "TEXT"
+    },
+    {
+      "name": "leaf_shape",
+      "type": "TEXT"
+    },
+    {
+      "name": "sla_mm2_mg",
+      "type": "REAL"
+    },
+    {
+      "name": "ldmc_g_g",
+      "type": "REAL"
+    },
+    {
+      "name": "leaf_nitrogen_mg_g",
+      "type": "REAL"
+    },
+    {
+      "name": "leaf_carbon_mg_g",
+      "type": "REAL"
+    },
+    {
+      "name": "leaf_phosphorus_mg_g",
+      "type": "REAL"
+    },
+    {
+      "name": "leaf_dry_mass_mg",
+      "type": "REAL"
+    },
+    {
+      "name": "bloom_period",
+      "type": "TEXT"
+    },
+    {
+      "name": "flower_color",
+      "type": "TEXT"
+    },
+    {
+      "name": "pollinators",
+      "type": "TEXT"
+    },
+    {
+      "name": "pollination_syndrome",
+      "type": "TEXT"
+    },
+    {
+      "name": "sexual_system",
+      "type": "TEXT"
+    },
+    {
+      "name": "mating_system",
+      "type": "TEXT"
+    },
+    {
+      "name": "self_fertile",
+      "type": "INTEGER"
+    },
+    {
+      "name": "reproductive_type",
+      "type": "TEXT"
+    },
+    {
+      "name": "clonal_growth_form",
+      "type": "TEXT"
+    },
+    {
+      "name": "storage_organ",
+      "type": "TEXT"
+    },
+    {
+      "name": "toxicity",
+      "type": "TEXT"
+    },
+    {
+      "name": "invasive_potential",
+      "type": "TEXT"
+    },
+    {
+      "name": "biogeographic_status",
+      "type": "TEXT"
+    },
+    {
+      "name": "noxious_status",
+      "type": "INTEGER"
+    },
+    {
+      "name": "invasive_usda",
+      "type": "INTEGER"
+    },
+    {
+      "name": "weed_potential",
+      "type": "INTEGER"
+    },
+    {
+      "name": "fire_resistant",
+      "type": "INTEGER"
+    },
+    {
+      "name": "fire_tolerance",
+      "type": "TEXT"
+    },
+    {
+      "name": "hedge_tolerance",
+      "type": "TEXT"
+    },
+    {
+      "name": "native_distribution",
+      "type": "TEXT"
+    },
+    {
+      "name": "introduced_distribution",
+      "type": "TEXT"
+    },
+    {
+      "name": "climate_zones",
+      "type": "TEXT"
+    },
+    {
+      "name": "conservation_status",
+      "type": "TEXT"
+    },
+    {
+      "name": "image_urls",
+      "type": "TEXT"
+    },
+    {
+      "name": "ellenberg_light",
+      "type": "REAL"
+    },
+    {
+      "name": "ellenberg_temperature",
+      "type": "REAL"
+    },
+    {
+      "name": "ellenberg_moisture",
+      "type": "REAL"
+    },
+    {
+      "name": "ellenberg_reaction",
+      "type": "REAL"
+    },
+    {
+      "name": "ellenberg_nitrogen",
+      "type": "REAL"
+    },
+    {
+      "name": "ellenberg_salt",
+      "type": "REAL"
+    },
+    {
+      "name": "data_quality_tier",
+      "type": "TEXT"
+    },
+    {
+      "name": "wood_density_g_cm3",
+      "type": "REAL"
+    },
+    {
+      "name": "photosynthesis_pathway",
+      "type": "TEXT"
+    },
+    {
+      "name": "overall_confidence",
+      "type": "REAL"
+    }
   ],
   "supporting_tables": [
     {
       "name": "species_common_names",
       "required": true,
       "columns": [
-        {"name": "id", "type": "TEXT", "required": true},
-        {"name": "species_id", "type": "TEXT", "required": true},
-        {"name": "language", "type": "TEXT", "required": true},
-        {"name": "common_name", "type": "TEXT", "required": true},
-        {"name": "is_primary", "type": "INTEGER", "required": true},
-        {"name": "display_order", "type": "INTEGER", "required": true}
+        {
+          "name": "id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "species_id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "language",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "common_name",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "is_primary",
+          "type": "INTEGER",
+          "required": true
+        },
+        {
+          "name": "display_order",
+          "type": "INTEGER",
+          "required": true
+        }
       ]
     },
     {
       "name": "species_uses",
       "required": true,
       "columns": [
-        {"name": "id", "type": "TEXT", "required": true},
-        {"name": "species_id", "type": "TEXT", "required": true},
-        {"name": "use_category", "type": "TEXT", "required": true},
-        {"name": "use_description", "type": "TEXT", "required": true},
-        {"name": "glossary_description", "type": "TEXT"}
+        {
+          "name": "id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "species_id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "use_category",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "use_description",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "glossary_description",
+          "type": "TEXT"
+        }
       ]
     },
     {
       "name": "species_images",
       "required": true,
       "columns": [
-        {"name": "id", "type": "TEXT", "required": true},
-        {"name": "species_id", "type": "TEXT", "required": true},
-        {"name": "url", "type": "TEXT", "required": true},
-        {"name": "sort_order", "type": "INTEGER", "required": true},
-        {"name": "source", "type": "TEXT"}
+        {
+          "name": "id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "species_id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "url",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "sort_order",
+          "type": "INTEGER",
+          "required": true
+        },
+        {
+          "name": "source",
+          "type": "TEXT"
+        }
       ]
     },
     {
       "name": "species_external_links",
       "required": true,
       "columns": [
-        {"name": "id", "type": "TEXT", "required": true},
-        {"name": "species_id", "type": "TEXT", "required": true},
-        {"name": "link_type", "type": "TEXT", "required": true},
-        {"name": "url", "type": "TEXT", "required": true}
+        {
+          "name": "id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "species_id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "link_type",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "url",
+          "type": "TEXT",
+          "required": true
+        }
       ]
     },
     {
       "name": "translated_values",
       "required": true,
       "columns": [
-        {"name": "id", "type": "TEXT", "required": true},
-        {"name": "field_name", "type": "TEXT", "required": true},
-        {"name": "value_en", "type": "TEXT", "required": true},
-        {"name": "value_fr", "type": "TEXT", "required": true},
-        {"name": "value_es", "type": "TEXT", "required": true},
-        {"name": "value_pt", "type": "TEXT", "required": true},
-        {"name": "value_it", "type": "TEXT", "required": true},
-        {"name": "value_zh", "type": "TEXT"},
-        {"name": "value_de", "type": "TEXT"},
-        {"name": "value_ja", "type": "TEXT"},
-        {"name": "value_ko", "type": "TEXT"},
-        {"name": "value_nl", "type": "TEXT"},
-        {"name": "value_ru", "type": "TEXT"}
+        {
+          "name": "id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "field_name",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "value_en",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "value_fr",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "value_es",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "value_pt",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "value_it",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "value_zh",
+          "type": "TEXT"
+        },
+        {
+          "name": "value_de",
+          "type": "TEXT"
+        },
+        {
+          "name": "value_ja",
+          "type": "TEXT"
+        },
+        {
+          "name": "value_ko",
+          "type": "TEXT"
+        },
+        {
+          "name": "value_nl",
+          "type": "TEXT"
+        },
+        {
+          "name": "value_ru",
+          "type": "TEXT"
+        }
       ]
     },
     {
       "name": "species_climate_zones",
       "required": true,
       "columns": [
-        {"name": "id", "type": "TEXT", "required": true},
-        {"name": "species_id", "type": "TEXT", "required": true},
-        {"name": "climate_zone", "type": "TEXT", "required": true},
-        {"name": "confidence", "type": "REAL", "required": true}
+        {
+          "name": "id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "species_id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "climate_zone",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "confidence",
+          "type": "REAL",
+          "required": true
+        }
       ]
     }
   ],
@@ -260,29 +848,73 @@
       "name": "species_search_metadata",
       "required": true,
       "columns": [
-        {"name": "key", "type": "TEXT", "required": true},
-        {"name": "value", "type": "TEXT", "required": true}
+        {
+          "name": "key",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "value",
+          "type": "TEXT",
+          "required": true
+        }
       ]
     },
     {
       "name": "best_common_names",
       "required": true,
       "columns": [
-        {"name": "species_id", "type": "TEXT", "required": true},
-        {"name": "language", "type": "TEXT", "required": true},
-        {"name": "common_name", "type": "TEXT", "required": true}
+        {
+          "name": "species_id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "language",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "common_name",
+          "type": "TEXT",
+          "required": true
+        }
       ]
     },
     {
       "name": "species_search_text",
       "required": true,
       "columns": [
-        {"name": "species_rowid", "type": "INTEGER", "required": true},
-        {"name": "canonical_name", "type": "TEXT", "required": true},
-        {"name": "common_names", "type": "TEXT", "required": true},
-        {"name": "family_genus", "type": "TEXT", "required": true},
-        {"name": "uses_text", "type": "TEXT", "required": true},
-        {"name": "other_text", "type": "TEXT", "required": true}
+        {
+          "name": "species_rowid",
+          "type": "INTEGER",
+          "required": true
+        },
+        {
+          "name": "canonical_name",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "common_names",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "family_genus",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "uses_text",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "other_text",
+          "type": "TEXT",
+          "required": true
+        }
       ]
     },
     {
@@ -295,48 +927,144 @@
         "tokenize": "unicode61 remove_diacritics 2 tokenchars '_'"
       },
       "columns": [
-        {"name": "canonical_name", "type": "BLOB", "required": true},
-        {"name": "common_names", "type": "BLOB", "required": true},
-        {"name": "family_genus", "type": "BLOB", "required": true},
-        {"name": "uses_text", "type": "BLOB", "required": true},
-        {"name": "other_text", "type": "BLOB", "required": true}
+        {
+          "name": "canonical_name",
+          "type": "BLOB",
+          "required": true
+        },
+        {
+          "name": "common_names",
+          "type": "BLOB",
+          "required": true
+        },
+        {
+          "name": "family_genus",
+          "type": "BLOB",
+          "required": true
+        },
+        {
+          "name": "uses_text",
+          "type": "BLOB",
+          "required": true
+        },
+        {
+          "name": "other_text",
+          "type": "BLOB",
+          "required": true
+        }
       ]
     },
     {
       "name": "species_search_common_name_tokens",
       "required": true,
       "columns": [
-        {"name": "species_id", "type": "TEXT", "required": true},
-        {"name": "language", "type": "TEXT", "required": true},
-        {"name": "token", "type": "TEXT", "required": true},
-        {"name": "first_token_position", "type": "INTEGER", "required": true}
+        {
+          "name": "species_id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "language",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "token",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "first_token_position",
+          "type": "INTEGER",
+          "required": true
+        }
       ]
     },
     {
       "name": "species_search_name_entries",
       "required": true,
       "columns": [
-        {"name": "entry_id", "type": "INTEGER", "required": true},
-        {"name": "species_id", "type": "TEXT", "required": true},
-        {"name": "language", "type": "TEXT", "required": true},
-        {"name": "entry_kind", "type": "TEXT", "required": true},
-        {"name": "common_name", "type": "TEXT", "required": true},
-        {"name": "normalized_name", "type": "TEXT", "required": true},
-        {"name": "is_display_name", "type": "INTEGER", "required": true},
-        {"name": "is_primary", "type": "INTEGER", "required": true},
-        {"name": "display_order", "type": "INTEGER", "required": true},
-        {"name": "name_length", "type": "INTEGER", "required": true}
+        {
+          "name": "entry_id",
+          "type": "INTEGER",
+          "required": true
+        },
+        {
+          "name": "species_id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "language",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "entry_kind",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "common_name",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "normalized_name",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "is_display_name",
+          "type": "INTEGER",
+          "required": true
+        },
+        {
+          "name": "is_primary",
+          "type": "INTEGER",
+          "required": true
+        },
+        {
+          "name": "display_order",
+          "type": "INTEGER",
+          "required": true
+        },
+        {
+          "name": "name_length",
+          "type": "INTEGER",
+          "required": true
+        }
       ]
     },
     {
       "name": "species_search_name_entry_tokens",
       "required": true,
       "columns": [
-        {"name": "entry_id", "type": "INTEGER", "required": true},
-        {"name": "species_id", "type": "TEXT", "required": true},
-        {"name": "language", "type": "TEXT", "required": true},
-        {"name": "token", "type": "TEXT", "required": true},
-        {"name": "first_token_position", "type": "INTEGER", "required": true}
+        {
+          "name": "entry_id",
+          "type": "INTEGER",
+          "required": true
+        },
+        {
+          "name": "species_id",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "language",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "token",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "name": "first_token_position",
+          "type": "INTEGER",
+          "required": true
+        }
       ]
     }
   ],
@@ -346,15 +1074,156 @@
       "slug",
       "canonical_name",
       "common_name",
+      "family",
+      "genus",
+      "taxonomic_order",
+      "taxonomic_class",
+      "is_hybrid",
+      "match_confidence",
+      "tnrs_taxonomic_status",
+      "match_score",
+      "enriched_at",
+      "height_min_m",
+      "height_max_m",
+      "width_max_m",
+      "hardiness_zone_min",
+      "hardiness_zone_max",
+      "age_of_maturity_years",
+      "growth_rate",
+      "is_annual",
+      "is_biennial",
+      "is_perennial",
+      "lifespan",
+      "deciduous_evergreen",
+      "leaf_retention",
+      "active_growth_period",
       "habit",
       "growth_form_type",
       "growth_form_shape",
       "growth_habit",
-      "is_annual",
-      "is_biennial",
-      "is_perennial",
+      "woody",
+      "canopy_position",
+      "resprout_ability",
+      "coppice_potential",
+      "tolerates_full_sun",
+      "tolerates_semi_shade",
+      "tolerates_full_shade",
+      "frost_tender",
+      "frost_free_days_min",
+      "drought_tolerance",
+      "precip_min_inches",
+      "precip_max_inches",
+      "soil_ph_min",
+      "soil_ph_max",
+      "well_drained",
+      "heavy_clay",
+      "tolerates_light_soil",
+      "tolerates_medium_soil",
+      "tolerates_heavy_soil",
+      "tolerates_acid",
+      "tolerates_alkaline",
+      "tolerates_saline",
+      "tolerates_wind",
+      "tolerates_pollution",
+      "tolerates_nutritionally_poor",
+      "fertility_requirement",
+      "moisture_use",
+      "anaerobic_tolerance",
+      "root_depth_min_cm",
+      "salinity_tolerance",
+      "stratum",
+      "succession_stage",
+      "stratum_confidence",
+      "succession_confidence",
+      "nitrogen_fixer",
+      "ecological_system",
+      "mycorrhizal_type",
+      "grime_strategy",
+      "raunkiaer_life_form",
+      "cn_ratio",
+      "allelopathic",
+      "root_system_type",
+      "taproot_persistent",
+      "edibility_rating",
+      "medicinal_rating",
+      "other_uses_rating",
+      "attracts_wildlife",
+      "scented",
+      "propagated_by_seed",
+      "propagated_by_cuttings",
+      "propagated_by_bare_root",
+      "propagated_by_container",
+      "propagated_by_sprigs",
+      "propagated_by_bulb",
+      "propagated_by_sod",
+      "propagated_by_tubers",
+      "propagated_by_corm",
+      "cold_stratification_required",
+      "vegetative_spread_rate",
+      "seed_spread_rate",
+      "propagation_method",
+      "sowing_period",
+      "harvest_period",
+      "dormancy_conditions",
+      "management_types",
+      "fruit_type",
+      "fruit_seed_color",
+      "fruit_seed_period_begin",
+      "fruit_seed_period_end",
+      "fruit_seed_abundance",
+      "fruit_seed_persistence",
+      "seed_mass_mg",
+      "seed_length_mm",
+      "seed_germination_rate",
+      "seed_dispersal_mechanism",
+      "seed_storage_behaviour",
+      "seed_dormancy_type",
+      "seed_dormancy_depth",
+      "serotinous",
+      "seedbank_type",
+      "leaf_type",
+      "leaf_compoundness",
+      "leaf_shape",
+      "sla_mm2_mg",
+      "ldmc_g_g",
+      "leaf_nitrogen_mg_g",
+      "leaf_carbon_mg_g",
+      "leaf_phosphorus_mg_g",
+      "leaf_dry_mass_mg",
+      "bloom_period",
+      "flower_color",
+      "pollinators",
+      "pollination_syndrome",
+      "sexual_system",
+      "mating_system",
+      "self_fertile",
+      "reproductive_type",
+      "clonal_growth_form",
+      "storage_organ",
+      "toxicity",
+      "invasive_potential",
+      "biogeographic_status",
+      "noxious_status",
+      "invasive_usda",
+      "weed_potential",
+      "fire_resistant",
+      "fire_tolerance",
+      "hedge_tolerance",
+      "native_distribution",
+      "introduced_distribution",
       "climate_zones",
-      "image_urls"
+      "conservation_status",
+      "image_urls",
+      "ellenberg_light",
+      "ellenberg_temperature",
+      "ellenberg_moisture",
+      "ellenberg_reaction",
+      "ellenberg_nitrogen",
+      "ellenberg_salt",
+      "data_quality_tier",
+      "wood_density_g_cm3",
+      "photosynthesis_pathway",
+      "overall_confidence"
     ],
     "supporting_tables": [
       {
@@ -369,233 +1238,1660 @@
       },
       {
         "name": "species_images",
-        "columns": ["id", "species_id", "url", "sort_order", "source"]
+        "columns": [
+          "id",
+          "species_id",
+          "url",
+          "sort_order",
+          "source"
+        ]
       },
       {
         "name": "species_climate_zones",
-        "columns": ["species_id", "climate_zone"]
+        "columns": [
+          "species_id",
+          "climate_zone"
+        ]
+      },
+      {
+        "name": "species_uses",
+        "columns": [
+          "species_id",
+          "use_category",
+          "use_description",
+          "glossary_description"
+        ]
+      },
+      {
+        "name": "translated_values",
+        "columns": [
+          "field_name",
+          "value_en",
+          "value_fr",
+          "value_es",
+          "value_pt",
+          "value_it",
+          "value_zh",
+          "value_de",
+          "value_ja",
+          "value_ko",
+          "value_nl",
+          "value_ru"
+        ]
       }
     ],
-    "filter_keys": ["climate_zones", "habit", "life_cycle"]
+    "filter_keys": [
+      "climate_zones",
+      "habit",
+      "life_cycle"
+    ]
   },
   "indexes": {
     "species": [
-      {"name": "idx_species_id", "columns": "id"},
-      {"name": "idx_species_canonical", "columns": "canonical_name"},
-      {"name": "idx_species_slug", "columns": "slug"},
-      {"name": "idx_species_family", "columns": "family"},
-      {"name": "idx_species_genus", "columns": "genus"},
-      {"name": "idx_species_hardiness_min", "columns": "hardiness_zone_min"},
-      {"name": "idx_species_hardiness_max", "columns": "hardiness_zone_max"},
-      {"name": "idx_species_height_max", "columns": "height_max_m"},
-      {"name": "idx_species_growth_rate", "columns": "growth_rate"},
-      {"name": "idx_species_is_annual", "columns": "is_annual"},
-      {"name": "idx_species_is_biennial", "columns": "is_biennial"},
-      {"name": "idx_species_is_perennial", "columns": "is_perennial"},
-      {"name": "idx_species_nitrogen_fixer", "columns": "nitrogen_fixer"},
-      {"name": "idx_species_stratum", "columns": "stratum"},
-      {"name": "idx_species_edibility", "columns": "edibility_rating"},
-      {"name": "idx_species_habit", "columns": "habit"},
-      {"name": "idx_species_sun", "columns": "tolerates_full_sun"},
-      {"name": "idx_species_fruit_type", "columns": "fruit_type"},
-      {"name": "idx_species_leaf_type", "columns": "leaf_type"},
-      {"name": "idx_species_mycorrhizal", "columns": "mycorrhizal_type"},
-      {"name": "idx_species_ecological", "columns": "ecological_system"},
-      {"name": "idx_species_conservation", "columns": "conservation_status"},
-      {"name": "idx_species_woody", "columns": "woody"},
-      {"name": "idx_species_self_fertile", "columns": "self_fertile"},
-      {"name": "idx_species_light_soil", "columns": "tolerates_light_soil"},
-      {"name": "idx_species_medium_soil", "columns": "tolerates_medium_soil"},
-      {"name": "idx_species_heavy_soil", "columns": "tolerates_heavy_soil"},
-      {"name": "idx_species_biogeographic", "columns": "biogeographic_status"}
+      {
+        "name": "idx_species_id",
+        "columns": "id"
+      },
+      {
+        "name": "idx_species_canonical",
+        "columns": "canonical_name"
+      },
+      {
+        "name": "idx_species_slug",
+        "columns": "slug"
+      },
+      {
+        "name": "idx_species_family",
+        "columns": "family"
+      },
+      {
+        "name": "idx_species_genus",
+        "columns": "genus"
+      },
+      {
+        "name": "idx_species_hardiness_min",
+        "columns": "hardiness_zone_min"
+      },
+      {
+        "name": "idx_species_hardiness_max",
+        "columns": "hardiness_zone_max"
+      },
+      {
+        "name": "idx_species_height_max",
+        "columns": "height_max_m"
+      },
+      {
+        "name": "idx_species_growth_rate",
+        "columns": "growth_rate"
+      },
+      {
+        "name": "idx_species_is_annual",
+        "columns": "is_annual"
+      },
+      {
+        "name": "idx_species_is_biennial",
+        "columns": "is_biennial"
+      },
+      {
+        "name": "idx_species_is_perennial",
+        "columns": "is_perennial"
+      },
+      {
+        "name": "idx_species_nitrogen_fixer",
+        "columns": "nitrogen_fixer"
+      },
+      {
+        "name": "idx_species_stratum",
+        "columns": "stratum"
+      },
+      {
+        "name": "idx_species_edibility",
+        "columns": "edibility_rating"
+      },
+      {
+        "name": "idx_species_habit",
+        "columns": "habit"
+      },
+      {
+        "name": "idx_species_sun",
+        "columns": "tolerates_full_sun"
+      },
+      {
+        "name": "idx_species_fruit_type",
+        "columns": "fruit_type"
+      },
+      {
+        "name": "idx_species_leaf_type",
+        "columns": "leaf_type"
+      },
+      {
+        "name": "idx_species_mycorrhizal",
+        "columns": "mycorrhizal_type"
+      },
+      {
+        "name": "idx_species_ecological",
+        "columns": "ecological_system"
+      },
+      {
+        "name": "idx_species_conservation",
+        "columns": "conservation_status"
+      },
+      {
+        "name": "idx_species_woody",
+        "columns": "woody"
+      },
+      {
+        "name": "idx_species_self_fertile",
+        "columns": "self_fertile"
+      },
+      {
+        "name": "idx_species_light_soil",
+        "columns": "tolerates_light_soil"
+      },
+      {
+        "name": "idx_species_medium_soil",
+        "columns": "tolerates_medium_soil"
+      },
+      {
+        "name": "idx_species_heavy_soil",
+        "columns": "tolerates_heavy_soil"
+      },
+      {
+        "name": "idx_species_biogeographic",
+        "columns": "biogeographic_status"
+      }
     ],
     "species_common_names": [
-      {"name": "idx_cn_species_lang", "columns": "species_id, language"},
-      {"name": "idx_cn_primary", "columns": "species_id, language, is_primary"},
-      {"name": "idx_cn_display_order", "columns": "species_id, language, display_order"}
+      {
+        "name": "idx_cn_species_lang",
+        "columns": "species_id, language"
+      },
+      {
+        "name": "idx_cn_primary",
+        "columns": "species_id, language, is_primary"
+      },
+      {
+        "name": "idx_cn_display_order",
+        "columns": "species_id, language, display_order"
+      }
     ],
     "species_uses": [
-      {"name": "idx_uses_species", "columns": "species_id"}
+      {
+        "name": "idx_uses_species",
+        "columns": "species_id"
+      }
     ],
     "species_images": [
-      {"name": "idx_img_species", "columns": "species_id"}
+      {
+        "name": "idx_img_species",
+        "columns": "species_id"
+      }
     ],
     "species_external_links": [
-      {"name": "idx_extlink_species", "columns": "species_id"}
+      {
+        "name": "idx_extlink_species",
+        "columns": "species_id"
+      }
     ],
     "species_climate_zones": [
-      {"name": "idx_cz_species_zone", "columns": "species_id, climate_zone"}
+      {
+        "name": "idx_cz_species_zone",
+        "columns": "species_id, climate_zone"
+      }
     ],
     "best_common_names": [
-      {"name": "idx_bcn_species_lang", "columns": "species_id, language"}
+      {
+        "name": "idx_bcn_species_lang",
+        "columns": "species_id, language"
+      }
     ],
     "species_search_common_name_tokens": [
-      {"name": "idx_species_search_common_name_tokens_language_token", "columns": "language, token, species_id"}
+      {
+        "name": "idx_species_search_common_name_tokens_language_token",
+        "columns": "language, token, species_id"
+      }
     ],
     "species_search_name_entries": [
-      {"name": "idx_species_search_name_entries_language_norm", "columns": "language, normalized_name, species_id"},
-      {"name": "idx_species_search_name_entries_species_lang", "columns": "species_id, language"}
+      {
+        "name": "idx_species_search_name_entries_language_norm",
+        "columns": "language, normalized_name, species_id"
+      },
+      {
+        "name": "idx_species_search_name_entries_species_lang",
+        "columns": "species_id, language"
+      }
     ],
     "species_search_name_entry_tokens": [
-      {"name": "idx_species_search_name_entry_tokens_language_token", "columns": "language, token, species_id, entry_id"},
-      {"name": "idx_species_search_name_entry_tokens_entry", "columns": "entry_id"}
+      {
+        "name": "idx_species_search_name_entry_tokens_language_token",
+        "columns": "language, token, species_id, entry_id"
+      },
+      {
+        "name": "idx_species_search_name_entry_tokens_entry",
+        "columns": "entry_id"
+      }
     ]
   },
   "translations": {
     "climate_zone": {
-      "Tropical": {"fr": "Tropical", "es": "Tropical", "pt": "Tropical", "it": "Tropicale", "zh": "热带", "de": "Tropisch", "ja": "熱帯", "ko": "열대", "nl": "Tropisch", "ru": "Тропический"},
-      "Arid": {"fr": "Aride", "es": "Árido", "pt": "Árido", "it": "Arido", "zh": "干旱", "de": "Arid", "ja": "乾燥", "ko": "건조", "nl": "Aride", "ru": "Аридный"},
-      "Mediterranean": {"fr": "Méditerranéen", "es": "Mediterráneo", "pt": "Mediterrâneo", "it": "Mediterraneo", "zh": "地中海", "de": "Mediterran", "ja": "地中海性", "ko": "지중해성", "nl": "Mediterraan", "ru": "Средиземноморский"},
-      "Subtropical": {"fr": "Subtropical", "es": "Subtropical", "pt": "Subtropical", "it": "Subtropicale", "zh": "亚热带", "de": "Subtropisch", "ja": "亜熱帯", "ko": "아열대", "nl": "Subtropisch", "ru": "Субтропический"},
-      "Temperate": {"fr": "Tempéré", "es": "Templado", "pt": "Temperado", "it": "Temperato", "zh": "温带", "de": "Gemäßigt", "ja": "温帯", "ko": "온대", "nl": "Gematigd", "ru": "Умеренный"},
-      "Continental": {"fr": "Continental", "es": "Continental", "pt": "Continental", "it": "Continentale", "zh": "大陆性", "de": "Kontinental", "ja": "大陸性", "ko": "대륙성", "nl": "Continentaal", "ru": "Континентальный"},
-      "Boreal": {"fr": "Boréal", "es": "Boreal", "pt": "Boreal", "it": "Boreale", "zh": "寒带", "de": "Boreal", "ja": "亜寒帯", "ko": "아한대", "nl": "Boreaal", "ru": "Бореальный"}
+      "Tropical": {
+        "fr": "Tropical",
+        "es": "Tropical",
+        "pt": "Tropical",
+        "it": "Tropicale",
+        "zh": "热带",
+        "de": "Tropisch",
+        "ja": "熱帯",
+        "ko": "열대",
+        "nl": "Tropisch",
+        "ru": "Тропический"
+      },
+      "Arid": {
+        "fr": "Aride",
+        "es": "Árido",
+        "pt": "Árido",
+        "it": "Arido",
+        "zh": "干旱",
+        "de": "Arid",
+        "ja": "乾燥",
+        "ko": "건조",
+        "nl": "Aride",
+        "ru": "Аридный"
+      },
+      "Mediterranean": {
+        "fr": "Méditerranéen",
+        "es": "Mediterráneo",
+        "pt": "Mediterrâneo",
+        "it": "Mediterraneo",
+        "zh": "地中海",
+        "de": "Mediterran",
+        "ja": "地中海性",
+        "ko": "지중해성",
+        "nl": "Mediterraan",
+        "ru": "Средиземноморский"
+      },
+      "Subtropical": {
+        "fr": "Subtropical",
+        "es": "Subtropical",
+        "pt": "Subtropical",
+        "it": "Subtropicale",
+        "zh": "亚热带",
+        "de": "Subtropisch",
+        "ja": "亜熱帯",
+        "ko": "아열대",
+        "nl": "Subtropisch",
+        "ru": "Субтропический"
+      },
+      "Temperate": {
+        "fr": "Tempéré",
+        "es": "Templado",
+        "pt": "Temperado",
+        "it": "Temperato",
+        "zh": "温带",
+        "de": "Gemäßigt",
+        "ja": "温帯",
+        "ko": "온대",
+        "nl": "Gematigd",
+        "ru": "Умеренный"
+      },
+      "Continental": {
+        "fr": "Continental",
+        "es": "Continental",
+        "pt": "Continental",
+        "it": "Continentale",
+        "zh": "大陆性",
+        "de": "Kontinental",
+        "ja": "大陸性",
+        "ko": "대륙성",
+        "nl": "Continentaal",
+        "ru": "Континентальный"
+      },
+      "Boreal": {
+        "fr": "Boréal",
+        "es": "Boreal",
+        "pt": "Boreal",
+        "it": "Boreale",
+        "zh": "寒带",
+        "de": "Boreal",
+        "ja": "亜寒帯",
+        "ko": "아한대",
+        "nl": "Boreaal",
+        "ru": "Бореальный"
+      }
     },
     "habit": {
-      "Climber": {"fr": "Grimpante", "es": "Trepadora", "pt": "Trepadeira", "it": "Rampicante", "zh": "攀援", "de": "Kletterpflanze", "ja": "つる性", "ko": "덩굴", "nl": "Klimplant", "ru": "Лиана"},
-      "Shrub": {"fr": "Arbuste", "es": "Arbusto", "pt": "Arbusto", "it": "Arbusto", "zh": "灌木", "de": "Strauch", "ja": "低木", "ko": "관목", "nl": "Struik", "ru": "Кустарник"},
-      "Tree": {"fr": "Arbre", "es": "Árbol", "pt": "Árvore", "it": "Albero", "zh": "乔木", "de": "Baum", "ja": "高木", "ko": "교목", "nl": "Boom", "ru": "Дерево"},
-      "Herbaceous": {"fr": "Herbacée", "es": "Herbácea", "pt": "Herbácea", "it": "Erbacea", "zh": "草本", "de": "Krautig", "ja": "草本", "ko": "초본", "nl": "Kruidachtig", "ru": "Травянистое"}
+      "Climber": {
+        "fr": "Grimpante",
+        "es": "Trepadora",
+        "pt": "Trepadeira",
+        "it": "Rampicante",
+        "zh": "攀援",
+        "de": "Kletterpflanze",
+        "ja": "つる性",
+        "ko": "덩굴",
+        "nl": "Klimplant",
+        "ru": "Лиана"
+      },
+      "Shrub": {
+        "fr": "Arbuste",
+        "es": "Arbusto",
+        "pt": "Arbusto",
+        "it": "Arbusto",
+        "zh": "灌木",
+        "de": "Strauch",
+        "ja": "低木",
+        "ko": "관목",
+        "nl": "Struik",
+        "ru": "Кустарник"
+      },
+      "Tree": {
+        "fr": "Arbre",
+        "es": "Árbol",
+        "pt": "Árvore",
+        "it": "Albero",
+        "zh": "乔木",
+        "de": "Baum",
+        "ja": "高木",
+        "ko": "교목",
+        "nl": "Boom",
+        "ru": "Дерево"
+      },
+      "Herbaceous": {
+        "fr": "Herbacée",
+        "es": "Herbácea",
+        "pt": "Herbácea",
+        "it": "Erbacea",
+        "zh": "草本",
+        "de": "Krautig",
+        "ja": "草本",
+        "ko": "초본",
+        "nl": "Kruidachtig",
+        "ru": "Травянистое"
+      }
     },
     "bloom_period": {
-      "Spring": {"fr": "Printemps", "es": "Primavera", "pt": "Primavera", "it": "Primavera", "zh": "春季", "de": "Frühling", "ja": "春", "ko": "봄", "nl": "Lente", "ru": "Весна"},
-      "Summer": {"fr": "Été", "es": "Verano", "pt": "Verão", "it": "Estate", "zh": "夏季", "de": "Sommer", "ja": "夏", "ko": "여름", "nl": "Zomer", "ru": "Лето"},
-      "Fall": {"fr": "Automne", "es": "Otoño", "pt": "Outono", "it": "Autunno", "zh": "秋季", "de": "Herbst", "ja": "秋", "ko": "가을", "nl": "Herfst", "ru": "Осень"},
-      "Winter": {"fr": "Hiver", "es": "Invierno", "pt": "Inverno", "it": "Inverno", "zh": "冬季", "de": "Winter", "ja": "冬", "ko": "겨울", "nl": "Winter", "ru": "Зима"},
-      "Early Spring": {"fr": "Début printemps", "es": "Inicio primavera", "pt": "Início primavera", "it": "Inizio primavera", "zh": "早春", "de": "Vorfrühling", "ja": "早春", "ko": "이른 봄", "nl": "Vroege lente", "ru": "Ранняя весна"},
-      "Mid Spring": {"fr": "Mi-printemps", "es": "Mediados primavera", "pt": "Meados primavera", "it": "Metà primavera", "zh": "仲春", "de": "Mitte Frühling", "ja": "仲春", "ko": "봄 중순", "nl": "Midden lente", "ru": "Середина весны"},
-      "Late Spring": {"fr": "Fin printemps", "es": "Final primavera", "pt": "Final primavera", "it": "Fine primavera", "zh": "晚春", "de": "Spätfrühling", "ja": "晩春", "ko": "늦봄", "nl": "Late lente", "ru": "Поздняя весна"},
-      "Early Summer": {"fr": "Début été", "es": "Inicio verano", "pt": "Início verão", "it": "Inizio estate", "zh": "初夏", "de": "Frühsommer", "ja": "初夏", "ko": "초여름", "nl": "Vroege zomer", "ru": "Раннее лето"},
-      "Mid Summer": {"fr": "Mi-été", "es": "Mediados verano", "pt": "Meados verão", "it": "Metà estate", "zh": "盛夏", "de": "Hochsommer", "ja": "盛夏", "ko": "여름 중순", "nl": "Midzomer", "ru": "Середина лета"},
-      "Late Summer": {"fr": "Fin été", "es": "Final verano", "pt": "Final verão", "it": "Fine estate", "zh": "晚夏", "de": "Spätsommer", "ja": "晩夏", "ko": "늦여름", "nl": "Nazomer", "ru": "Позднее лето"},
-      "Early Fall": {"fr": "Début automne", "es": "Inicio otoño", "pt": "Início outono", "it": "Inizio autunno", "zh": "初秋", "de": "Frühherbst", "ja": "初秋", "ko": "초가을", "nl": "Vroege herfst", "ru": "Ранняя осень"},
-      "Late Fall": {"fr": "Fin automne", "es": "Final otoño", "pt": "Final outono", "it": "Fine autunno", "zh": "晚秋", "de": "Spätherbst", "ja": "晩秋", "ko": "늦가을", "nl": "Late herfst", "ru": "Поздняя осень"},
-      "Late Winter": {"fr": "Fin hiver", "es": "Final invierno", "pt": "Final inverno", "it": "Fine inverno", "zh": "晚冬", "de": "Spätwinter", "ja": "晩冬", "ko": "늦겨울", "nl": "Late winter", "ru": "Поздняя зима"},
-      "Indeterminate": {"fr": "Indéterminée", "es": "Indeterminada", "pt": "Indeterminada", "it": "Indeterminata", "zh": "不确定", "de": "Unbestimmt", "ja": "不定", "ko": "불확정", "nl": "Onbepaald", "ru": "Неопределённый"},
-      "Year Round": {"fr": "Toute l'année", "es": "Todo el año", "pt": "O ano todo", "it": "Tutto l'anno", "zh": "全年", "de": "Ganzjährig", "ja": "周年", "ko": "연중", "nl": "Jaarrond", "ru": "Круглый год"},
-      "Spring-Summer": {"fr": "Printemps-Été", "es": "Primavera-Verano", "pt": "Primavera-Verão", "it": "Primavera-Estate", "zh": "春夏", "de": "Frühling-Sommer", "ja": "春夏", "ko": "봄-여름", "nl": "Lente-zomer", "ru": "Весна-лето"},
-      "Winter-Spring": {"fr": "Hiver-Printemps", "es": "Invierno-Primavera", "pt": "Inverno-Primavera", "it": "Inverno-Primavera", "zh": "冬春", "de": "Winter-Frühling", "ja": "冬春", "ko": "겨울-봄", "nl": "Winter-lente", "ru": "Зима-весна"}
+      "Spring": {
+        "fr": "Printemps",
+        "es": "Primavera",
+        "pt": "Primavera",
+        "it": "Primavera",
+        "zh": "春季",
+        "de": "Frühling",
+        "ja": "春",
+        "ko": "봄",
+        "nl": "Lente",
+        "ru": "Весна"
+      },
+      "Summer": {
+        "fr": "Été",
+        "es": "Verano",
+        "pt": "Verão",
+        "it": "Estate",
+        "zh": "夏季",
+        "de": "Sommer",
+        "ja": "夏",
+        "ko": "여름",
+        "nl": "Zomer",
+        "ru": "Лето"
+      },
+      "Fall": {
+        "fr": "Automne",
+        "es": "Otoño",
+        "pt": "Outono",
+        "it": "Autunno",
+        "zh": "秋季",
+        "de": "Herbst",
+        "ja": "秋",
+        "ko": "가을",
+        "nl": "Herfst",
+        "ru": "Осень"
+      },
+      "Winter": {
+        "fr": "Hiver",
+        "es": "Invierno",
+        "pt": "Inverno",
+        "it": "Inverno",
+        "zh": "冬季",
+        "de": "Winter",
+        "ja": "冬",
+        "ko": "겨울",
+        "nl": "Winter",
+        "ru": "Зима"
+      },
+      "Early Spring": {
+        "fr": "Début printemps",
+        "es": "Inicio primavera",
+        "pt": "Início primavera",
+        "it": "Inizio primavera",
+        "zh": "早春",
+        "de": "Vorfrühling",
+        "ja": "早春",
+        "ko": "이른 봄",
+        "nl": "Vroege lente",
+        "ru": "Ранняя весна"
+      },
+      "Mid Spring": {
+        "fr": "Mi-printemps",
+        "es": "Mediados primavera",
+        "pt": "Meados primavera",
+        "it": "Metà primavera",
+        "zh": "仲春",
+        "de": "Mitte Frühling",
+        "ja": "仲春",
+        "ko": "봄 중순",
+        "nl": "Midden lente",
+        "ru": "Середина весны"
+      },
+      "Late Spring": {
+        "fr": "Fin printemps",
+        "es": "Final primavera",
+        "pt": "Final primavera",
+        "it": "Fine primavera",
+        "zh": "晚春",
+        "de": "Spätfrühling",
+        "ja": "晩春",
+        "ko": "늦봄",
+        "nl": "Late lente",
+        "ru": "Поздняя весна"
+      },
+      "Early Summer": {
+        "fr": "Début été",
+        "es": "Inicio verano",
+        "pt": "Início verão",
+        "it": "Inizio estate",
+        "zh": "初夏",
+        "de": "Frühsommer",
+        "ja": "初夏",
+        "ko": "초여름",
+        "nl": "Vroege zomer",
+        "ru": "Раннее лето"
+      },
+      "Mid Summer": {
+        "fr": "Mi-été",
+        "es": "Mediados verano",
+        "pt": "Meados verão",
+        "it": "Metà estate",
+        "zh": "盛夏",
+        "de": "Hochsommer",
+        "ja": "盛夏",
+        "ko": "여름 중순",
+        "nl": "Midzomer",
+        "ru": "Середина лета"
+      },
+      "Late Summer": {
+        "fr": "Fin été",
+        "es": "Final verano",
+        "pt": "Final verão",
+        "it": "Fine estate",
+        "zh": "晚夏",
+        "de": "Spätsommer",
+        "ja": "晩夏",
+        "ko": "늦여름",
+        "nl": "Nazomer",
+        "ru": "Позднее лето"
+      },
+      "Early Fall": {
+        "fr": "Début automne",
+        "es": "Inicio otoño",
+        "pt": "Início outono",
+        "it": "Inizio autunno",
+        "zh": "初秋",
+        "de": "Frühherbst",
+        "ja": "初秋",
+        "ko": "초가을",
+        "nl": "Vroege herfst",
+        "ru": "Ранняя осень"
+      },
+      "Late Fall": {
+        "fr": "Fin automne",
+        "es": "Final otoño",
+        "pt": "Final outono",
+        "it": "Fine autunno",
+        "zh": "晚秋",
+        "de": "Spätherbst",
+        "ja": "晩秋",
+        "ko": "늦가을",
+        "nl": "Late herfst",
+        "ru": "Поздняя осень"
+      },
+      "Late Winter": {
+        "fr": "Fin hiver",
+        "es": "Final invierno",
+        "pt": "Final inverno",
+        "it": "Fine inverno",
+        "zh": "晚冬",
+        "de": "Spätwinter",
+        "ja": "晩冬",
+        "ko": "늦겨울",
+        "nl": "Late winter",
+        "ru": "Поздняя зима"
+      },
+      "Indeterminate": {
+        "fr": "Indéterminée",
+        "es": "Indeterminada",
+        "pt": "Indeterminada",
+        "it": "Indeterminata",
+        "zh": "不确定",
+        "de": "Unbestimmt",
+        "ja": "不定",
+        "ko": "불확정",
+        "nl": "Onbepaald",
+        "ru": "Неопределённый"
+      },
+      "Year Round": {
+        "fr": "Toute l'année",
+        "es": "Todo el año",
+        "pt": "O ano todo",
+        "it": "Tutto l'anno",
+        "zh": "全年",
+        "de": "Ganzjährig",
+        "ja": "周年",
+        "ko": "연중",
+        "nl": "Jaarrond",
+        "ru": "Круглый год"
+      },
+      "Spring-Summer": {
+        "fr": "Printemps-Été",
+        "es": "Primavera-Verano",
+        "pt": "Primavera-Verão",
+        "it": "Primavera-Estate",
+        "zh": "春夏",
+        "de": "Frühling-Sommer",
+        "ja": "春夏",
+        "ko": "봄-여름",
+        "nl": "Lente-zomer",
+        "ru": "Весна-лето"
+      },
+      "Winter-Spring": {
+        "fr": "Hiver-Printemps",
+        "es": "Invierno-Primavera",
+        "pt": "Inverno-Primavera",
+        "it": "Inverno-Primavera",
+        "zh": "冬春",
+        "de": "Winter-Frühling",
+        "ja": "冬春",
+        "ko": "겨울-봄",
+        "nl": "Winter-lente",
+        "ru": "Зима-весна"
+      }
     },
     "flower_color": {
-      "Black": {"fr": "Noir", "es": "Negro", "pt": "Preto", "it": "Nero", "zh": "黑色", "de": "Schwarz", "ja": "黒", "ko": "검정", "nl": "Zwart", "ru": "Чёрный"},
-      "Blue": {"fr": "Bleu", "es": "Azul", "pt": "Azul", "it": "Blu", "zh": "蓝色", "de": "Blau", "ja": "青", "ko": "파랑", "nl": "Blauw", "ru": "Синий"},
-      "Brown": {"fr": "Brun", "es": "Marrón", "pt": "Marrom", "it": "Marrone", "zh": "棕色", "de": "Braun", "ja": "茶", "ko": "갈색", "nl": "Bruin", "ru": "Коричневый"},
-      "Green": {"fr": "Vert", "es": "Verde", "pt": "Verde", "it": "Verde", "zh": "绿色", "de": "Grün", "ja": "緑", "ko": "초록", "nl": "Groen", "ru": "Зелёный"},
-      "Orange": {"fr": "Orange", "es": "Naranja", "pt": "Laranja", "it": "Arancione", "zh": "橙色", "de": "Orange", "ja": "橙", "ko": "주황", "nl": "Oranje", "ru": "Оранжевый"},
-      "Pink": {"fr": "Rose", "es": "Rosa", "pt": "Rosa", "it": "Rosa", "zh": "粉色", "de": "Rosa", "ja": "ピンク", "ko": "분홍", "nl": "Roze", "ru": "Розовый"},
-      "Purple": {"fr": "Violet", "es": "Púrpura", "pt": "Roxo", "it": "Viola", "zh": "紫色", "de": "Lila", "ja": "紫", "ko": "보라", "nl": "Paars", "ru": "Пурпурный"},
-      "Red": {"fr": "Rouge", "es": "Rojo", "pt": "Vermelho", "it": "Rosso", "zh": "红色", "de": "Rot", "ja": "赤", "ko": "빨강", "nl": "Rood", "ru": "Красный"},
-      "Violet": {"fr": "Violet", "es": "Violeta", "pt": "Violeta", "it": "Violetto", "zh": "紫罗兰", "de": "Violett", "ja": "菫色", "ko": "보랏빛", "nl": "Violet", "ru": "Фиолетовый"},
-      "White": {"fr": "Blanc", "es": "Blanco", "pt": "Branco", "it": "Bianco", "zh": "白色", "de": "Weiß", "ja": "白", "ko": "하양", "nl": "Wit", "ru": "Белый"},
-      "Yellow": {"fr": "Jaune", "es": "Amarillo", "pt": "Amarelo", "it": "Giallo", "zh": "黄色", "de": "Gelb", "ja": "黄", "ko": "노랑", "nl": "Geel", "ru": "Жёлтый"}
+      "Black": {
+        "fr": "Noir",
+        "es": "Negro",
+        "pt": "Preto",
+        "it": "Nero",
+        "zh": "黑色",
+        "de": "Schwarz",
+        "ja": "黒",
+        "ko": "검정",
+        "nl": "Zwart",
+        "ru": "Чёрный"
+      },
+      "Blue": {
+        "fr": "Bleu",
+        "es": "Azul",
+        "pt": "Azul",
+        "it": "Blu",
+        "zh": "蓝色",
+        "de": "Blau",
+        "ja": "青",
+        "ko": "파랑",
+        "nl": "Blauw",
+        "ru": "Синий"
+      },
+      "Brown": {
+        "fr": "Brun",
+        "es": "Marrón",
+        "pt": "Marrom",
+        "it": "Marrone",
+        "zh": "棕色",
+        "de": "Braun",
+        "ja": "茶",
+        "ko": "갈색",
+        "nl": "Bruin",
+        "ru": "Коричневый"
+      },
+      "Green": {
+        "fr": "Vert",
+        "es": "Verde",
+        "pt": "Verde",
+        "it": "Verde",
+        "zh": "绿色",
+        "de": "Grün",
+        "ja": "緑",
+        "ko": "초록",
+        "nl": "Groen",
+        "ru": "Зелёный"
+      },
+      "Orange": {
+        "fr": "Orange",
+        "es": "Naranja",
+        "pt": "Laranja",
+        "it": "Arancione",
+        "zh": "橙色",
+        "de": "Orange",
+        "ja": "橙",
+        "ko": "주황",
+        "nl": "Oranje",
+        "ru": "Оранжевый"
+      },
+      "Pink": {
+        "fr": "Rose",
+        "es": "Rosa",
+        "pt": "Rosa",
+        "it": "Rosa",
+        "zh": "粉色",
+        "de": "Rosa",
+        "ja": "ピンク",
+        "ko": "분홍",
+        "nl": "Roze",
+        "ru": "Розовый"
+      },
+      "Purple": {
+        "fr": "Violet",
+        "es": "Púrpura",
+        "pt": "Roxo",
+        "it": "Viola",
+        "zh": "紫色",
+        "de": "Lila",
+        "ja": "紫",
+        "ko": "보라",
+        "nl": "Paars",
+        "ru": "Пурпурный"
+      },
+      "Red": {
+        "fr": "Rouge",
+        "es": "Rojo",
+        "pt": "Vermelho",
+        "it": "Rosso",
+        "zh": "红色",
+        "de": "Rot",
+        "ja": "赤",
+        "ko": "빨강",
+        "nl": "Rood",
+        "ru": "Красный"
+      },
+      "Violet": {
+        "fr": "Violet",
+        "es": "Violeta",
+        "pt": "Violeta",
+        "it": "Violetto",
+        "zh": "紫罗兰",
+        "de": "Violett",
+        "ja": "菫色",
+        "ko": "보랏빛",
+        "nl": "Violet",
+        "ru": "Фиолетовый"
+      },
+      "White": {
+        "fr": "Blanc",
+        "es": "Blanco",
+        "pt": "Branco",
+        "it": "Bianco",
+        "zh": "白色",
+        "de": "Weiß",
+        "ja": "白",
+        "ko": "하양",
+        "nl": "Wit",
+        "ru": "Белый"
+      },
+      "Yellow": {
+        "fr": "Jaune",
+        "es": "Amarillo",
+        "pt": "Amarelo",
+        "it": "Giallo",
+        "zh": "黄色",
+        "de": "Gelb",
+        "ja": "黄",
+        "ko": "노랑",
+        "nl": "Geel",
+        "ru": "Жёлтый"
+      }
     },
     "active_growth_period": {
-      "Spring": {"fr": "Printemps", "es": "Primavera", "pt": "Primavera", "it": "Primavera", "zh": "春季", "de": "Frühling", "ja": "春", "ko": "봄", "nl": "Lente", "ru": "Весна"},
-      "Summer": {"fr": "Été", "es": "Verano", "pt": "Verão", "it": "Estate", "zh": "夏季", "de": "Sommer", "ja": "夏", "ko": "여름", "nl": "Zomer", "ru": "Лето"},
-      "Fall": {"fr": "Automne", "es": "Otoño", "pt": "Outono", "it": "Autunno", "zh": "秋季", "de": "Herbst", "ja": "秋", "ko": "가을", "nl": "Herfst", "ru": "Осень"},
-      "Year Round": {"fr": "Toute l'année", "es": "Todo el año", "pt": "O ano todo", "it": "Tutto l'anno", "zh": "全年", "de": "Ganzjährig", "ja": "周年", "ko": "연중", "nl": "Jaarrond", "ru": "Круглый год"},
-      "Spring and Summer": {"fr": "Printemps et été", "es": "Primavera y verano", "pt": "Primavera e verão", "it": "Primavera e estate", "zh": "春夏", "de": "Frühling und Sommer", "ja": "春と夏", "ko": "봄과 여름", "nl": "Lente en zomer", "ru": "Весна и лето"},
-      "Spring and Fall": {"fr": "Printemps et automne", "es": "Primavera y otoño", "pt": "Primavera e outono", "it": "Primavera e autunno", "zh": "春秋", "de": "Frühling und Herbst", "ja": "春と秋", "ko": "봄과 가을", "nl": "Lente en herfst", "ru": "Весна и осень"},
-      "Summer and Fall": {"fr": "Été et automne", "es": "Verano y otoño", "pt": "Verão e outono", "it": "Estate e autunno", "zh": "夏秋", "de": "Sommer und Herbst", "ja": "夏と秋", "ko": "여름과 가을", "nl": "Zomer en herfst", "ru": "Лето и осень"},
-      "Fall, Winter and Spring": {"fr": "Automne, hiver et printemps", "es": "Otoño, invierno y primavera", "pt": "Outono, inverno e primavera", "it": "Autunno, inverno e primavera", "zh": "秋冬春", "de": "Herbst, Winter und Frühling", "ja": "秋冬春", "ko": "가을, 겨울, 봄", "nl": "Herfst, winter en lente", "ru": "Осень, зима и весна"},
-      "Spring, Summer, Fall": {"fr": "Printemps, été, automne", "es": "Primavera, verano, otoño", "pt": "Primavera, verão, outono", "it": "Primavera, estate, autunno", "zh": "春夏秋", "de": "Frühling, Sommer, Herbst", "ja": "春夏秋", "ko": "봄, 여름, 가을", "nl": "Lente, zomer, herfst", "ru": "Весна, лето, осень"},
-      "Spring, Summer, and Fall": {"fr": "Printemps, été et automne", "es": "Primavera, verano y otoño", "pt": "Primavera, verão e outono", "it": "Primavera, estate e autunno", "zh": "春夏秋", "de": "Frühling, Sommer und Herbst", "ja": "春夏秋", "ko": "봄, 여름, 가을", "nl": "Lente, zomer en herfst", "ru": "Весна, лето и осень"}
+      "Spring": {
+        "fr": "Printemps",
+        "es": "Primavera",
+        "pt": "Primavera",
+        "it": "Primavera",
+        "zh": "春季",
+        "de": "Frühling",
+        "ja": "春",
+        "ko": "봄",
+        "nl": "Lente",
+        "ru": "Весна"
+      },
+      "Summer": {
+        "fr": "Été",
+        "es": "Verano",
+        "pt": "Verão",
+        "it": "Estate",
+        "zh": "夏季",
+        "de": "Sommer",
+        "ja": "夏",
+        "ko": "여름",
+        "nl": "Zomer",
+        "ru": "Лето"
+      },
+      "Fall": {
+        "fr": "Automne",
+        "es": "Otoño",
+        "pt": "Outono",
+        "it": "Autunno",
+        "zh": "秋季",
+        "de": "Herbst",
+        "ja": "秋",
+        "ko": "가을",
+        "nl": "Herfst",
+        "ru": "Осень"
+      },
+      "Year Round": {
+        "fr": "Toute l'année",
+        "es": "Todo el año",
+        "pt": "O ano todo",
+        "it": "Tutto l'anno",
+        "zh": "全年",
+        "de": "Ganzjährig",
+        "ja": "周年",
+        "ko": "연중",
+        "nl": "Jaarrond",
+        "ru": "Круглый год"
+      },
+      "Spring and Summer": {
+        "fr": "Printemps et été",
+        "es": "Primavera y verano",
+        "pt": "Primavera e verão",
+        "it": "Primavera e estate",
+        "zh": "春夏",
+        "de": "Frühling und Sommer",
+        "ja": "春と夏",
+        "ko": "봄과 여름",
+        "nl": "Lente en zomer",
+        "ru": "Весна и лето"
+      },
+      "Spring and Fall": {
+        "fr": "Printemps et automne",
+        "es": "Primavera y otoño",
+        "pt": "Primavera e outono",
+        "it": "Primavera e autunno",
+        "zh": "春秋",
+        "de": "Frühling und Herbst",
+        "ja": "春と秋",
+        "ko": "봄과 가을",
+        "nl": "Lente en herfst",
+        "ru": "Весна и осень"
+      },
+      "Summer and Fall": {
+        "fr": "Été et automne",
+        "es": "Verano y otoño",
+        "pt": "Verão e outono",
+        "it": "Estate e autunno",
+        "zh": "夏秋",
+        "de": "Sommer und Herbst",
+        "ja": "夏と秋",
+        "ko": "여름과 가을",
+        "nl": "Zomer en herfst",
+        "ru": "Лето и осень"
+      },
+      "Fall, Winter and Spring": {
+        "fr": "Automne, hiver et printemps",
+        "es": "Otoño, invierno y primavera",
+        "pt": "Outono, inverno e primavera",
+        "it": "Autunno, inverno e primavera",
+        "zh": "秋冬春",
+        "de": "Herbst, Winter und Frühling",
+        "ja": "秋冬春",
+        "ko": "가을, 겨울, 봄",
+        "nl": "Herfst, winter en lente",
+        "ru": "Осень, зима и весна"
+      },
+      "Spring, Summer, Fall": {
+        "fr": "Printemps, été, automne",
+        "es": "Primavera, verano, otoño",
+        "pt": "Primavera, verão, outono",
+        "it": "Primavera, estate, autunno",
+        "zh": "春夏秋",
+        "de": "Frühling, Sommer, Herbst",
+        "ja": "春夏秋",
+        "ko": "봄, 여름, 가을",
+        "nl": "Lente, zomer, herfst",
+        "ru": "Весна, лето, осень"
+      },
+      "Spring, Summer, and Fall": {
+        "fr": "Printemps, été et automne",
+        "es": "Primavera, verano y otoño",
+        "pt": "Primavera, verão e outono",
+        "it": "Primavera, estate e autunno",
+        "zh": "春夏秋",
+        "de": "Frühling, Sommer und Herbst",
+        "ja": "春夏秋",
+        "ko": "봄, 여름, 가을",
+        "nl": "Lente, zomer en herfst",
+        "ru": "Весна, лето и осень"
+      }
     },
     "deciduous_evergreen": {
-      "Deciduous": {"fr": "Caduc", "es": "Caducifolio", "pt": "Caduco", "it": "Deciduo", "zh": "落叶", "de": "Laubabwerfend", "ja": "落葉", "ko": "낙엽", "nl": "Bladverliezend", "ru": "Листопадное"},
-      "Evergreen": {"fr": "Persistant", "es": "Perenne", "pt": "Perene", "it": "Sempreverde", "zh": "常绿", "de": "Immergrün", "ja": "常緑", "ko": "상록", "nl": "Groenblijvend", "ru": "Вечнозелёное"},
-      "Semi-Evergreen": {"fr": "Semi-persistant", "es": "Semicaducifolio", "pt": "Semi-perene", "it": "Semi-sempreverde", "zh": "半常绿", "de": "Halbimmergrün", "ja": "半常緑", "ko": "반상록", "nl": "Half-groenblijvend", "ru": "Полувечнозелёное"}
+      "Deciduous": {
+        "fr": "Caduc",
+        "es": "Caducifolio",
+        "pt": "Caduco",
+        "it": "Deciduo",
+        "zh": "落叶",
+        "de": "Laubabwerfend",
+        "ja": "落葉",
+        "ko": "낙엽",
+        "nl": "Bladverliezend",
+        "ru": "Листопадное"
+      },
+      "Evergreen": {
+        "fr": "Persistant",
+        "es": "Perenne",
+        "pt": "Perene",
+        "it": "Sempreverde",
+        "zh": "常绿",
+        "de": "Immergrün",
+        "ja": "常緑",
+        "ko": "상록",
+        "nl": "Groenblijvend",
+        "ru": "Вечнозелёное"
+      },
+      "Semi-Evergreen": {
+        "fr": "Semi-persistant",
+        "es": "Semicaducifolio",
+        "pt": "Semi-perene",
+        "it": "Semi-sempreverde",
+        "zh": "半常绿",
+        "de": "Halbimmergrün",
+        "ja": "半常緑",
+        "ko": "반상록",
+        "nl": "Half-groenblijvend",
+        "ru": "Полувечнозелёное"
+      }
     },
     "drought_tolerance": {
-      "High": {"fr": "Élevée", "es": "Alta", "pt": "Alta", "it": "Alta", "zh": "高", "de": "Hoch", "ja": "高", "ko": "높음", "nl": "Hoog", "ru": "Высокая"},
-      "Low": {"fr": "Faible", "es": "Baja", "pt": "Baixa", "it": "Bassa", "zh": "低", "de": "Niedrig", "ja": "低", "ko": "낮음", "nl": "Laag", "ru": "Низкая"},
-      "Medium": {"fr": "Moyenne", "es": "Media", "pt": "Média", "it": "Media", "zh": "中", "de": "Mittel", "ja": "中", "ko": "보통", "nl": "Gemiddeld", "ru": "Средняя"},
-      "None": {"fr": "Aucune", "es": "Ninguna", "pt": "Nenhuma", "it": "Nessuna", "zh": "无", "de": "Keine", "ja": "なし", "ko": "없음", "nl": "Geen", "ru": "Отсутствует"}
+      "High": {
+        "fr": "Élevée",
+        "es": "Alta",
+        "pt": "Alta",
+        "it": "Alta",
+        "zh": "高",
+        "de": "Hoch",
+        "ja": "高",
+        "ko": "높음",
+        "nl": "Hoog",
+        "ru": "Высокая"
+      },
+      "Low": {
+        "fr": "Faible",
+        "es": "Baja",
+        "pt": "Baixa",
+        "it": "Bassa",
+        "zh": "低",
+        "de": "Niedrig",
+        "ja": "低",
+        "ko": "낮음",
+        "nl": "Laag",
+        "ru": "Низкая"
+      },
+      "Medium": {
+        "fr": "Moyenne",
+        "es": "Media",
+        "pt": "Média",
+        "it": "Media",
+        "zh": "中",
+        "de": "Mittel",
+        "ja": "中",
+        "ko": "보통",
+        "nl": "Gemiddeld",
+        "ru": "Средняя"
+      },
+      "None": {
+        "fr": "Aucune",
+        "es": "Ninguna",
+        "pt": "Nenhuma",
+        "it": "Nessuna",
+        "zh": "无",
+        "de": "Keine",
+        "ja": "なし",
+        "ko": "없음",
+        "nl": "Geen",
+        "ru": "Отсутствует"
+      }
     },
     "fertility_requirement": {
-      "High": {"fr": "Élevée", "es": "Alta", "pt": "Alta", "it": "Alta", "zh": "高", "de": "Hoch", "ja": "高", "ko": "높음", "nl": "Hoog", "ru": "Высокая"},
-      "Low": {"fr": "Faible", "es": "Baja", "pt": "Baixa", "it": "Bassa", "zh": "低", "de": "Niedrig", "ja": "低", "ko": "낮음", "nl": "Laag", "ru": "Низкая"},
-      "Medium": {"fr": "Moyenne", "es": "Media", "pt": "Média", "it": "Media", "zh": "中", "de": "Mittel", "ja": "中", "ko": "보통", "nl": "Gemiddeld", "ru": "Средняя"}
+      "High": {
+        "fr": "Élevée",
+        "es": "Alta",
+        "pt": "Alta",
+        "it": "Alta",
+        "zh": "高",
+        "de": "Hoch",
+        "ja": "高",
+        "ko": "높음",
+        "nl": "Hoog",
+        "ru": "Высокая"
+      },
+      "Low": {
+        "fr": "Faible",
+        "es": "Baja",
+        "pt": "Baixa",
+        "it": "Bassa",
+        "zh": "低",
+        "de": "Niedrig",
+        "ja": "低",
+        "ko": "낮음",
+        "nl": "Laag",
+        "ru": "Низкая"
+      },
+      "Medium": {
+        "fr": "Moyenne",
+        "es": "Media",
+        "pt": "Média",
+        "it": "Media",
+        "zh": "中",
+        "de": "Mittel",
+        "ja": "中",
+        "ko": "보통",
+        "nl": "Gemiddeld",
+        "ru": "Средняя"
+      }
     },
     "moisture_use": {
-      "High": {"fr": "Élevée", "es": "Alta", "pt": "Alta", "it": "Alta", "zh": "高", "de": "Hoch", "ja": "高", "ko": "높음", "nl": "Hoog", "ru": "Высокая"},
-      "Low": {"fr": "Faible", "es": "Baja", "pt": "Baixa", "it": "Bassa", "zh": "低", "de": "Niedrig", "ja": "低", "ko": "낮음", "nl": "Laag", "ru": "Низкая"},
-      "Medium": {"fr": "Moyenne", "es": "Media", "pt": "Média", "it": "Media", "zh": "中", "de": "Mittel", "ja": "中", "ko": "보통", "nl": "Gemiddeld", "ru": "Средняя"}
+      "High": {
+        "fr": "Élevée",
+        "es": "Alta",
+        "pt": "Alta",
+        "it": "Alta",
+        "zh": "高",
+        "de": "Hoch",
+        "ja": "高",
+        "ko": "높음",
+        "nl": "Hoog",
+        "ru": "Высокая"
+      },
+      "Low": {
+        "fr": "Faible",
+        "es": "Baja",
+        "pt": "Baixa",
+        "it": "Bassa",
+        "zh": "低",
+        "de": "Niedrig",
+        "ja": "低",
+        "ko": "낮음",
+        "nl": "Laag",
+        "ru": "Низкая"
+      },
+      "Medium": {
+        "fr": "Moyenne",
+        "es": "Media",
+        "pt": "Média",
+        "it": "Media",
+        "zh": "中",
+        "de": "Mittel",
+        "ja": "中",
+        "ko": "보통",
+        "nl": "Gemiddeld",
+        "ru": "Средняя"
+      }
     },
     "pollination_syndrome": {
-      "Entomophilous": {"fr": "Entomophile", "es": "Entomófila", "pt": "Entomófila", "it": "Entomofila", "zh": "虫媒", "de": "Entomophil", "ja": "虫媒", "ko": "곤충매개", "nl": "Entomofiel", "ru": "Энтомофильное"},
-      "Anemophilous": {"fr": "Anémophile", "es": "Anemófila", "pt": "Anemófila", "it": "Anemofila", "zh": "风媒", "de": "Anemophil", "ja": "風媒", "ko": "풍매", "nl": "Anemofiel", "ru": "Анемофильное"},
-      "Zoophilous": {"fr": "Zoophile", "es": "Zoofila", "pt": "Zoofila", "it": "Zoofila", "zh": "动物媒", "de": "Zoophil", "ja": "動物媒", "ko": "동물매개", "nl": "Zoofiel", "ru": "Зоофильное"},
-      "Hydrophilous": {"fr": "Hydrophile", "es": "Hidrófila", "pt": "Hidrófila", "it": "Idrofila", "zh": "水媒", "de": "Hydrophil", "ja": "水媒", "ko": "수매", "nl": "Hydrofiel", "ru": "Гидрофильное"},
-      "Autogamous": {"fr": "Autogame", "es": "Autógama", "pt": "Autógama", "it": "Autogama", "zh": "自花授粉", "de": "Autogam", "ja": "自花受粉", "ko": "자가수정", "nl": "Autogaam", "ru": "Автогамное"}
+      "Entomophilous": {
+        "fr": "Entomophile",
+        "es": "Entomófila",
+        "pt": "Entomófila",
+        "it": "Entomofila",
+        "zh": "虫媒",
+        "de": "Entomophil",
+        "ja": "虫媒",
+        "ko": "곤충매개",
+        "nl": "Entomofiel",
+        "ru": "Энтомофильное"
+      },
+      "Anemophilous": {
+        "fr": "Anémophile",
+        "es": "Anemófila",
+        "pt": "Anemófila",
+        "it": "Anemofila",
+        "zh": "风媒",
+        "de": "Anemophil",
+        "ja": "風媒",
+        "ko": "풍매",
+        "nl": "Anemofiel",
+        "ru": "Анемофильное"
+      },
+      "Zoophilous": {
+        "fr": "Zoophile",
+        "es": "Zoofila",
+        "pt": "Zoofila",
+        "it": "Zoofila",
+        "zh": "动物媒",
+        "de": "Zoophil",
+        "ja": "動物媒",
+        "ko": "동물매개",
+        "nl": "Zoofiel",
+        "ru": "Зоофильное"
+      },
+      "Hydrophilous": {
+        "fr": "Hydrophile",
+        "es": "Hidrófila",
+        "pt": "Hidrófila",
+        "it": "Idrofila",
+        "zh": "水媒",
+        "de": "Hydrophil",
+        "ja": "水媒",
+        "ko": "수매",
+        "nl": "Hydrofiel",
+        "ru": "Гидрофильное"
+      },
+      "Autogamous": {
+        "fr": "Autogame",
+        "es": "Autógama",
+        "pt": "Autógama",
+        "it": "Autogama",
+        "zh": "自花授粉",
+        "de": "Autogam",
+        "ja": "自花受粉",
+        "ko": "자가수정",
+        "nl": "Autogaam",
+        "ru": "Автогамное"
+      }
     },
     "anaerobic_tolerance": {
-      "High": {"fr": "Élevée", "es": "Alta", "pt": "Alta", "it": "Alta", "zh": "高", "de": "Hoch", "ja": "高", "ko": "높음", "nl": "Hoog", "ru": "Высокая"},
-      "Low": {"fr": "Faible", "es": "Baja", "pt": "Baixa", "it": "Bassa", "zh": "低", "de": "Niedrig", "ja": "低", "ko": "낮음", "nl": "Laag", "ru": "Низкая"},
-      "Medium": {"fr": "Moyenne", "es": "Media", "pt": "Média", "it": "Media", "zh": "中", "de": "Mittel", "ja": "中", "ko": "보통", "nl": "Gemiddeld", "ru": "Средняя"},
-      "None": {"fr": "Aucune", "es": "Ninguna", "pt": "Nenhuma", "it": "Nessuna", "zh": "无", "de": "Keine", "ja": "なし", "ko": "없음", "nl": "Geen", "ru": "Отсутствует"}
+      "High": {
+        "fr": "Élevée",
+        "es": "Alta",
+        "pt": "Alta",
+        "it": "Alta",
+        "zh": "高",
+        "de": "Hoch",
+        "ja": "高",
+        "ko": "높음",
+        "nl": "Hoog",
+        "ru": "Высокая"
+      },
+      "Low": {
+        "fr": "Faible",
+        "es": "Baja",
+        "pt": "Baixa",
+        "it": "Bassa",
+        "zh": "低",
+        "de": "Niedrig",
+        "ja": "低",
+        "ko": "낮음",
+        "nl": "Laag",
+        "ru": "Низкая"
+      },
+      "Medium": {
+        "fr": "Moyenne",
+        "es": "Media",
+        "pt": "Média",
+        "it": "Media",
+        "zh": "中",
+        "de": "Mittel",
+        "ja": "中",
+        "ko": "보통",
+        "nl": "Gemiddeld",
+        "ru": "Средняя"
+      },
+      "None": {
+        "fr": "Aucune",
+        "es": "Ninguna",
+        "pt": "Nenhuma",
+        "it": "Nessuna",
+        "zh": "无",
+        "de": "Keine",
+        "ja": "なし",
+        "ko": "없음",
+        "nl": "Geen",
+        "ru": "Отсутствует"
+      }
     },
     "fruit_seed_abundance": {
-      "High": {"fr": "Élevée", "es": "Alta", "pt": "Alta", "it": "Alta", "zh": "高", "de": "Hoch", "ja": "高", "ko": "높음", "nl": "Hoog", "ru": "Высокая"},
-      "Low": {"fr": "Faible", "es": "Baja", "pt": "Baixa", "it": "Bassa", "zh": "低", "de": "Niedrig", "ja": "低", "ko": "낮음", "nl": "Laag", "ru": "Низкая"},
-      "Medium": {"fr": "Moyenne", "es": "Media", "pt": "Média", "it": "Media", "zh": "中", "de": "Mittel", "ja": "中", "ko": "보통", "nl": "Gemiddeld", "ru": "Средняя"},
-      "None": {"fr": "Aucune", "es": "Ninguna", "pt": "Nenhuma", "it": "Nessuna", "zh": "无", "de": "Keine", "ja": "なし", "ko": "없음", "nl": "Geen", "ru": "Отсутствует"}
+      "High": {
+        "fr": "Élevée",
+        "es": "Alta",
+        "pt": "Alta",
+        "it": "Alta",
+        "zh": "高",
+        "de": "Hoch",
+        "ja": "高",
+        "ko": "높음",
+        "nl": "Hoog",
+        "ru": "Высокая"
+      },
+      "Low": {
+        "fr": "Faible",
+        "es": "Baja",
+        "pt": "Baixa",
+        "it": "Bassa",
+        "zh": "低",
+        "de": "Niedrig",
+        "ja": "低",
+        "ko": "낮음",
+        "nl": "Laag",
+        "ru": "Низкая"
+      },
+      "Medium": {
+        "fr": "Moyenne",
+        "es": "Media",
+        "pt": "Média",
+        "it": "Media",
+        "zh": "中",
+        "de": "Mittel",
+        "ja": "中",
+        "ko": "보통",
+        "nl": "Gemiddeld",
+        "ru": "Средняя"
+      },
+      "None": {
+        "fr": "Aucune",
+        "es": "Ninguna",
+        "pt": "Nenhuma",
+        "it": "Nessuna",
+        "zh": "无",
+        "de": "Keine",
+        "ja": "なし",
+        "ko": "없음",
+        "nl": "Geen",
+        "ru": "Отсутствует"
+      }
     },
     "toxicity": {
-      "Moderate": {"fr": "Modérée", "es": "Moderada", "pt": "Moderada", "it": "Moderata", "zh": "中等", "de": "Mäßig", "ja": "中程度", "ko": "보통", "nl": "Matig", "ru": "Умеренная"},
-      "None": {"fr": "Aucune", "es": "Ninguna", "pt": "Nenhuma", "it": "Nessuna", "zh": "无", "de": "Keine", "ja": "なし", "ko": "없음", "nl": "Geen", "ru": "Отсутствует"},
-      "Severe": {"fr": "Sévère", "es": "Severa", "pt": "Severa", "it": "Severa", "zh": "严重", "de": "Schwer", "ja": "重度", "ko": "심각", "nl": "Ernstig", "ru": "Тяжёлая"},
-      "Slight": {"fr": "Légère", "es": "Leve", "pt": "Leve", "it": "Leggera", "zh": "轻微", "de": "Leicht", "ja": "軽度", "ko": "경미", "nl": "Licht", "ru": "Лёгкая"}
+      "Moderate": {
+        "fr": "Modérée",
+        "es": "Moderada",
+        "pt": "Moderada",
+        "it": "Moderata",
+        "zh": "中等",
+        "de": "Mäßig",
+        "ja": "中程度",
+        "ko": "보통",
+        "nl": "Matig",
+        "ru": "Умеренная"
+      },
+      "None": {
+        "fr": "Aucune",
+        "es": "Ninguna",
+        "pt": "Nenhuma",
+        "it": "Nessuna",
+        "zh": "无",
+        "de": "Keine",
+        "ja": "なし",
+        "ko": "없음",
+        "nl": "Geen",
+        "ru": "Отсутствует"
+      },
+      "Severe": {
+        "fr": "Sévère",
+        "es": "Severa",
+        "pt": "Severa",
+        "it": "Severa",
+        "zh": "严重",
+        "de": "Schwer",
+        "ja": "重度",
+        "ko": "심각",
+        "nl": "Ernstig",
+        "ru": "Тяжёлая"
+      },
+      "Slight": {
+        "fr": "Légère",
+        "es": "Leve",
+        "pt": "Leve",
+        "it": "Leggera",
+        "zh": "轻微",
+        "de": "Leicht",
+        "ja": "軽度",
+        "ko": "경미",
+        "nl": "Licht",
+        "ru": "Лёгкая"
+      }
     },
     "invasive_potential": {
-      "Invasive": {"fr": "Invasive", "es": "Invasora", "pt": "Invasora", "it": "Invasiva", "zh": "入侵", "de": "Invasiv", "ja": "侵略的", "ko": "침입", "nl": "Invasief", "ru": "Инвазивное"},
-      "Potentially Invasive": {"fr": "Potentiellement invasive", "es": "Potencialmente invasora", "pt": "Potencialmente invasora", "it": "Potenzialmente invasiva", "zh": "潜在入侵", "de": "Potenziell invasiv", "ja": "潜在的侵略", "ko": "잠재적 침입", "nl": "Potentieel invasief", "ru": "Потенциально инвазивное"}
+      "Invasive": {
+        "fr": "Invasive",
+        "es": "Invasora",
+        "pt": "Invasora",
+        "it": "Invasiva",
+        "zh": "入侵",
+        "de": "Invasiv",
+        "ja": "侵略的",
+        "ko": "침입",
+        "nl": "Invasief",
+        "ru": "Инвазивное"
+      },
+      "Potentially Invasive": {
+        "fr": "Potentiellement invasive",
+        "es": "Potencialmente invasora",
+        "pt": "Potencialmente invasora",
+        "it": "Potenzialmente invasiva",
+        "zh": "潜在入侵",
+        "de": "Potenziell invasiv",
+        "ja": "潜在的侵略",
+        "ko": "잠재적 침입",
+        "nl": "Potentieel invasief",
+        "ru": "Потенциально инвазивное"
+      }
     },
     "biogeographic_status": {
-      "Introduced": {"fr": "Introduite", "es": "Introducida", "pt": "Introduzida", "it": "Introdotta", "zh": "引入", "de": "Eingeführt", "ja": "外来", "ko": "도입", "nl": "Geïntroduceerd", "ru": "Интродуцированное"},
-      "Native": {"fr": "Indigène", "es": "Nativa", "pt": "Nativa", "it": "Autoctona", "zh": "原生", "de": "Einheimisch", "ja": "在来", "ko": "자생", "nl": "Inheems", "ru": "Аборигенное"},
-      "Naturalized": {"fr": "Naturalisée", "es": "Naturalizada", "pt": "Naturalizada", "it": "Naturalizzata", "zh": "归化", "de": "Eingebürgert", "ja": "帰化", "ko": "귀화", "nl": "Genaturaliseerd", "ru": "Натурализованное"}
+      "Introduced": {
+        "fr": "Introduite",
+        "es": "Introducida",
+        "pt": "Introduzida",
+        "it": "Introdotta",
+        "zh": "引入",
+        "de": "Eingeführt",
+        "ja": "外来",
+        "ko": "도입",
+        "nl": "Geïntroduceerd",
+        "ru": "Интродуцированное"
+      },
+      "Native": {
+        "fr": "Indigène",
+        "es": "Nativa",
+        "pt": "Nativa",
+        "it": "Autoctona",
+        "zh": "原生",
+        "de": "Einheimisch",
+        "ja": "在来",
+        "ko": "자생",
+        "nl": "Inheems",
+        "ru": "Аборигенное"
+      },
+      "Naturalized": {
+        "fr": "Naturalisée",
+        "es": "Naturalizada",
+        "pt": "Naturalizada",
+        "it": "Naturalizzata",
+        "zh": "归化",
+        "de": "Eingebürgert",
+        "ja": "帰化",
+        "ko": "귀화",
+        "nl": "Genaturaliseerd",
+        "ru": "Натурализованное"
+      }
     },
     "seed_dispersal_mechanism": {
-      "Animal": {"fr": "Animal", "es": "Animal", "pt": "Animal", "it": "Animale", "zh": "动物", "de": "Tier", "ja": "動物", "ko": "동물", "nl": "Dier", "ru": "Животное"},
-      "Ant": {"fr": "Fourmi", "es": "Hormiga", "pt": "Formiga", "it": "Formica", "zh": "蚂蚁", "de": "Ameise", "ja": "アリ", "ko": "개미", "nl": "Mier", "ru": "Муравей"},
-      "Ballistic": {"fr": "Balistique", "es": "Balística", "pt": "Balística", "it": "Balistica", "zh": "弹射", "de": "Ballistisch", "ja": "弾道", "ko": "탄도", "nl": "Ballistisch", "ru": "Баллистическое"},
-      "Gravity": {"fr": "Gravité", "es": "Gravedad", "pt": "Gravidade", "it": "Gravità", "zh": "重力", "de": "Schwerkraft", "ja": "重力", "ko": "중력", "nl": "Zwaartekracht", "ru": "Гравитация"},
-      "Self": {"fr": "Autochorie", "es": "Autocoria", "pt": "Autocoria", "it": "Autocoria", "zh": "自播", "de": "Selbstausbreitung", "ja": "自力", "ko": "자가", "nl": "Zelfverspreiding", "ru": "Самораспространение"},
-      "Water": {"fr": "Eau", "es": "Agua", "pt": "Água", "it": "Acqua", "zh": "水", "de": "Wasser", "ja": "水", "ko": "물", "nl": "Water", "ru": "Вода"},
-      "Wind": {"fr": "Vent", "es": "Viento", "pt": "Vento", "it": "Vento", "zh": "风", "de": "Wind", "ja": "風", "ko": "바람", "nl": "Wind", "ru": "Ветер"}
+      "Animal": {
+        "fr": "Animal",
+        "es": "Animal",
+        "pt": "Animal",
+        "it": "Animale",
+        "zh": "动物",
+        "de": "Tier",
+        "ja": "動物",
+        "ko": "동물",
+        "nl": "Dier",
+        "ru": "Животное"
+      },
+      "Ant": {
+        "fr": "Fourmi",
+        "es": "Hormiga",
+        "pt": "Formiga",
+        "it": "Formica",
+        "zh": "蚂蚁",
+        "de": "Ameise",
+        "ja": "アリ",
+        "ko": "개미",
+        "nl": "Mier",
+        "ru": "Муравей"
+      },
+      "Ballistic": {
+        "fr": "Balistique",
+        "es": "Balística",
+        "pt": "Balística",
+        "it": "Balistica",
+        "zh": "弹射",
+        "de": "Ballistisch",
+        "ja": "弾道",
+        "ko": "탄도",
+        "nl": "Ballistisch",
+        "ru": "Баллистическое"
+      },
+      "Gravity": {
+        "fr": "Gravité",
+        "es": "Gravedad",
+        "pt": "Gravidade",
+        "it": "Gravità",
+        "zh": "重力",
+        "de": "Schwerkraft",
+        "ja": "重力",
+        "ko": "중력",
+        "nl": "Zwaartekracht",
+        "ru": "Гравитация"
+      },
+      "Self": {
+        "fr": "Autochorie",
+        "es": "Autocoria",
+        "pt": "Autocoria",
+        "it": "Autocoria",
+        "zh": "自播",
+        "de": "Selbstausbreitung",
+        "ja": "自力",
+        "ko": "자가",
+        "nl": "Zelfverspreiding",
+        "ru": "Самораспространение"
+      },
+      "Water": {
+        "fr": "Eau",
+        "es": "Agua",
+        "pt": "Água",
+        "it": "Acqua",
+        "zh": "水",
+        "de": "Wasser",
+        "ja": "水",
+        "ko": "물",
+        "nl": "Water",
+        "ru": "Вода"
+      },
+      "Wind": {
+        "fr": "Vent",
+        "es": "Viento",
+        "pt": "Vento",
+        "it": "Vento",
+        "zh": "风",
+        "de": "Wind",
+        "ja": "風",
+        "ko": "바람",
+        "nl": "Wind",
+        "ru": "Ветер"
+      }
     },
     "reproductive_type": {
-      "Seed": {"fr": "Graine", "es": "Semilla", "pt": "Semente", "it": "Seme", "zh": "种子", "de": "Samen", "ja": "種子", "ko": "종자", "nl": "Zaad", "ru": "Семена"},
-      "Seed and Vegetative": {"fr": "Graine et végétatif", "es": "Semilla y vegetativa", "pt": "Semente e vegetativa", "it": "Seme e vegetativa", "zh": "种子和营养", "de": "Samen und vegetativ", "ja": "種子と栄養", "ko": "종자 및 영양", "nl": "Zaad en vegetatief", "ru": "Семена и вегетативное"},
-      "Vegetative": {"fr": "Végétatif", "es": "Vegetativa", "pt": "Vegetativa", "it": "Vegetativa", "zh": "营养", "de": "Vegetativ", "ja": "栄養", "ko": "영양", "nl": "Vegetatief", "ru": "Вегетативное"}
+      "Seed": {
+        "fr": "Graine",
+        "es": "Semilla",
+        "pt": "Semente",
+        "it": "Seme",
+        "zh": "种子",
+        "de": "Samen",
+        "ja": "種子",
+        "ko": "종자",
+        "nl": "Zaad",
+        "ru": "Семена"
+      },
+      "Seed and Vegetative": {
+        "fr": "Graine et végétatif",
+        "es": "Semilla y vegetativa",
+        "pt": "Semente e vegetativa",
+        "it": "Seme e vegetativa",
+        "zh": "种子和营养",
+        "de": "Samen und vegetativ",
+        "ja": "種子と栄養",
+        "ko": "종자 및 영양",
+        "nl": "Zaad en vegetatief",
+        "ru": "Семена и вегетативное"
+      },
+      "Vegetative": {
+        "fr": "Végétatif",
+        "es": "Vegetativa",
+        "pt": "Vegetativa",
+        "it": "Vegetativa",
+        "zh": "营养",
+        "de": "Vegetativ",
+        "ja": "栄養",
+        "ko": "영양",
+        "nl": "Vegetatief",
+        "ru": "Вегетативное"
+      }
     },
     "fruit_type": {
-      "Aggregate Drupelets": {"fr": "Drupéoles agrégées", "es": "Drupas agregadas", "pt": "Drupas agregadas", "it": "Drupeole aggregate", "zh": "聚合核果", "de": "Sammelsteinfrucht", "ja": "集合核果", "ko": "집합핵과", "nl": "Samengestelde steenvruchtjes", "ru": "Сборная костянка"},
-      "Aggregate Follicles": {"fr": "Follicules agrégés", "es": "Folículos agregados", "pt": "Folículos agregados", "it": "Follicoli aggregati", "zh": "聚合蓇葖果", "de": "Sammelbalgfrucht", "ja": "集合袋果", "ko": "집합골돌과", "nl": "Samengestelde kokervruchtjes", "ru": "Сборная листовка"},
-      "Aggregate Nutlets": {"fr": "Nucules agrégées", "es": "Núculas agregadas", "pt": "Núculas agregadas", "it": "Nucule aggregate", "zh": "聚合小坚果", "de": "Sammelnüsschen", "ja": "集合小堅果", "ko": "집합소견과", "nl": "Samengestelde nootjes", "ru": "Сборный орешек"},
-      "Berry": {"fr": "Baie", "es": "Baya", "pt": "Baga", "it": "Bacca", "zh": "浆果", "de": "Beere", "ja": "液果", "ko": "장과", "nl": "Bes", "ru": "Ягода"},
-      "Capsule": {"fr": "Capsule", "es": "Cápsula", "pt": "Cápsula", "it": "Capsula", "zh": "蒴果", "de": "Kapsel", "ja": "蒴果", "ko": "삭과", "nl": "Doosvrucht", "ru": "Коробочка"},
-      "Drupe": {"fr": "Drupe", "es": "Drupa", "pt": "Drupa", "it": "Drupa", "zh": "核果", "de": "Steinfrucht", "ja": "核果", "ko": "핵과", "nl": "Steenvrucht", "ru": "Костянка"},
-      "Follicle": {"fr": "Follicule", "es": "Folículo", "pt": "Folículo", "it": "Follicolo", "zh": "蓇葖果", "de": "Balgfrucht", "ja": "袋果", "ko": "골돌과", "nl": "Kokervrucht", "ru": "Листовка"},
-      "Legume": {"fr": "Gousse", "es": "Legumbre", "pt": "Legume", "it": "Legume", "zh": "荚果", "de": "Hülse", "ja": "豆果", "ko": "협과", "nl": "Peulvrucht", "ru": "Боб"},
-      "Lomentum": {"fr": "Loment", "es": "Lomento", "pt": "Lomento", "it": "Lomento", "zh": "节荚", "de": "Gliederhülse", "ja": "節果", "ko": "절과", "nl": "Ledige peul", "ru": "Членистый боб"},
-      "Nut": {"fr": "Noix", "es": "Nuez", "pt": "Noz", "it": "Noce", "zh": "坚果", "de": "Nuss", "ja": "堅果", "ko": "견과", "nl": "Noot", "ru": "Орех"},
-      "Pome": {"fr": "Pomme", "es": "Pomo", "pt": "Pomo", "it": "Pomo", "zh": "梨果", "de": "Apfelfrucht", "ja": "仁果", "ko": "이과", "nl": "Appelvrucht", "ru": "Яблоко"},
-      "Schizocarp": {"fr": "Schizocarpe", "es": "Esquizocarpo", "pt": "Esquizocarpo", "it": "Schizocarpo", "zh": "分果", "de": "Spaltfrucht", "ja": "分果", "ko": "분과", "nl": "Splitvrucht", "ru": "Дробный плод"},
-      "Silique": {"fr": "Silique", "es": "Silicua", "pt": "Síliqua", "it": "Siliqua", "zh": "长角果", "de": "Schote", "ja": "長角果", "ko": "장각과", "nl": "Hauw", "ru": "Стручок"}
+      "Aggregate Drupelets": {
+        "fr": "Drupéoles agrégées",
+        "es": "Drupas agregadas",
+        "pt": "Drupas agregadas",
+        "it": "Drupeole aggregate",
+        "zh": "聚合核果",
+        "de": "Sammelsteinfrucht",
+        "ja": "集合核果",
+        "ko": "집합핵과",
+        "nl": "Samengestelde steenvruchtjes",
+        "ru": "Сборная костянка"
+      },
+      "Aggregate Follicles": {
+        "fr": "Follicules agrégés",
+        "es": "Folículos agregados",
+        "pt": "Folículos agregados",
+        "it": "Follicoli aggregati",
+        "zh": "聚合蓇葖果",
+        "de": "Sammelbalgfrucht",
+        "ja": "集合袋果",
+        "ko": "집합골돌과",
+        "nl": "Samengestelde kokervruchtjes",
+        "ru": "Сборная листовка"
+      },
+      "Aggregate Nutlets": {
+        "fr": "Nucules agrégées",
+        "es": "Núculas agregadas",
+        "pt": "Núculas agregadas",
+        "it": "Nucule aggregate",
+        "zh": "聚合小坚果",
+        "de": "Sammelnüsschen",
+        "ja": "集合小堅果",
+        "ko": "집합소견과",
+        "nl": "Samengestelde nootjes",
+        "ru": "Сборный орешек"
+      },
+      "Berry": {
+        "fr": "Baie",
+        "es": "Baya",
+        "pt": "Baga",
+        "it": "Bacca",
+        "zh": "浆果",
+        "de": "Beere",
+        "ja": "液果",
+        "ko": "장과",
+        "nl": "Bes",
+        "ru": "Ягода"
+      },
+      "Capsule": {
+        "fr": "Capsule",
+        "es": "Cápsula",
+        "pt": "Cápsula",
+        "it": "Capsula",
+        "zh": "蒴果",
+        "de": "Kapsel",
+        "ja": "蒴果",
+        "ko": "삭과",
+        "nl": "Doosvrucht",
+        "ru": "Коробочка"
+      },
+      "Drupe": {
+        "fr": "Drupe",
+        "es": "Drupa",
+        "pt": "Drupa",
+        "it": "Drupa",
+        "zh": "核果",
+        "de": "Steinfrucht",
+        "ja": "核果",
+        "ko": "핵과",
+        "nl": "Steenvrucht",
+        "ru": "Костянка"
+      },
+      "Follicle": {
+        "fr": "Follicule",
+        "es": "Folículo",
+        "pt": "Folículo",
+        "it": "Follicolo",
+        "zh": "蓇葖果",
+        "de": "Balgfrucht",
+        "ja": "袋果",
+        "ko": "골돌과",
+        "nl": "Kokervrucht",
+        "ru": "Листовка"
+      },
+      "Legume": {
+        "fr": "Gousse",
+        "es": "Legumbre",
+        "pt": "Legume",
+        "it": "Legume",
+        "zh": "荚果",
+        "de": "Hülse",
+        "ja": "豆果",
+        "ko": "협과",
+        "nl": "Peulvrucht",
+        "ru": "Боб"
+      },
+      "Lomentum": {
+        "fr": "Loment",
+        "es": "Lomento",
+        "pt": "Lomento",
+        "it": "Lomento",
+        "zh": "节荚",
+        "de": "Gliederhülse",
+        "ja": "節果",
+        "ko": "절과",
+        "nl": "Ledige peul",
+        "ru": "Членистый боб"
+      },
+      "Nut": {
+        "fr": "Noix",
+        "es": "Nuez",
+        "pt": "Noz",
+        "it": "Noce",
+        "zh": "坚果",
+        "de": "Nuss",
+        "ja": "堅果",
+        "ko": "견과",
+        "nl": "Noot",
+        "ru": "Орех"
+      },
+      "Pome": {
+        "fr": "Pomme",
+        "es": "Pomo",
+        "pt": "Pomo",
+        "it": "Pomo",
+        "zh": "梨果",
+        "de": "Apfelfrucht",
+        "ja": "仁果",
+        "ko": "이과",
+        "nl": "Appelvrucht",
+        "ru": "Яблоко"
+      },
+      "Schizocarp": {
+        "fr": "Schizocarpe",
+        "es": "Esquizocarpo",
+        "pt": "Esquizocarpo",
+        "it": "Schizocarpo",
+        "zh": "分果",
+        "de": "Spaltfrucht",
+        "ja": "分果",
+        "ko": "분과",
+        "nl": "Splitvrucht",
+        "ru": "Дробный плод"
+      },
+      "Silique": {
+        "fr": "Silique",
+        "es": "Silicua",
+        "pt": "Síliqua",
+        "it": "Siliqua",
+        "zh": "长角果",
+        "de": "Schote",
+        "ja": "長角果",
+        "ko": "장각과",
+        "nl": "Hauw",
+        "ru": "Стручок"
+      }
     },
     "seed_dormancy_type": {
-      "Physiological": {"fr": "Physiologique", "es": "Fisiológica", "pt": "Fisiológica", "it": "Fisiologica", "zh": "生理性", "de": "Physiologisch", "ja": "生理的", "ko": "생리적", "nl": "Fysiologisch", "ru": "Физиологический"},
-      "Morphophysiological": {"fr": "Morphophysiologique", "es": "Morfofisiológica", "pt": "Morfofisiológica", "it": "Morfofisiologica", "zh": "形态生理性", "de": "Morphophysiologisch", "ja": "形態生理的", "ko": "형태생리적", "nl": "Morfofysiologisch", "ru": "Морфофизиологический"},
-      "Physical": {"fr": "Physique", "es": "Física", "pt": "Física", "it": "Fisica", "zh": "物理性", "de": "Physikalisch", "ja": "物理的", "ko": "물리적", "nl": "Fysiek", "ru": "Физический"},
-      "None": {"fr": "Aucune", "es": "Ninguna", "pt": "Nenhuma", "it": "Nessuna", "zh": "无", "de": "Keine", "ja": "なし", "ko": "없음", "nl": "Geen", "ru": "Отсутствует"}
+      "Physiological": {
+        "fr": "Physiologique",
+        "es": "Fisiológica",
+        "pt": "Fisiológica",
+        "it": "Fisiologica",
+        "zh": "生理性",
+        "de": "Physiologisch",
+        "ja": "生理的",
+        "ko": "생리적",
+        "nl": "Fysiologisch",
+        "ru": "Физиологический"
+      },
+      "Morphophysiological": {
+        "fr": "Morphophysiologique",
+        "es": "Morfofisiológica",
+        "pt": "Morfofisiológica",
+        "it": "Morfofisiologica",
+        "zh": "形态生理性",
+        "de": "Morphophysiologisch",
+        "ja": "形態生理的",
+        "ko": "형태생리적",
+        "nl": "Morfofysiologisch",
+        "ru": "Морфофизиологический"
+      },
+      "Physical": {
+        "fr": "Physique",
+        "es": "Física",
+        "pt": "Física",
+        "it": "Fisica",
+        "zh": "物理性",
+        "de": "Physikalisch",
+        "ja": "物理的",
+        "ko": "물리적",
+        "nl": "Fysiek",
+        "ru": "Физический"
+      },
+      "None": {
+        "fr": "Aucune",
+        "es": "Ninguna",
+        "pt": "Nenhuma",
+        "it": "Nessuna",
+        "zh": "无",
+        "de": "Keine",
+        "ja": "なし",
+        "ko": "없음",
+        "nl": "Geen",
+        "ru": "Отсутствует"
+      }
     },
     "seed_dormancy_depth": {
-      "Absolute": {"fr": "Absolue", "es": "Absoluta", "pt": "Absoluta", "it": "Assoluta", "zh": "绝对", "de": "Absolut", "ja": "絶対", "ko": "절대", "nl": "Absoluut", "ru": "Абсолютная"},
-      "Long": {"fr": "Longue", "es": "Larga", "pt": "Longa", "it": "Lunga", "zh": "深", "de": "Lang", "ja": "長期", "ko": "장기", "nl": "Lang", "ru": "Длительная"},
-      "Short": {"fr": "Courte", "es": "Corta", "pt": "Curta", "it": "Corta", "zh": "浅", "de": "Kurz", "ja": "短期", "ko": "단기", "nl": "Kort", "ru": "Короткая"},
-      "Partial": {"fr": "Partielle", "es": "Parcial", "pt": "Parcial", "it": "Parziale", "zh": "部分", "de": "Teilweise", "ja": "部分的", "ko": "부분", "nl": "Gedeeltelijk", "ru": "Частичная"}
+      "Absolute": {
+        "fr": "Absolue",
+        "es": "Absoluta",
+        "pt": "Absoluta",
+        "it": "Assoluta",
+        "zh": "绝对",
+        "de": "Absolut",
+        "ja": "絶対",
+        "ko": "절대",
+        "nl": "Absoluut",
+        "ru": "Абсолютная"
+      },
+      "Long": {
+        "fr": "Longue",
+        "es": "Larga",
+        "pt": "Longa",
+        "it": "Lunga",
+        "zh": "深",
+        "de": "Lang",
+        "ja": "長期",
+        "ko": "장기",
+        "nl": "Lang",
+        "ru": "Длительная"
+      },
+      "Short": {
+        "fr": "Courte",
+        "es": "Corta",
+        "pt": "Curta",
+        "it": "Corta",
+        "zh": "浅",
+        "de": "Kurz",
+        "ja": "短期",
+        "ko": "단기",
+        "nl": "Kort",
+        "ru": "Короткая"
+      },
+      "Partial": {
+        "fr": "Partielle",
+        "es": "Parcial",
+        "pt": "Parcial",
+        "it": "Parziale",
+        "zh": "部分",
+        "de": "Teilweise",
+        "ja": "部分的",
+        "ko": "부분",
+        "nl": "Gedeeltelijk",
+        "ru": "Частичная"
+      }
     }
   }
 }
