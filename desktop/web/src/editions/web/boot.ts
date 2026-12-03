@@ -34,6 +34,7 @@ import { readSpeciesListRecord, type BrowserStorage } from "../../platform/brows
 import { createBrowserDesignNotebookStore } from "../../platform/design-notebook.browser";
 import { createBrowserSavedStampStore } from "../../platform/saved-stamps.browser";
 import { createBrowserSpeciesListsStore } from "../../platform/species-lists.browser";
+import { createServiceWorkerRuntime } from "./service-worker-primitives";
 import { createDesignCore } from "../../platform/design-core";
 import { createBrowserDesignHomeStore, type BrowserDesignHomeStore } from "../../platform/design-home.browser";
 import { draftNameFromBytes } from "../../platform/draft-records-move";
@@ -137,6 +138,8 @@ export function bootWebEdition(): () => void {
       return normalized;
     },
   });
+  const serviceWorkerRuntime = createServiceWorkerRuntime();
+  void serviceWorkerRuntime.isKeepCatalogEnabled();
   const disposeAppLifetime = installAppLifetime({
     failureStorage: "device",
     ports: {
