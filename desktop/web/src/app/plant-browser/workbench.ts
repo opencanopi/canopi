@@ -118,7 +118,7 @@ export interface SpeciesCatalogDetailImage {
   readonly license: string | null
 }
 
-export interface SpeciesCatalogDetail {
+export interface SpeciesCatalogDetail extends Partial<Pick<SpeciesListItem, 'family' | 'genus' | 'height_max_m' | 'width_max_m' | 'hardiness_zone_min' | 'hardiness_zone_max' | 'growth_rate' | 'stratum' | 'edibility_rating' | 'medicinal_rating'>> {
   readonly canonical_name: string
   readonly common_name: string | null
   readonly common_names: readonly string[]
