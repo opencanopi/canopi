@@ -276,6 +276,82 @@ describe('DuckDB-WASM Species Catalog executable SQL', () => {
       }, new Set())
       // Desktop prefers is_primary=1 over a lower display_order non-primary row.
       expect(page.items[0]?.common_name).toBe('A')
+      const detail = await reader.getSpeciesDetail('Malus domestica', 'fr')
+      expect(detail?.common_name).toBe('A')
+      expect(detail?.common_names[0]).toBe('A')
+    } finally {
+      await reader.dispose()
+    }
+  })
+
+  it('canopi-f47t.52.69: Web browse orders plants as Desktop does', async () => {
+    const reader = createDuckDbReducedSpeciesCatalogReader({
+      catalogBaseUrl: new URL('https://cdn.example.test/app/canopi-catalog/'),
+      fetchJson: async () => validWebCatalogManifest(),
+      createDatabase: createExecutableDuckDb,
+    })
+
+    try {
+      const recommended = await reader.searchSpecies({
+        text: '',
+        filters: createEmptySpeciesFilter(),
+        sort: 'Recommended',
+        cursor: null,
+        locale: 'en',
+        limit: 10,
+        include_total: false,
+      }, new Set())
+      // Species named in the interface language ('en': Apple, Pear) come before unnamed ones.
+      expect(recommended.items.map((item) => item.canonical_name)).toEqual([
+        'Malus domestica',
+        'Pyrus communis',
+        'Ar alpha',
+        'Ar beta',
+        'Prunus armeniaca',
+      ])
+
+      const byName = await reader.searchSpecies({
+        text: '',
+        filters: createEmptySpeciesFilter(),
+        sort: 'Name',
+        cursor: null,
+        locale: 'en',
+        limit: 10,
+        include_total: false,
+      }, new Set())
+      expect(byName.items.map((item) => item.canonical_name)).toEqual([
+        'Ar alpha',
+        'Ar beta',
+        'Malus domestica',
+        'Prunus armeniaca',
+        'Pyrus communis',
+      ])
+    } finally {
+      await reader.dispose()
+    }
+  })
+
+  it('returns deterministic sorted filter options and preserves image attribution fields', async () => {
+    const reader = createDuckDbReducedSpeciesCatalogReader({
+      catalogBaseUrl: new URL('https://cdn.example.test/app/canopi-catalog/'),
+      fetchJson: async () => validWebCatalogManifest(),
+      createDatabase: createExecutableDuckDb,
+    })
+
+    try {
+      const options = await reader.getFilterOptions()
+      expect(options.climate_zones).toEqual(['Temperate'])
+      expect(options.habits).toEqual(['Tree'])
+      expect(options.life_cycles).toEqual(['Perennial'])
+
+      const detail = await reader.getSpeciesDetail('Malus domestica', 'en')
+      expect(detail?.image).toMatchObject({
+        url: 'https://images.example.test/apple.jpg',
+        source: null,
+        source_page_url: null,
+        credit: null,
+        license: null,
+      })
     } finally {
       await reader.dispose()
     }
