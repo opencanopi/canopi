@@ -1,5 +1,5 @@
 [workspace]
-members = ["desktop", "canopi-types", "canopi-redact", "canopi-support", "canopi-format", "canopi-format-wasm", "canopi-search-text", "canopi-page-rules-wasm", "canopi-library", "canopi-store", "bindings-gen"]
+members = ["desktop", "canopi-types", "canopi-redact", "canopi-support", "canopi-format", "canopi-format-wasm", "canopi-search-text", "canopi-page-rules-wasm", "canopi-library", "canopi-library-wasm", "canopi-store", "bindings-gen"]
 resolver = "2"
 
 [workspace.package]

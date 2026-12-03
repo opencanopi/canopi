@@ -14,8 +14,10 @@ pub mod error;
 pub mod grid;
 #[cfg(feature = "native")]
 pub mod janitor;
+#[cfg(feature = "catalogue")]
 pub mod jobs;
 pub mod kinds;
 pub mod lineage;
 pub mod names;
+#[cfg(feature = "catalogue")]
 pub mod repository;

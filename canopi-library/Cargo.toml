@@ -10,13 +10,13 @@ publish = false
 # No Tauri dependency; `catalogue` feature builds for wasm32-unknown-unknown.
 [features]
 default = ["native"]
-catalogue = []
+catalogue = ["dep:rusqlite"]
 native = ["catalogue", "dep:canopi-support"]
 
 [dependencies]
 canopi-support = { path = "../canopi-support", optional = true }
 canopi-types = { path = "../canopi-types" }
-rusqlite = { workspace = true, features = ["bundled"] }
+rusqlite = { workspace = true, features = ["bundled"], optional = true }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]

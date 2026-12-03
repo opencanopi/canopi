@@ -1,0 +1,20 @@
+[package]
+name = "canopi-library-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# Data library WASM module (ADR 0023, N5; 2.1-M151):
+# exports portable library leaves and windowed terrain engines behind wasm-bindgen with
+# JSON string replies (matching canopi-format-wasm and canopi-page-rules-wasm).
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+canopi-library = { path = "../canopi-library", default-features = false }
+serde_json = "1"
+wasm-bindgen = "0.2.130"
+
+[lints]
+workspace = true
