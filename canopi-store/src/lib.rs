@@ -6,6 +6,7 @@
 
 pub mod degraded;
 pub mod error;
+pub mod geojson;
 pub mod user_db;
 
 pub use degraded::UserDbAccess;

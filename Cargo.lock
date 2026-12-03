@@ -551,6 +551,7 @@ dependencies = [
  "canopi-support",
  "canopi-types",
  "rusqlite",
+ "serde_json",
  "tempfile",
 ]
 

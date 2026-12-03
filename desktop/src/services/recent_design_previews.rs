@@ -426,4 +426,37 @@ mod tests {
         previews.previews(&paths);
         assert!(previews.cached_len() <= PREVIEW_CACHE_LIMIT);
     }
+
+    #[test]
+    fn nat_11_recent_and_open_give_the_same_refusal_for_each_corpus_file() {
+        let root = scratch("nat-11-refusal-parity");
+        let missing = root.join("missing.canopi");
+        let damaged = root.join("damaged.canopi");
+        std::fs::write(&damaged, b"{not valid json").unwrap();
+        let older = root.join("older.canopi");
+        std::fs::write(&older, br#"{"version": 1}"#).unwrap();
+        let newer = root.join("newer.canopi");
+        std::fs::write(&newer, br#"{"version": 999}"#).unwrap();
+        let too_large = root.join("too-large.canopi");
+        let file = std::fs::File::create(&too_large).unwrap();
+        file.set_len(format::MAX_CANOPI_FILE_BYTES + 1).unwrap();
+
+        let corpus = [missing, damaged, older, newer, too_large];
+        let paths: Vec<String> = corpus
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect();
+        let previews = RecentDesignPreviews::default().previews(&paths);
+
+        for (path, summary) in corpus.iter().zip(previews.iter()) {
+            let open_err = format::open_within(path, format::MAX_CANOPI_FILE_BYTES).unwrap_err();
+            let (expected_preview, _) = refused(open_err);
+            assert_eq!(
+                summary.preview,
+                expected_preview,
+                "NAT-11: Recent and Open must agree on refusal for {}",
+                path.display()
+            );
+        }
+    }
 }
