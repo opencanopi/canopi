@@ -163,3 +163,125 @@ export function createServiceWorkerRuntime(): ServiceWorkerRuntime {
     },
   }
 }
+
+const CATALOG_PATH_MARKER = '/assets/catalog/'
+
+interface CanopiSwCacheStorage {
+  open(cacheName: string): Promise<unknown>
+  keys(): Promise<string[]>
+  delete(cacheName: string): Promise<boolean>
+}
+
+export interface CanopiSwScope {
+  readonly location: { readonly origin: string }
+  readonly caches: CanopiSwCacheStorage
+  readonly clients: { claim(): Promise<void> }
+  skipWaiting(): Promise<void>
+  addEventListener(type: string, listener: (event: unknown) => void): void
+}
+
+interface CanopiSwFetchEvent {
+  readonly request: {
+    readonly method: string
+    readonly url: string
+    readonly headers: { get(name: string): string | null }
+  }
+  respondWith(response: Response | Promise<Response>): void
+}
+
+interface CanopiSwExtendableEvent {
+  waitUntil(promise: Promise<unknown>): void
+}
+
+interface CanopiSwMessageEvent {
+  readonly data: unknown
+}
+
+export type CanopiSwMessage =
+  | { readonly type: 'SKIP_WAITING' }
+  | { readonly type: 'SET_KEEP_CATALOG'; readonly enabled: boolean }
+  | { readonly type: 'KILL_SWITCH' }
+  | {
+      readonly type: 'CACHE_CATALOG_FILE'
+      readonly path: string
+      readonly bytes: ArrayBuffer | Uint8Array
+      readonly contentType?: string
+    }
+
+function extractCatalogPath(urlString: string, origin: string): string | null {
+  try {
+    const url = new URL(urlString)
+    if (url.origin !== origin) return null
+    const idx = url.pathname.indexOf(CATALOG_PATH_MARKER)
+    if (idx < 0) return null
+    const rest = url.pathname.slice(idx + CATALOG_PATH_MARKER.length)
+    return rest.length > 0 ? rest : null
+  } catch { // Malformed request URL; fall through to network fetch.
+    return null
+  }
+}
+
+export function attachCanopiServiceWorker(scope: CanopiSwScope, releaseId: string) {
+  const runtime = createServiceWorkerRuntime()
+  const cacheName = runtime.releaseCacheName(releaseId)
+
+  const onInstall = (rawEvent: unknown): void => {
+    const event = rawEvent as CanopiSwExtendableEvent
+    event.waitUntil(scope.caches.open(cacheName).then(() => undefined))
+  }
+
+  const onActivate = (rawEvent: unknown): void => {
+    const event = rawEvent as CanopiSwExtendableEvent
+    event.waitUntil((async () => {
+      const keys = await scope.caches.keys()
+      const toDelete = runtime.isKillSwitchActive()
+        ? runtime.cleanupCachesOnReload(keys)
+        : keys.filter((key) => runtime.isReleaseCacheName(key) && key !== cacheName)
+      await Promise.all(toDelete.map((key) => scope.caches.delete(key)))
+      await scope.clients.claim()
+    })())
+  }
+
+  const onMessage = (rawEvent: unknown): void => {
+    const event = rawEvent as CanopiSwMessageEvent
+    const data = event.data as Partial<CanopiSwMessage> | null | undefined
+    if (!data || typeof data !== 'object' || typeof data.type !== 'string') return
+    if (data.type === 'SKIP_WAITING') {
+      void scope.skipWaiting()
+      return
+    }
+    if (data.type === 'SET_KEEP_CATALOG' && typeof data.enabled === 'boolean') {
+      runtime.setKeepCatalog(data.enabled)
+      return
+    }
+    if (data.type === 'KILL_SWITCH') {
+      runtime.activateKillSwitch(releaseId)
+      return
+    }
+    if (data.type === 'CACHE_CATALOG_FILE' && typeof data.path === 'string' && data.bytes) {
+      const bytes = data.bytes instanceof Uint8Array ? data.bytes : new Uint8Array(data.bytes)
+      runtime.putCatalogFile(data.path, bytes, data.contentType)
+    }
+  }
+
+  const onFetch = (rawEvent: unknown): void => {
+    const event = rawEvent as CanopiSwFetchEvent
+    const method = event.request.method.toUpperCase()
+    if (method !== 'GET' && method !== 'HEAD') return
+    if (!runtime.isKeepCatalogEnabled()) return
+    const catalogPath = extractCatalogPath(event.request.url, scope.location.origin)
+    if (catalogPath === null) return
+    const rangeHeader = event.request.headers.get('range')
+    const result = runtime.handleCatalogRequest(method, catalogPath, rangeHeader)
+    if (result.status === 404) return
+    const body = result.body === null ? null : new Uint8Array(result.body)
+    event.respondWith(new Response(body, { status: result.status, headers: result.headers }))
+  }
+
+  scope.addEventListener('install', onInstall)
+  scope.addEventListener('activate', onActivate)
+  scope.addEventListener('message', onMessage)
+  scope.addEventListener('fetch', onFetch)
+
+  return { runtime, cacheName, onInstall, onActivate, onMessage, onFetch }
+}
