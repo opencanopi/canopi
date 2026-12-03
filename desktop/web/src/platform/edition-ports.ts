@@ -15,6 +15,7 @@ import type { FileAccessPort } from './file-access'
 import type { FileDeliveryPort } from './file-delivery'
 import type { DataLibraryPort } from './library'
 import type { ProblemReportPort } from './problem-report'
+import type { SavedStampStorePort } from './saved-stamps'
 import type { SettingsPlatformAdapter } from './settings'
 
 /** L1 port for fetching JSON from a geocoding endpoint (native HTTP on Desktop, browser fetch on Web). */
@@ -36,6 +37,7 @@ export interface EditionPorts {
   readonly fileAccess: FileAccessPort
   readonly appLifecycle: AppLifecyclePort
   readonly designCore: DesignCore
+  readonly savedStamps?: SavedStampStorePort
 }
 
 let activePorts: EditionPorts | null = null

@@ -45,7 +45,7 @@ Verdicts (keep, merge, split, cut, add, change) cite the [ledger](../decisions/2
 | Draft records | Drafts on Web | `platform/draft-records.browser.ts`; `desktop/src/design/drafts.rs` | Untrusted record | `web/browser-app-data.ts` | change: internal seam, not a port (M117) |
 | File access and grants | pick any file kind; opaque handle for a user file | `platform/file-access.ts`; grant table and dialog registry in `canopi-desktop` | No paths cross IPC | `app/geojson/workflow.ts` | change: pickers, dialog registry, home identity (M155) |
 | FileDelivery | exports: `deliver(row, signal)` over a content union | `platform/file-delivery.ts` | Desktop and Web; PDF, CSV, GeoTIFF | `editions/desktop/file-delivery.ts` | change (M140) |
-| Personal-records ports | saved stamps, Design notebook, species lists | `platform/saved-stamps.ts` (2.1), `platform/design-notebook.ts` (2.1), `platform/species-lists.ts` (2.1) | Desktop and Web; Web parity | `ipc/saved-object-stamps.ts` | change (M141, Q173) |
+| Personal-records ports | saved stamps, Design notebook, species lists | `platform/saved-stamps.ts`, `platform/design-notebook.ts` (2.1), `platform/species-lists.ts` (2.1) | Desktop and Web; Web parity | `ipc/saved-object-stamps.ts` | change (M141, Q173) |
 | Browser record | the only `localStorage` access | `platform/browser-record.ts` | One quota and decode rule | `web/browser-app-data.ts` | add (M141) |
 
 ## Format
