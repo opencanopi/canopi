@@ -10,6 +10,7 @@ import type { EditionCapabilitySet } from '../generated/edition-capabilities'
 import type { AppLifecyclePort } from './app-lifecycle'
 import type { DesignCore } from './design-core'
 import type { DesignHomeStore, DesktopHomePort } from './design-home'
+import type { DesignNotebookStorePort } from './design-notebook'
 import type { EditionManifest } from './edition-manifest'
 import type { FileAccessPort } from './file-access'
 import type { FileDeliveryPort } from './file-delivery'
@@ -38,6 +39,7 @@ export interface EditionPorts {
   readonly appLifecycle: AppLifecyclePort
   readonly designCore: DesignCore
   readonly savedStamps?: SavedStampStorePort
+  readonly designNotebook?: DesignNotebookStorePort
 }
 
 let activePorts: EditionPorts | null = null
