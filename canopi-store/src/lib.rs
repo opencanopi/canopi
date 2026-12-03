@@ -7,6 +7,9 @@
 pub mod degraded;
 pub mod error;
 pub mod geojson;
+pub mod notebook;
+pub mod species_lists;
+pub mod stamps;
 pub mod user_db;
 
 pub use degraded::UserDbAccess;
