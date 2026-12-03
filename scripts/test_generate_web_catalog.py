@@ -1004,6 +1004,8 @@ def read_simple_parquet_rows(path: Path, fields):
         raw_page = data[header["end"]:header["end"] + header["compressed_size"]]
         offset = header["end"] + header["compressed_size"]
         page_bytes = zlib.decompress(raw_page, 31) if raw_page[:2] == b"\x1f\x8b" else raw_page
+        if len(page_bytes) != header["uncompressed_size"]:
+            raise AssertionError(f"{path} {field}: uncompressed_size {header['uncompressed_size']} != {len(page_bytes)}")
         pos, values = 0, []
         for _ in range(header["num_values"]):
             size = int.from_bytes(page_bytes[pos:pos + 4], "little")
@@ -1023,13 +1025,7 @@ def read_simple_parquet_rows(path: Path, fields):
 
 def parse_page_header(data: bytes, offset: int):
     header_end, fields = parse_compact_struct(data, offset)
-    compressed_size = fields[3]
-    data_page = fields[5]
-    return {
-        "end": header_end,
-        "compressed_size": compressed_size,
-        "num_values": data_page[1],
-    }
+    return {"end": header_end, "uncompressed_size": fields[2], "compressed_size": fields[3], "num_values": fields[5][1]}
 
 
 def parse_compact_struct(data: bytes, offset: int):

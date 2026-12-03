@@ -820,7 +820,8 @@ function speciesProjectionSql({
         SELECT species_id,
                arg_min(common_name, (
                  CASE WHEN CAST(is_primary AS VARCHAR) IN ('true', '1') THEN 0 ELSE 1 END,
-                 COALESCE(TRY_CAST(display_order AS INTEGER), 2147483647),
+                 TRY_CAST(display_order AS INTEGER) IS NULL,
+                 COALESCE(TRY_CAST(display_order AS INTEGER), 0),
                  LENGTH(common_name), common_name
                )) AS common_name
         FROM ${namesTable} ${nameFilter} GROUP BY species_id
