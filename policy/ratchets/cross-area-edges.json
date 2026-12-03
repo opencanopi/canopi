@@ -832,6 +832,10 @@
       "count": 1,
       "bead": "canopi-f47t.52.190"
     },
+    "canopi-desktop -> canopi-store": {
+      "count": 1,
+      "bead": "canopi-f47t.52.190"
+    },
     "canopi-desktop -> canopi-redact": {
       "count": 1
     },
@@ -859,6 +863,14 @@
       "bead": "canopi-f47t.52.190"
     },
     "canopi-library -> canopi-types": {
+      "count": 1,
+      "bead": "canopi-f47t.52.190"
+    },
+    "canopi-store -> canopi-support": {
+      "count": 1,
+      "bead": "canopi-f47t.52.190"
+    },
+    "canopi-store -> canopi-types": {
       "count": 1,
       "bead": "canopi-f47t.52.190"
     },

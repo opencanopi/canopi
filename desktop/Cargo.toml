@@ -63,6 +63,7 @@ canopi-support = { path = "../canopi-support" }
 canopi-format = { path = "../canopi-format" }
 # Data library crate: leaves, windowed terrain engines, repository, and v25->v26 migration (ADR 0023, 2.1-M4).
 canopi-library = { path = "../canopi-library" }
+canopi-store = { path = "../canopi-store" }
 # Pure-Rust search text normaliser with Unicode and kana folding (ADR 0023, 2.1-Q51).
 canopi-search-text = { path = "../canopi-search-text" }
 sha2 = "0.10"

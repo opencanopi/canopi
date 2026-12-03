@@ -63,7 +63,7 @@ sequenceDiagram
   CS->>WB: selection: objects, guides, notes, locks, species appearance
   WB->>DE: read care actions and species planning data of the selection
   WB->>ST: append SavedObjectStampPayload v3 at max + 1
-  Note right of ST: Desktop: canopi-store (2.1), user DB payload_json<br/>Web: browser record (2.1)
+  Note right of ST: Desktop: canopi-store, user DB payload_json<br/>Web: browser record (2.1)
   Note over U,DE: Placement (one compound entry)
   U->>WB: arm a stamp from Favorites and stamps
   WB->>ST: read row; canopi-format chain v2 to v3

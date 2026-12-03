@@ -253,6 +253,7 @@ flowchart LR
   canopi_format
   canopi_search_text["canopi-search-text: search normalisation"]
   canopi_library["canopi-library: Data library"]
+  canopi_store["canopi-store: user DB, Drafts, Design files"]
   bindings_gen["bindings-gen: emitter"]
   canopi_desktop --> canopi_types
   canopi_desktop --> canopi_redact
@@ -260,10 +261,13 @@ flowchart LR
   canopi_desktop --> canopi_format
   canopi_desktop --> canopi_search_text
   canopi_desktop --> canopi_library
+  canopi_desktop --> canopi_store
   canopi_format --> canopi_types
   canopi_support --> canopi_types
   canopi_library --> canopi_types
   canopi_library --> canopi_support
+  canopi_store --> canopi_types
+  canopi_store --> canopi_support
   canopi_types --> canopi_redact
   canopi_format_wasm --> canopi_types
   canopi_format_wasm --> canopi_format
@@ -288,7 +292,7 @@ flowchart BT
   veg["canopi-vegetation (2.1): crown algorithms, roadmap"]:::target
   lib["canopi-library: Data library, owner library repository"]
   cat["canopi-catalog (2.1): plant DB and search (E1 outcome B)"]:::target
-  store["canopi-store (2.1): user DB, Drafts, Design files"]:::target
+  store["canopi-store: user DB, Drafts, Design files"]
   desk["canopi-desktop: shell, commands table, host, composition"]
   bg["bindings-gen: TS from the shared shapes"]
   fw["canopi-format-wasm"]
@@ -318,7 +322,7 @@ flowchart BT
   lw --> rd
 ```
 
-- No edge between `canopi-catalog` (2.1) and `canopi-store` (2.1); only `canopi-desktop` depends on both and composes favourites with the catalog.
+- No edge between `canopi-catalog` (2.1) and `canopi-store`; only `canopi-desktop` depends on both and composes favourites with the catalog.
 - Tauri only in `canopi-desktop`; tauri, tokio and sqlite never under `canopi-format`; wasm-bindgen only in the `-wasm` crates (cargo-deny). Rust SCC count 0 (`rust-scc` ratchet).
 - Inside `canopi-library` (2.1): leaves < engines < repository < extensions < jobs < facade, and no extension imports another (`module_layering.rs`, narrowed by N1).
 
