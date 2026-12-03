@@ -10,8 +10,12 @@ import { createWebAppCatalog, createWebShellShortcutSource, WebApp } from "./Web
 import { installWebKeyRouter } from "./browser-shell-commands";
 import { installWebProblemReport, WebRootBoundary } from "./WebRoot";
 import { bootWebEdition } from "./boot";
+import { createWebServiceWorkerController } from "./service-worker-registration";
 
 bootWebEdition();
+if (import.meta.env.PROD) {
+  void createWebServiceWorkerController().register();
+}
 setToolCapabilityReader(() => (hasEditionPorts() ? editionPorts().capabilities : null));
 const catalog = createWebAppCatalog();
 installWebKeyRouter(createWebShellShortcutSource(catalog));

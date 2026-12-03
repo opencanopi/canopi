@@ -440,9 +440,19 @@
       "ceiling": 42515,
       "tolerance": 0.05
     },
+    "web chunk: canopi-sw": {
+      "ceiling": 7500,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
     "web chunk: design-core.worker": {
       "ceiling": 5455,
       "tolerance": 0.05
+    },
+    "web chunk: duckdb-browser-eh.worker": {
+      "ceiling": 775000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
     },
     "web chunk: i18n": {
       "ceiling": 43439,

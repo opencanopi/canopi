@@ -1,5 +1,6 @@
 import type { FunctionComponent } from 'preact'
-import { useRef } from 'preact/hooks'
+import { useEffect, useRef } from 'preact/hooks'
+import { scheduleIdleCatalogPrewarm } from './catalog-prewarm'
 import {
   designSessionStore,
   type DesignSessionStore,
@@ -34,6 +35,14 @@ export function WebCanvasWorkspace({
   const containerRef = useRef<HTMLDivElement>(null)
   const host = useCanvasHost(containerRef)
   const surface = host.surface.value
+
+  useEffect(() => {
+    if (!import.meta.env.PROD || __CANOPI_WEB_CATALOG_PATH__ === 'assets/catalog/none/') return
+    return scheduleIdleCatalogPrewarm(async (signal) => {
+      const { prewarmWebCatalogAssets } = await import('./duckdb-wasm-catalog')
+      await prewarmWebCatalogAssets(signal)
+    })
+  }, [])
 
   const mapNotice = getMapNoticeReadModel({
     hasDesign,

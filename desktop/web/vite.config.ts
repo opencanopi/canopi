@@ -39,6 +39,7 @@ const WEB_INPUT = { web: "web.html" } as const;
 const DEFAULT_WEB_CATALOG_INPUT = fileURLToPath(new URL('./catalog-input/', import.meta.url));
 // The PDF fonts' one script (plain JavaScript, run by node too): imported by URL, typed here.
 const { pdfFontsPlugin } = (await import(new URL("./scripts/prepare-pdf-fonts.mjs", import.meta.url).href)) as { pdfFontsPlugin(): Plugin };
+const { webEditionExtraPlugins } = (await import(new URL("./scripts/web-edition-plugins.mjs", import.meta.url).href)) as { webEditionExtraPlugins(w: boolean, v: string, t: readonly string[]): { plugins: Plugin[]; define: Record<string, string> } };
 // The notices generator's paths and its build check (scripts/generate_notices.mjs, run by node), typed here.
 const notices = (await import(new URL("../../scripts/generate_notices.mjs", import.meta.url).href)) as {
   NOTICES_PATH: string;
@@ -65,6 +66,7 @@ export default defineConfig(({ command, mode }) => {
   const isBuild = command === 'build';
   // Only the Web build reads the generated catalog: a stale one never breaks Desktop, dev or tests (review F1).
   const webCatalog = isWebEdition ? readWebCatalog(process.env[WEB_CATALOG_INPUT_ENV] ?? DEFAULT_WEB_CATALOG_INPUT) : null;
+  const webExtras = webEditionExtraPlugins(isWebEdition, CARGO_APP_VERSION, ENGINE_FLOOR_TARGET);
   const thirdPartyNotices = thirdPartyNoticesPlugins(isWebEdition ? "web" : "desktop");
   const testDir = process.env[TEST_DIR_ENV];
   return {
@@ -75,6 +77,7 @@ export default defineConfig(({ command, mode }) => {
       webEditionDevEntryPlugin(isWebEdition),
       galleryDevEntryPlugin(isGallery, isBuild),
       webCatalogPlugin(webCatalog),
+      ...webExtras.plugins,
       mapLibreSourceClassFieldsPlugin(),
       initialStylesheetOrderPlugin(),
       asciiIdentifierKeysPlugin(),
@@ -88,10 +91,7 @@ export default defineConfig(({ command, mode }) => {
     // must never reach a build (2.1-M176).
     publicDir: false,
     // The catalog directory and Cargo workspace version (.52.75): read by duckdb-wasm-catalog.ts and app/about/metadata.ts.
-    define: {
-      __CANOPI_WEB_CATALOG_PATH__: JSON.stringify(webCatalog?.path ?? "assets/catalog/none/"),
-      __CANOPI_APP_VERSION__: JSON.stringify(CARGO_APP_VERSION),
-    },
+    define: { __CANOPI_WEB_CATALOG_PATH__: JSON.stringify(webCatalog?.path ?? "assets/catalog/none/"), __CANOPI_APP_VERSION__: JSON.stringify(CARGO_APP_VERSION), ...webExtras.define },
     optimizeDeps: {
       // The WASM decoder packages resolve their .wasm files relative to their
       // own module URL; pre-bundling would move them away from those files.

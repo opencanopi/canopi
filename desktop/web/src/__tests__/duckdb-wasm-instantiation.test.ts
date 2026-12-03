@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { validWebCatalogManifest } from './fixtures/web-catalog-manifest'
 
@@ -48,6 +49,11 @@ describe('DuckDB-WASM default database factory', () => {
     mocks.terminateDatabase.mockReset().mockResolvedValue(undefined)
     mocks.terminateWorker.mockReset()
     mocks.revokeObjectUrl.mockReset()
+    vi.stubGlobal('location', { href: 'https://web.projectcanopi.com/' })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      gzipSync(new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])),
+      { status: 200, headers: { 'content-type': 'application/gzip' } },
+    )))
     vi.stubGlobal('Worker', class Worker {
       terminate = mocks.terminateWorker
     })

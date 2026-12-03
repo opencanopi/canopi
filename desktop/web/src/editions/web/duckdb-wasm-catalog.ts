@@ -626,19 +626,41 @@ const CATALOG_FILESYSTEM: duckdb.DuckDBFilesystemConfig = {
   forceFullHTTPReads: false,
 }
 
-async function instantiateDuckDb(signal: AbortSignal): Promise<DuckDbCatalogDatabase> {
-  const bundle = await rejectOnAbort(
-    duckdb.selectBundle(duckdb.getJsDelivrBundles()),
-    signal,
-  )
-  throwIfAborted(signal)
-  if (bundle.mainWorker === null) {
-    throw new Error('DuckDB-WASM did not provide a browser worker bundle.')
-  }
+function defaultDuckDbAssetUrl(path: string): URL {
+  return new URL(path, new URL(import.meta.env.BASE_URL, globalThis.location.href))
+}
 
-  const workerUrl = URL.createObjectURL(new Blob([
-    `importScripts(${JSON.stringify(bundle.mainWorker)});`,
-  ], { type: 'text/javascript' }))
+async function fetchDecompressedWasmBlobUrl(
+  wasmGzUrl: URL,
+  signal: AbortSignal,
+  fetchImpl: typeof fetch = globalThis.fetch,
+): Promise<string> {
+  const response = await fetchImpl(wasmGzUrl, { signal, credentials: 'same-origin' })
+  if (!response.ok) throw new Error(`Failed to load DuckDB-WASM (${response.status} ${response.statusText}).`)
+  if (!response.body) throw new Error('DuckDB-WASM response has no readable body.')
+  const decompressed = response.body.pipeThrough(new DecompressionStream('gzip'))
+  const wasmBytes = await rejectOnAbort(new Response(decompressed).arrayBuffer(), signal)
+  throwIfAborted(signal)
+  return URL.createObjectURL(new Blob([wasmBytes], { type: 'application/wasm' }))
+}
+
+export async function prewarmWebCatalogAssets(
+  signal: AbortSignal,
+  options: { readonly wasmGzUrl?: URL; readonly manifestUrl?: URL; readonly fetchImpl?: typeof fetch } = {},
+): Promise<void> {
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch
+  const wasmGzUrl = options.wasmGzUrl ?? defaultDuckDbAssetUrl(__CANOPI_DUCKDB_WASM_GZ_PATH__)
+  const manifestUrl = options.manifestUrl ?? new URL('manifest.json', defaultCatalogBaseUrl())
+  await Promise.allSettled([
+    fetchImpl(wasmGzUrl, { signal, credentials: 'same-origin' }).then((res) => res.arrayBuffer()),
+    fetchImpl(manifestUrl, { signal, credentials: 'same-origin' }).then((res) => res.text()),
+  ])
+}
+
+async function instantiateDuckDb(signal: AbortSignal): Promise<DuckDbCatalogDatabase> {
+  const workerUrl = defaultDuckDbAssetUrl(__CANOPI_DUCKDB_WORKER_PATH__)
+  const wasmGzUrl = defaultDuckDbAssetUrl(__CANOPI_DUCKDB_WASM_GZ_PATH__)
+  const wasmObjectUrl = await fetchDecompressedWasmBlobUrl(wasmGzUrl, signal)
 
   try {
     const worker = new Worker(workerUrl)
@@ -650,10 +672,7 @@ async function instantiateDuckDb(signal: AbortSignal): Promise<DuckDbCatalogData
       throw error
     }
     try {
-      await rejectOnAbort(
-        database.instantiate(bundle.mainModule, bundle.pthreadWorker),
-        signal,
-      )
+      await rejectOnAbort(database.instantiate(wasmObjectUrl, null), signal)
       // Catalog shards are read by HTTP range (a ranged HEAD for the size, then ranged GETs), never downloaded whole:
       // Pages answers ranges through the zone Cache Rule, and the Vite dev middleware serves them too.
       await rejectOnAbort(database.open({ filesystem: CATALOG_FILESYSTEM }), signal)
@@ -666,7 +685,7 @@ async function instantiateDuckDb(signal: AbortSignal): Promise<DuckDbCatalogData
       throw error
     }
   } finally {
-    URL.revokeObjectURL(workerUrl)
+    URL.revokeObjectURL(wasmObjectUrl)
   }
 }
 
