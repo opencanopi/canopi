@@ -101,7 +101,7 @@ sequenceDiagram
   participant CC as catalog block cache, one per file (2.1)
   participant NET as Pages and the R2 host
   U->>WB: type a query
-  WB->>NT: normalise to tokens (canopi-page-rules-wasm (2.1), in the page)
+  WB->>NT: normalise to tokens (canopi-page-rules-wasm, in the page)
   WB->>RD: search(tokens, locale, filters), latest() wins
   opt first use
     RD->>SW: DuckDB binaries (per-release app cache, else R2 with CORS)
