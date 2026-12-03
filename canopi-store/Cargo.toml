@@ -12,6 +12,7 @@ publish = false
 canopi-support = { path = "../canopi-support" }
 canopi-types = { path = "../canopi-types" }
 rusqlite = { workspace = true, features = ["bundled"] }
+serde_json = "1"
 
 [dev-dependencies]
 tempfile = "3"
