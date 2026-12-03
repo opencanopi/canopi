@@ -356,6 +356,73 @@ describe('DuckDB-WASM Species Catalog executable SQL', () => {
       await reader.dispose()
     }
   })
+
+  it('filters species before resolving primary names on filtered browse and saved-list lookups', async () => {
+    const reader = createDuckDbReducedSpeciesCatalogReader({
+      catalogBaseUrl: new URL('https://cdn.example.test/app/canopi-catalog/'),
+      fetchJson: async () => validWebCatalogManifest(),
+      createDatabase: createExecutableDuckDb,
+    })
+
+    try {
+      const filtered = await reader.searchSpecies({
+        text: '',
+        filters: { ...createEmptySpeciesFilter(), habit: ['Tree'] },
+        sort: 'Recommended',
+        cursor: null,
+        locale: 'fr',
+        limit: 10,
+        include_total: true,
+      }, new Set())
+      expect(filtered.total_estimate).toBe(3)
+      expect(filtered.items.map((item) => [item.canonical_name, item.common_name])).toEqual([
+        ['Malus domestica', 'A'],
+        ['Prunus armeniaca', 'Arbre fruitier'],
+        ['Pyrus communis', null],
+      ])
+
+      const listed = await reader.listSpeciesByCanonicalNames(
+        ['Prunus armeniaca', 'Malus domestica'],
+        'fr',
+        new Set(['Malus domestica']),
+      )
+      expect(listed.map((item) => [item.canonical_name, item.common_name, item.is_favorite])).toEqual([
+        ['Prunus armeniaca', 'Arbre fruitier', false],
+        ['Malus domestica', 'A', true],
+      ])
+    } finally {
+      await reader.dispose()
+    }
+  })
+
+  it('orders INT32_MAX display_order strictly before non-integer NULL display_order on empty-text browse', async () => {
+    const maxIntNames = `(SELECT * FROM (VALUES
+      ('species-apple'::VARCHAR, 'Al'::VARCHAR, 'al'::VARCHAR, 'true'::VARCHAR, ''::VARCHAR),
+      ('species-apple'::VARCHAR, 'Beta'::VARCHAR, 'beta'::VARCHAR, 'true'::VARCHAR, '2147483647'::VARCHAR)
+    ) AS t(species_id, common_name, normalized_name, is_primary, display_order))`
+    const reader = createDuckDbReducedSpeciesCatalogReader({
+      catalogBaseUrl: new URL('https://cdn.example.test/app/canopi-catalog/'),
+      fetchJson: async () => validWebCatalogManifest(),
+      createDatabase: async () => {
+        if (!engine) throw new Error('missing DuckDB-WASM engine')
+        const connection = engine.connect()
+        return {
+          connect: () => ({
+            query: (sql: string) => connection.query(sql.split(SPECIES_PARQUET).join(SPECIES_VALUES).split(FRENCH_NAMES_PARQUET).join(maxIntNames)),
+            close: () => connection.close(),
+          }),
+          registerFileURL: () => {},
+          terminate: () => connection.close(),
+        }
+      },
+    })
+    try {
+      const listed = await reader.listSpeciesByCanonicalNames(['Malus domestica'], 'fr', new Set())
+      expect(listed.map((item) => item.common_name)).toEqual(['Beta'])
+    } finally {
+      await reader.dispose()
+    }
+  })
 })
 
 /**

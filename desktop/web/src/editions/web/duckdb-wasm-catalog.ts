@@ -308,7 +308,7 @@ class DuckDbParquetReducedSpeciesCatalogReader implements ReducedSpeciesCatalogR
         items: [],
         next_cursor: null,
         total_estimate: request.include_total
-          ? await this.countSpecies(speciesTable, namesTable, whereSql)
+          ? await this.countSpecies(speciesTable, namesTable, whereSql, Boolean(searchText.text))
           : 0,
       }
     }
@@ -327,7 +327,7 @@ class DuckDbParquetReducedSpeciesCatalogReader implements ReducedSpeciesCatalogR
     const queriedRows = tableRows(rowsTable).map(parseSpeciesProjection)
     const rows = queriedRows.slice(0, limit)
     const totalEstimate = request.include_total
-      ? await this.countSpecies(speciesTable, namesTable, whereSql)
+      ? await this.countSpecies(speciesTable, namesTable, whereSql, Boolean(searchText.text))
       : 0
     const nextOffset = offset + rows.length
     const hasNextPage = request.include_total
@@ -427,29 +427,24 @@ class DuckDbParquetReducedSpeciesCatalogReader implements ReducedSpeciesCatalogR
     speciesTable: string,
     namesTable: string,
     whereSql: string,
+    hasSearchText: boolean,
   ): Promise<number> {
-    const countTable = await this.connection.query(`
-      WITH locale_names AS (
-        SELECT species_id,
-               normalized_name
-        FROM ${namesTable}
-      )
-      SELECT COUNT(*) AS total_count
-      FROM ${speciesTable} s
-      ${whereSql}
-    `)
-    const countRow = tableRows(countTable)[0]
-    return numberValue(countRow?.total_count)
+    const cteSql = hasSearchText
+      ? `WITH locale_names AS (SELECT species_id, normalized_name FROM ${namesTable})`
+      : ''
+    const countTable = await this.connection.query(
+      `${cteSql} SELECT COUNT(*) AS total_count FROM ${speciesTable} s ${whereSql}`,
+    )
+    return numberValue(tableRows(countTable)[0]?.total_count)
   }
 
   private async loadFilterOptions(): Promise<FilterOptions> {
     const speciesTable = readParquetSql(this.manifest.assets.species.map((asset) => asset.path))
     const columns = supportedFilterColumns(this.manifest.supportedFilters)
     if (columns.length === 0) return emptyFilterOptions()
-    const rowsTable = await this.connection.query(`
-      SELECT ${columns.map((column) => `s.${column}`).join(', ')}
-      FROM ${speciesTable} s
-    `)
+    const rowsTable = await this.connection.query(
+      `SELECT DISTINCT * FROM (SELECT ${columns.map((column) => `s.${column}`).join(', ')} FROM ${speciesTable} s)`,
+    )
     const rows = tableRows(rowsTable)
     const options = emptyFilterOptions()
     for (const filter of this.manifest.supportedFilters) {
@@ -814,71 +809,59 @@ function speciesProjectionSql({
   readonly searchText: NormalizedSearchText
   readonly sort?: SpeciesSearchRequest['sort']
 }): string {
-  const matchPredicate = searchText.text
-    ? nameMatchCondition('normalized_name', searchText)
-    : 'FALSE'
+  const cols = 's.id, s.slug, s.canonical_name, s.common_name, s.climate_zones, s.habit, s.growth_form, s.life_cycles'
+  if (!searchText.text) {
+    const hasFilter = whereSql.trim().length > 0
+    const filteredCte = hasFilter ? `filtered_species AS (SELECT ${cols} FROM ${speciesTable} s ${whereSql}),` : ''
+    const nameFilter = hasFilter ? 'WHERE species_id IN (SELECT id FROM filtered_species)' : ''
+    return `
+      WITH ${filteredCte}
+      primary_names AS (
+        SELECT species_id,
+               arg_min(common_name, (
+                 CASE WHEN CAST(is_primary AS VARCHAR) IN ('true', '1') THEN 0 ELSE 1 END,
+                 TRY_CAST(display_order AS INTEGER) IS NULL,
+                 COALESCE(TRY_CAST(display_order AS INTEGER), 0),
+                 LENGTH(common_name), common_name
+               )) AS common_name
+        FROM ${namesTable} ${nameFilter} GROUP BY species_id
+      )
+      SELECT ${cols}, primary_names.common_name AS localized_common_name, NULL::VARCHAR AS matched_common_name
+      FROM ${hasFilter ? 'filtered_species' : speciesTable} s
+      LEFT JOIN primary_names ON primary_names.species_id = s.id
+      ${speciesOrderBySql(searchText, sort)}
+    `
+  }
+  const matchPredicate = nameMatchCondition('normalized_name', searchText)
   const matchedNameTier = activeSearchNameTierSql('normalized_name', searchText)
   return `
     WITH locale_names AS (
-      SELECT species_id,
-             common_name,
-             normalized_name,
-             is_primary,
-             display_order
-      FROM ${namesTable}
+      SELECT species_id, common_name, normalized_name, is_primary, display_order FROM ${namesTable}
     ),
     primary_names AS (
-      SELECT species_id,
-             common_name,
-             normalized_name,
-             display_order
-      FROM (
-        SELECT species_id,
-               common_name,
-               normalized_name,
-               display_order,
+      SELECT species_id, common_name, normalized_name, display_order FROM (
+        SELECT species_id, common_name, normalized_name, display_order,
                ROW_NUMBER() OVER (
                  PARTITION BY species_id
                  ORDER BY (CASE WHEN CAST(is_primary AS VARCHAR) IN ('true', '1') THEN 0 ELSE 1 END),
-                          TRY_CAST(display_order AS INTEGER),
-                          LENGTH(common_name),
-                          common_name
+                          TRY_CAST(display_order AS INTEGER), LENGTH(common_name), common_name
                ) AS rank
         FROM locale_names
-      )
-      WHERE rank = 1
+      ) WHERE rank = 1
     ),
     matched_names AS (
-      SELECT species_id,
-             common_name,
-             match_tier
-      FROM (
-        SELECT species_id,
-               common_name,
-               ${matchedNameTier} AS match_tier,
+      SELECT species_id, common_name, match_tier FROM (
+        SELECT species_id, common_name, ${matchedNameTier} AS match_tier,
                ROW_NUMBER() OVER (
                  PARTITION BY species_id
                  ORDER BY ${matchedNameTier},
                           CASE WHEN CAST(is_primary AS VARCHAR) IN ('true', '1') THEN 0 ELSE 1 END,
-                          TRY_CAST(display_order AS INTEGER),
-                          LENGTH(common_name),
-                          common_name
+                          TRY_CAST(display_order AS INTEGER), LENGTH(common_name), common_name
                ) AS rank
-        FROM locale_names
-        WHERE ${matchPredicate}
-      )
-      WHERE rank = 1
+        FROM locale_names WHERE ${matchPredicate}
+      ) WHERE rank = 1
     )
-    SELECT s.id,
-           s.slug,
-           s.canonical_name,
-           s.common_name,
-           primary_names.common_name AS localized_common_name,
-           matched_names.common_name AS matched_common_name,
-           s.climate_zones,
-           s.habit,
-           s.growth_form,
-           s.life_cycles
+    SELECT ${cols}, primary_names.common_name AS localized_common_name, matched_names.common_name AS matched_common_name
     FROM ${speciesTable} s
     LEFT JOIN primary_names ON primary_names.species_id = s.id
     LEFT JOIN matched_names ON matched_names.species_id = s.id

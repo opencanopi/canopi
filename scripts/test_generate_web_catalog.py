@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 import unittest
 from unittest import mock
+import zlib
 
 from scripts import species_catalog_contract as contract
 
@@ -118,9 +119,9 @@ class GenerateWebCatalogTests(unittest.TestCase):
                 ["species/species-0000.parquet", "species/species-0001.parquet"],
             )
             for asset in manifest["assets"]["species"]:
-                species_asset = output_dir / asset["path"]
-                self.assertEqual(species_asset.read_bytes()[:4], b"PAR1")
-                self.assertEqual(species_asset.read_bytes()[-4:], b"PAR1")
+                raw = (output_dir / asset["path"]).read_bytes()
+                self.assertEqual((raw[:4], raw[-4:]), (b"PAR1", b"PAR1"))
+                self.assertEqual(raw[parse_page_header(raw, 4)["end"]:][:2], b"\x1f\x8b")
             self.assertEqual(
                 sorted(manifest["assets"]["names"].keys()),
                 sorted(EXPECTED_LOCALES),
@@ -1000,38 +1001,31 @@ def read_simple_parquet_rows(path: Path, fields):
     columns = []
     for field in fields:
         header = parse_page_header(data, offset)
-        offset = header["end"]
-        values = []
+        raw_page = data[header["end"]:header["end"] + header["compressed_size"]]
+        offset = header["end"] + header["compressed_size"]
+        page_bytes = zlib.decompress(raw_page, 31) if raw_page[:2] == b"\x1f\x8b" else raw_page
+        if len(page_bytes) != header["uncompressed_size"]:
+            raise AssertionError(f"{path} {field}: uncompressed_size {header['uncompressed_size']} != {len(page_bytes)}")
+        pos, values = 0, []
         for _ in range(header["num_values"]):
-            size = int.from_bytes(data[offset:offset + 4], "little")
-            offset += 4
-            values.append(data[offset:offset + size].decode("utf-8"))
-            offset += size
+            size = int.from_bytes(page_bytes[pos:pos + 4], "little")
+            values.append(page_bytes[pos + 4:pos + 4 + size].decode("utf-8"))
+            pos += 4 + size
         columns.append((field, values))
         rows = header["num_values"] if rows is None else rows
     result = [dict() for _ in range(rows or 0)]
     for field, values in columns:
         for index, value in enumerate(values):
-            if field in ("climate_zones", "life_cycles"):
-                result[index][field] = json.loads(value or "[]")
-            elif field == "is_primary":
-                result[index][field] = value == "true"
-            elif field == "display_order":
-                result[index][field] = int(value or "0")
-            else:
-                result[index][field] = value or None
+            if field in ("climate_zones", "life_cycles"): result[index][field] = json.loads(value or "[]")
+            elif field == "is_primary": result[index][field] = value == "true"
+            elif field == "display_order": result[index][field] = int(value or "0")
+            else: result[index][field] = value or None
     return result
 
 
 def parse_page_header(data: bytes, offset: int):
     header_end, fields = parse_compact_struct(data, offset)
-    compressed_size = fields[3]
-    data_page = fields[5]
-    return {
-        "end": header_end,
-        "compressed_size": compressed_size,
-        "num_values": data_page[1],
-    }
+    return {"end": header_end, "uncompressed_size": fields[2], "compressed_size": fields[3], "num_values": fields[5][1]}
 
 
 def parse_compact_struct(data: bytes, offset: int):
