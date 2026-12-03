@@ -4,9 +4,9 @@
 // - Candidate mode: until the reader release is tagged (no stable tag above v2.0.3, the last 2.0.x before the readers,
 //   2.1-M33), the readers build from the candidate and read the hand-made frozen fixtures only.
 // - Tag mode: from then on they build from the latest stable tag and read what the candidate writes. Before 2.1.0 that
-//   tag is the latest 2.0.x; from 2.1.0 on it is the previous stable minor's latest, since main then works on the next
-//   minor and every stable tag below it is that minor's or older. A tag that fails to build is the lane's red: there is
-//   no fallback to the candidate's tree.
+//   tag is the latest 2.0.x; from 2.1.0 on, when `candidateVersion` is given, it is the latest stable tag of a strictly
+//   earlier minor than the candidate's version (so a 2.1.1 patch candidate reads from 2.0.x, not 2.1.0). A tag that fails
+//   to build is the lane's red: there is no fallback to the candidate's tree.
 // - Maintenance branch (release/<major>.<minor>, a pull request into it or a candidate from it): the readers build from
 //   that candidate and read the frozen fixtures and what main, or the pending store step's branch (writer_ref), writes.
 // - The fixture checks (`node policy/gate/cli.mjs rollback-fixtures`), main's own judgement of the reader jobs around the
@@ -32,6 +32,8 @@ export interface RollbackContext {
   readonly candidate: string
   /** A maintenance run's writer: main by default, or a pending store step's branch. Empty is unset. */
   readonly writerRef?: string
+  /** Optional candidate version (`X.Y.Z` or `vX.Y.Z`); restricts tag mode to strictly earlier minors. */
+  readonly candidateVersion?: string
 }
 
 export interface RollbackRefs {
@@ -46,11 +48,18 @@ export interface RollbackRefs {
 
 type Version = readonly [number, number, number]
 const STABLE = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+const CANDIDATE_MINOR = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?(?:-.+)?$/
 const MAINTENANCE = /^release\/\d+\.\d+$/
 
 const version = (tag: string): Version | undefined => {
   const match = STABLE.exec(tag)
   return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : undefined
+}
+const minorOf = (raw: string | undefined): readonly [number, number] | undefined => {
+  if (!raw) return undefined
+  const match = CANDIDATE_MINOR.exec(raw.trim())
+  if (!match) throw new Error(`The rollback candidateVersion "${raw}" is not a valid semver version`)
+  return [Number(match[1]), Number(match[2])]
 }
 const compare = (a: Version, b: Version) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
 
@@ -67,9 +76,12 @@ export function resolveRollbackRefs(context: RollbackContext): RollbackRefs {
   }
   if (writerRef) throw new Error(`writer_ref ${writerRef} applies to a maintenance branch run (release/<major>.<minor>), not to ${branch}`)
   const floor = version(LAST_BEFORE_READERS) as Version
+  const candMinor = minorOf(context.candidateVersion)
   const latest = context.tags.flatMap((tag) => {
     const parsed = version(tag)
-    return parsed && compare(parsed, floor) > 0 ? [{ tag, parsed }] : []
+    if (!parsed || compare(parsed, floor) <= 0) return []
+    if (candMinor && !(parsed[0] < candMinor[0] || (parsed[0] === candMinor[0] && parsed[1] < candMinor[1]))) return []
+    return [{ tag, parsed }]
   }).sort((a, b) => compare(b.parsed, a.parsed))[0]
   if (!latest) {
     return { mode: 'candidate', reader: candidate, writer: null, log: `Rollback refs: candidate mode. No stable tag is above `
@@ -85,13 +97,14 @@ export const outputLines = (refs: RollbackRefs) => `mode=${refs.mode}\nreader=${
 
 /**
  * `node policy/gate/cli.mjs rollback-refs`'s exit code: tag names in `stdin`, one per line; ROLLBACK_BRANCH,
- * ROLLBACK_CANDIDATE and ROLLBACK_WRITER_REF in `env`. Prints the log, appends it to the job summary and the refs to the
- * step outputs when Actions names them.
+ * ROLLBACK_CANDIDATE, ROLLBACK_WRITER_REF and optional ROLLBACK_CANDIDATE_VERSION in `env`. Prints the log, appends it
+ * to the job summary and the refs to the step outputs when Actions names them.
  */
 export function runRollbackRefs(stdin: string, env: NodeJS.ProcessEnv): number {
   try {
     const refs = resolveRollbackRefs({ tags: stdin.split('\n').map((line) => line.trim()).filter(Boolean),
-      branch: env['ROLLBACK_BRANCH'] ?? '', candidate: env['ROLLBACK_CANDIDATE'] ?? '', writerRef: env['ROLLBACK_WRITER_REF'] ?? '' })
+      branch: env['ROLLBACK_BRANCH'] ?? '', candidate: env['ROLLBACK_CANDIDATE'] ?? '', writerRef: env['ROLLBACK_WRITER_REF'] ?? '',
+      candidateVersion: env['ROLLBACK_CANDIDATE_VERSION'] || undefined })
     process.stdout.write(`${refs.log}\n`)
     const summary = env['GITHUB_STEP_SUMMARY']
     if (summary) appendFileSync(summary, `${refs.log}\n`)

@@ -67,6 +67,18 @@ describe('the rollback lane\'s reader and writer refs (canopi-f47t.52.239)', () 
       reader: CANDIDATE, writer: 'main' })
   })
 
+  it('canopi-f47t.52.239: a 2.1.1 candidate reads from v2.0.5 (the previous minor\'s latest) and refuses a malformed candidateVersion', () => {
+    const tags = [...TODAY, 'v2.0.4', 'v2.0.5', 'v2.1.0', 'v2.1.1', 'v2.2.0-beta.1', 'v2.0.6']
+    expect(resolveRollbackRefs({ tags, branch: 'main', candidate: CANDIDATE, candidateVersion: '2.1.1' }))
+      .toMatchObject({ mode: 'tag', reader: 'v2.0.6', writer: CANDIDATE })
+    expect(resolveRollbackRefs({ tags: [...TODAY, 'v2.0.4', 'v2.0.5', 'v2.1.0'], branch: 'main', candidate: CANDIDATE, candidateVersion: '2.1.1' }))
+      .toMatchObject({ mode: 'tag', reader: 'v2.0.5', writer: CANDIDATE })
+    expect(resolveRollbackRefs({ tags, branch: 'main', candidate: CANDIDATE, candidateVersion: '2.2.0' }))
+      .toMatchObject({ mode: 'tag', reader: 'v2.1.1', writer: CANDIDATE })
+    expect(() => resolveRollbackRefs({ tags, branch: 'main', candidate: CANDIDATE, candidateVersion: 'not-a-version' }))
+      .toThrow('candidateVersion "not-a-version" is not a valid semver version')
+  })
+
   it('refuses a run with no candidate or no branch rather than guess one', () => {
     expect(() => resolveRollbackRefs({ tags: TODAY, branch: 'main', candidate: '' })).toThrow('no candidate commit')
     expect(() => resolveRollbackRefs({ tags: TODAY, branch: '', candidate: CANDIDATE })).toThrow('no branch')
@@ -141,7 +153,8 @@ describe('rollback.yml (canopi-f47t.52.239)', () => {
     expect(ROLLBACK.on.workflow_dispatch).toBeDefined()
     expect(resolveStep().env).toEqual({ ROLLBACK_BRANCH: '${{ inputs.branch || github.base_ref || github.ref_name }}',
       ROLLBACK_CANDIDATE: '${{ inputs.candidate || github.event.pull_request.head.sha || github.sha }}',
-      ROLLBACK_WRITER_REF: '${{ inputs.writer_ref }}' })
+      ROLLBACK_WRITER_REF: '${{ inputs.writer_ref }}',
+      ROLLBACK_CANDIDATE_VERSION: '${{ steps.version.outputs.version }}' })
   })
 
   /** `name`'s job, or a thrown error naming it. */
