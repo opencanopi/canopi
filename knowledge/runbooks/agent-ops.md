@@ -4,12 +4,14 @@ title: Agent operations runbook
 description: "Operational workflow for Canopi coding agents: OKF maintenance, pre-push parity gates, split-lens reviews, and board hygiene."
 tags: [runbook, agents, gates, workflow]
 generated: { by: antigravity/gemini, at: 2026-11-28T03:43:34Z }
+verified:
+  - { by: antigravity/gemini, at: 2026-12-03T06:13:47Z }
 sources:
   - id: agents-md
     resource: ../../AGENTS.md
     title: AGENTS.md
     digest: sha256:93a3c2525bd7cd13
-    last_modified: 2026-11-28T03:42:09Z
+    last_modified: 2026-11-28T03:46:26Z
   - id: agentic-delivery-md
     resource: ../../docs/guides/agentic-delivery.md
     title: docs/guides/agentic-delivery.md
@@ -18,8 +20,8 @@ sources:
   - id: native-and-release-md
     resource: ../../docs/guides/native-and-release.md
     title: docs/guides/native-and-release.md
-    digest: sha256:7acba45f3674bd02
-    last_modified: 2026-11-27T14:35:01Z
+    digest: sha256:2631ca162c74e3b9
+    last_modified: 2026-12-02T09:42:11Z
 ---
 
 # OKF knowledge loop
