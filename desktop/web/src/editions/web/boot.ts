@@ -34,6 +34,7 @@ import { readSpeciesListRecord, type BrowserStorage } from "../../platform/brows
 import { createBrowserDesignNotebookStore } from "../../platform/design-notebook.browser";
 import { createBrowserSavedStampStore } from "../../platform/saved-stamps.browser";
 import { createBrowserSpeciesListsStore } from "../../platform/species-lists.browser";
+import { createBrowserDataLibraryPort } from "./data-library";
 import { createServiceWorkerRuntime } from "./service-worker-primitives";
 import { createDesignCore } from "../../platform/design-core";
 import { createBrowserDesignHomeStore, type BrowserDesignHomeStore } from "../../platform/design-home.browser";
@@ -44,7 +45,6 @@ import { createUuid } from "../../utils/ids";
 import { WEB_EDITION_MANIFEST } from "./manifest";
 import { geocodingTransport as browserGeocodingTransport } from "../../app/geocoding/transport.browser";
 import { createBrowserFileDelivery } from "../../platform/file-delivery";
-import { createUnsupportedDataLibraryPort } from "../../platform/library";
 import { speciesCatalogWorkbench as browserSpeciesCatalogWorkbench } from "./species-catalog";
 import { createBrowserProblemReportWriter } from "./problem-report";
 import { CANOPI_VERSION } from "../../app/about/metadata";
@@ -149,7 +149,7 @@ export function bootWebEdition(): () => void {
       problemReport: problemReportWriter,
       geocoding: browserGeocodingTransport,
       fileDelivery: browserFileDelivery,
-      dataLibrary: createUnsupportedDataLibraryPort(),
+      dataLibrary: createBrowserDataLibraryPort(),
       designHome: idbHomeStore,
       fileAccess: browserFileAccessPort,
       appLifecycle: browserAppLifecyclePort,
