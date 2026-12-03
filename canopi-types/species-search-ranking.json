@@ -1,0 +1,143 @@
+{
+  "contract_format_version": 1,
+  "decision_ids": ["2.1-Q48", "2.1-Q49", "2.1-Q50", "2.1-Q51", "2.1-Q52"],
+  "tiers": [
+    { "rank": 1, "id": "display_exact", "description": "Display name equals normalized query" },
+    { "rank": 2, "id": "scientific_exact_or_prefix", "description": "Scientific name equals or starts with normalized query" },
+    { "rank": 3, "id": "display_word_prefix", "description": "Display name starts with normalized query in whole words" },
+    { "rank": 4, "id": "display_all_whole_words", "description": "Every query token is a whole word of the display name" },
+    { "rank": 5, "id": "display_all_word_prefixes", "description": "Every query token starts a word of the display name" },
+    { "rank": 6, "id": "other_locale_or_synonym", "description": "Any other locale name or synonym matches" },
+    { "rank": 7, "id": "compound_or_in_name_cjk", "description": "Compound parts and in-name CJK matches" },
+    { "rank": 8, "id": "text_tier", "description": "Text tier over uses, family and description (2.1-Q50)" }
+  ],
+  "order": [
+    { "field": "tier", "direction": "asc" },
+    { "field": "locale_count", "direction": "desc" },
+    { "field": "token_position_sum", "direction": "asc" },
+    { "field": "display_name_length", "direction": "asc" },
+    { "field": "canonical_name", "direction": "asc" }
+  ],
+  "browse": {
+    "score_formula": "edibility_rating * 36 + other_uses_rating * 6 + medicinal_rating",
+    "phases": [
+      "rated_by_score_desc",
+      "unrated_named_by_name_asc",
+      "unrated_unnamed_by_name_asc"
+    ]
+  },
+  "corpus": [
+    {
+      "locale": "fr",
+      "query": "pommier",
+      "kind": "common_name",
+      "expected_top5": [
+        "Malus domestica",
+        "Malus sylvestris",
+        "Malus mandshurica",
+        "Annona squamosa",
+        "Spondias dulcis"
+      ]
+    },
+    {
+      "locale": "en",
+      "query": "apple",
+      "kind": "common_name",
+      "expected_top5": [
+        "Malus domestica",
+        "Psidium guajava",
+        "Anacardium occidentale",
+        "Annona cherimola",
+        "Annona mucosa"
+      ]
+    },
+    {
+      "locale": "en",
+      "query": "oak",
+      "kind": "common_name",
+      "expected_top5": [
+        "Quercus",
+        "Quercus palustris",
+        "Quercus ilex",
+        "Quercus rotundifolia",
+        "Quercus bicolor"
+      ]
+    },
+    {
+      "locale": "en",
+      "query": "malus",
+      "kind": "scientific_prefix",
+      "expected_top5": [
+        "Malus ×magdeburgensis",
+        "Malus domestica",
+        "Malus mandshurica",
+        "Malus prunifolia",
+        "Malus sylvestris"
+      ]
+    },
+    {
+      "locale": "en",
+      "query": "querc",
+      "kind": "scientific_partial",
+      "expected_top5": [
+        "Quercus ilex",
+        "Quercus rotundifolia",
+        "Quercus bicolor",
+        "Quercus aucheri",
+        "Quercus ithaburensis subsp. macrolepis"
+      ]
+    },
+    {
+      "locale": "ja",
+      "query": "りんご",
+      "kind": "kana_folding",
+      "expected_top5": [
+        "Malus domestica",
+        "Vaccinium vitis-idaea",
+        "Chrysophyllum cainito"
+      ]
+    },
+    {
+      "locale": "ja",
+      "query": "リンゴ",
+      "kind": "kana_exact",
+      "expected_top5": [
+        "Malus domestica",
+        "Vaccinium vitis-idaea",
+        "Chrysophyllum cainito"
+      ]
+    },
+    {
+      "locale": "es",
+      "query": "manzano",
+      "kind": "common_name",
+      "expected_top5": [
+        "Malus domestica",
+        "Capsicum pubescens",
+        "Viburnum lantana",
+        "Pouteria arguacoensium",
+        "Malus sylvestris"
+      ]
+    },
+    {
+      "locale": "de",
+      "query": "apfel",
+      "kind": "common_name",
+      "expected_top5": [
+        "Malus domestica",
+        "Annona squamosa",
+        "Mentha ×villosa",
+        "Mammea americana",
+        "Pouteria sapota"
+      ]
+    },
+    {
+      "locale": "en",
+      "query": "",
+      "kind": "browse_recommended",
+      "expected_top5": [
+        "Hippophae rhamnoides"
+      ]
+    }
+  ]
+}
