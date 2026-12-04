@@ -30,7 +30,7 @@ pub enum AnalysisGroup {
 pub enum AnalysisLane {
     /// The pinned GeoLibre CLI, one 1024² core window plus `halo` cells at a
     /// time.
-    GeolibreWindowed { halo: u32 },
+    Windowed { halo: u32 },
 }
 
 /// A property of the input grid an analysis needs.
@@ -342,7 +342,7 @@ mod tests {
         id: "test.everything",
         version: 3,
         group: AnalysisGroup::Terrain,
-        lane: AnalysisLane::GeolibreWindowed { halo: 1 },
+        lane: AnalysisLane::Windowed { halo: 1 },
         inputs: &[AnalysisInputSpec {
             key: "dem",
             accepts: &[DEM],

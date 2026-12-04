@@ -3,36 +3,63 @@
 use super::windowed::{self, WindowedTool};
 use super::{AnalysisExecutor, ExecutorOutcome, RunContext};
 
-/// `terrain.slope@1`: the pinned GeoLibre projected slope, a 5×5 Florinsky
-/// stencil (two-cell halo) with `z_factor=1`, in degrees or percent. The
-/// tool substitutes the valid centre for missing neighbours, so quality is 1
-/// only where the whole 5×5 input was valid.
+/// `terrain.slope@1`: projected slope using Florinsky's 5×5 stencil (two-cell
+/// halo) in degrees or percent, computed on the in-process windowed engine
+/// (`canopi-yw3op`). Missing neighbours substitute the valid centre, so quality
+/// is 1 only where the whole 5×5 input was valid.
 pub(super) struct Slope;
 
 pub(super) static SLOPE: Slope = Slope;
+
+fn run_slope_degrees(dem: &[f32], w: usize, h: usize, cell_x: f64, cell_y: f64) -> Vec<f32> {
+    canopi_library::engines::terrain::slope_window(
+        dem,
+        w,
+        h,
+        cell_x,
+        cell_y,
+        canopi_library::engines::terrain::SlopeUnit::Degrees,
+    )
+}
+
+fn run_slope_percent(dem: &[f32], w: usize, h: usize, cell_x: f64, cell_y: f64) -> Vec<f32> {
+    canopi_library::engines::terrain::slope_window(
+        dem,
+        w,
+        h,
+        cell_x,
+        cell_y,
+        canopi_library::engines::terrain::SlopeUnit::Percent,
+    )
+}
 
 impl AnalysisExecutor for Slope {
     fn analysis_id(&self) -> &'static str {
         "terrain.slope"
     }
 
+    fn in_process_provenance(&self) -> Option<canopi_types::library::ToolProvenance> {
+        Some(in_process_provenance("slope"))
+    }
+
     fn run(&self, context: &RunContext<'_>) -> Result<ExecutorOutcome, String> {
         let unit = canopi_types::analysis_registry::choice(context.parameters, "unit")
             .ok_or_else(|| "slope needs a unit".to_string())?;
+        let kernel = match unit {
+            "degrees" => run_slope_degrees,
+            "percent" => run_slope_percent,
+            other => return Err(format!("unsupported slope unit '{other}'")),
+        };
         let output = context.output("slope")?;
         let tool = WindowedTool {
             tool: "slope",
-            args: vec![format!("--units={unit}"), "--z_factor=1".to_string()],
-            // A slope is never negative, so a negative marker cannot collide.
-            marker_is_unambiguous: |marker| marker < 0.0,
             stencil_quality: true,
-            in_process: None,
+            kernel,
         };
-        let engine = context.library.inner.geolibre.discover()?;
         let staged = windowed::run(context, "dem", output, &tool)?;
         Ok(ExecutorOutcome {
             outputs: vec![staged],
-            tool: engine.provenance(vec![tool.tool.to_string()]),
+            tool: in_process_provenance(tool.tool),
         })
     }
 }
@@ -90,10 +117,8 @@ impl AnalysisExecutor for Aspect {
         let output = context.output("aspect")?;
         let tool = WindowedTool {
             tool: "aspect",
-            args: Vec::new(),
-            marker_is_unambiguous: |marker| marker < 0.0,
             stencil_quality: true,
-            in_process: Some(run_aspect_kernel),
+            kernel: run_aspect_kernel,
         };
         let staged = windowed::run(context, "dem", output, &tool)?;
         Ok(ExecutorOutcome {
@@ -122,10 +147,8 @@ impl AnalysisExecutor for FrostPockets {
         let output = context.output("pockets")?;
         let tool = WindowedTool {
             tool: "frost-pockets",
-            args: Vec::new(),
-            marker_is_unambiguous: |marker| marker < 0.0,
             stencil_quality: true,
-            in_process: Some(run_frost_pockets_kernel),
+            kernel: run_frost_pockets_kernel,
         };
         let staged = windowed::run(context, "dem", output, &tool)?;
         Ok(ExecutorOutcome {
@@ -157,7 +180,7 @@ mod tests {
         }
         let whole = run_aspect_kernel(&east, w, h, 1.0, 1.0);
         assert!((whole[4 * w + 3] - 90.0).abs() < 1e-3);
-        let chunked = run_chunked_rows(&east, w, h, 3, 1, |s, cw, ch| {
+        let chunked = run_chunked_rows(&east, w, h, 3, 2, |s, cw, ch| {
             run_aspect_kernel(s, cw, ch, 1.0, 1.0)
         });
         assert!((whole[4 * w + 3] - chunked[4 * w + 3]).abs() < 1e-6);

@@ -17,26 +17,16 @@ use canopi_types::analysis_registry::{AnalysisLane, AnalysisOutputSpec, GridRequ
 use canopi_types::library::AnalysisUnavailable;
 use std::path::Path;
 
-/// Finite staging marker for GeoLibre windows: -2^127, exact in Float32 and in
-/// its decimal tag. The pinned tools compare neighbour NoData by equality, so
-/// NaN would not trigger their valid-centre substitution.
-const STAGING_NODATA: f32 = f32::from_bits(0xFF00_0000);
-
 /// In-process windowed terrain kernel (`(dem, width, height, cell_x, cell_y) -> values`).
 pub(super) type InProcessKernel = fn(&[f32], usize, usize, f64, f64) -> Vec<f32>;
 
-/// One tool run per window.
+/// One in-process windowed terrain tool run per chunk.
 pub(super) struct WindowedTool {
     pub tool: &'static str,
-    /// Arguments after `--input` and `--output`.
-    pub args: Vec<String>,
-    /// Whether a NoData marker the tool declares can never equal a real value.
-    pub marker_is_unambiguous: fn(f32) -> bool,
     /// Publish quality chunks: 1 where the whole halo neighbourhood was valid.
     pub stencil_quality: bool,
-    /// Optional in-process kernel (`canopi-library::engines::terrain`); when set,
-    /// runs directly in memory without spawning the external GeoLibre CLI.
-    pub in_process: Option<InProcessKernel>,
+    /// In-process kernel (`canopi-library::engines::terrain`).
+    pub kernel: InProcessKernel,
 }
 
 /// One computed chunk.
@@ -61,7 +51,7 @@ pub(super) fn run(
 ) -> Result<StagedRaster, String> {
     let library = context.library;
     let cancel = context.cancel;
-    let AnalysisLane::GeolibreWindowed { halo } = context.analysis.lane;
+    let AnalysisLane::Windowed { halo } = context.analysis.lane;
     let halo = i64::from(halo);
     let input = context.input(input_key)?;
     let spec = context.input_spec(input_key)?;
@@ -246,97 +236,25 @@ fn compute_block(
         height: (side + 2 * halo) as u32,
     };
     let resolved = generation::resolve_window(occurrences, lattice, halo_window, cancel)?;
-    let halo_grid = generation::window_grid(lattice, halo_window)?;
     let halo_side = halo_window.width as usize;
     let stem = format!("window-{chunk_x}-{chunk_y}");
-    let (block_raw, block_nodata) = if let Some(kernel) = tool.in_process {
-        let dem: Vec<f32> = resolved
-            .samples
-            .iter()
-            .zip(resolved.valid.iter())
-            .map(|(value, valid)| if *valid == 0 { f32::NAN } else { *value })
-            .collect();
-        let computed = kernel(
-            &dem,
-            halo_side,
-            halo_side,
-            lattice.geotransform[1].abs(),
-            lattice.geotransform[5].abs(),
-        );
-        let mut bytes = Vec::with_capacity(computed.len() * 4);
-        for v in computed {
-            bytes.extend_from_slice(&v.to_le_bytes());
-        }
-        (bytes, None)
-    } else {
-        if resolved
-            .samples
-            .iter()
-            .zip(resolved.valid.iter())
-            .any(|(value, valid)| *valid != 0 && *value == STAGING_NODATA)
-        {
-            return Err(format!(
-                "window {chunk_x},{chunk_y} holds a valid sample equal to the staging NoData marker"
-            ));
-        }
-        let staged: Vec<f32> = resolved
-            .samples
-            .iter()
-            .zip(resolved.valid.iter())
-            .map(|(value, valid)| if *valid == 0 { STAGING_NODATA } else { *value })
-            .collect();
-
-        let raw = scratch.join(format!("{stem}.raw"));
-        import::write_f32_raw(&raw, &staged)?;
-        let halo_path = scratch.join(format!("{stem}-halo.tif"));
-        let written = import::raw_to_tif(
-            engine,
-            cancel,
-            &raw,
-            &halo_path,
-            &halo_grid,
-            crs_ref,
-            STAGING_NODATA,
-        );
-        let _ = std::fs::remove_file(&raw);
-        written?;
-
-        let block_path = scratch.join(format!("{stem}-block.tif"));
-        let computed =
-            library
-                .inner
-                .geolibre
-                .run(tool.tool, &halo_path, &block_path, &tool.args, cancel);
-        let _ = std::fs::remove_file(&halo_path);
-        if let Err(error) = computed {
-            let _ = std::fs::remove_file(&block_path);
-            return Err(error);
-        }
-
-        // The tool marks uncomputed cells with its own NoData marker, so read it
-        // back and treat it as invalid before anything is persisted; a marker a
-        // real value could equal is refused by name.
-        let nodata = engine.probe(&block_path, cancel)?.nodata;
-        if let Some(marker) = nodata
-            && marker.is_finite()
-            && !(tool.marker_is_unambiguous)(marker)
-        {
-            let _ = std::fs::remove_file(&block_path);
-            return Err(format!(
-                "{} output declares NoData {marker}, which a real value could equal",
-                tool.tool
-            ));
-        }
-        let raw_bytes = import::raw_f32_bytes(
-            engine,
-            &block_path,
-            halo_window.width,
-            halo_window.height,
-            cancel,
-        );
-        let _ = std::fs::remove_file(&block_path);
-        (raw_bytes?, nodata)
-    };
+    let dem: Vec<f32> = resolved
+        .samples
+        .iter()
+        .zip(resolved.valid.iter())
+        .map(|(value, valid)| if *valid == 0 { f32::NAN } else { *value })
+        .collect();
+    let computed = (tool.kernel)(
+        &dem,
+        halo_side,
+        halo_side,
+        lattice.geotransform[1].abs(),
+        lattice.geotransform[5].abs(),
+    );
+    let mut block_raw = Vec::with_capacity(computed.len() * 4);
+    for v in computed {
+        block_raw.extend_from_slice(&v.to_le_bytes());
+    }
 
     let core_side = side as usize;
     let reach = halo as usize;
@@ -358,11 +276,7 @@ fn compute_block(
             let value = import::f32_sample(&block_raw, halo_y * halo_side + halo_x);
             let index = row * core_side + column;
             let centre_valid = resolved.valid[halo_y * halo_side + halo_x] != 0;
-            if centre_valid
-                && value.is_finite()
-                && Some(value) != block_nodata
-                && value != STAGING_NODATA
-            {
+            if centre_valid && value.is_finite() {
                 values[index] = value;
                 aggregate.valid_cells += 1;
                 aggregate.min_value = aggregate.min_value.min(f64::from(value));

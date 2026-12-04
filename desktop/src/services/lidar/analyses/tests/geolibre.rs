@@ -7,7 +7,6 @@ use super::*;
 /// computed in. The plane rises one metre per metre, so its slope is 45° and
 /// 100 % wherever it has neighbours.
 #[test]
-#[ignore = "requires the pinned GeoLibre CLI (CANOPI_GEOLIBRE_BIN)"]
 fn the_sampler_reads_a_published_slope_in_both_units() {
     let root = scratch_root("inspection");
     let library = LidarLibrary::open(&root).unwrap();
@@ -41,7 +40,6 @@ fn the_sampler_reads_a_published_slope_in_both_units() {
 /// centres invalid, marks quality only where the whole 5×5 input was valid,
 /// records what ran, and a second analysis is a separate result.
 #[test]
-#[ignore = "requires the pinned GeoLibre CLI (CANOPI_GEOLIBRE_BIN)"]
 #[expect(
     clippy::too_many_lines,
     reason = "ratcheted before 2.1-M188; split when this function next changes"
@@ -146,10 +144,14 @@ fn geolibre_slope_matches_the_analytic_surface_across_a_chunk_seam() {
         ("terrain.slope", 1)
     );
     let tool = provenance.tool.as_ref().expect("the tool is recorded");
-    assert!(tool.version.starts_with("geolibre-cli "), "{tool:?}");
+    assert_eq!(tool.engine, "canopi-library-terrain", "{tool:?}");
+    assert_eq!(
+        tool.version,
+        canopi_library::engines::terrain::TERRAIN_KERNEL_VERSION
+    );
     assert_eq!(
         tool.revision,
-        crate::services::lidar::geolibre::GEOLIBRE_REVISION
+        canopi_library::engines::terrain::TERRAIN_KERNEL_REVISION
     );
     assert_eq!(tool.tools, ["slope"]);
     assert_eq!(published.freshness, Freshness::Current);
@@ -178,42 +180,36 @@ fn geolibre_slope_matches_the_analytic_surface_across_a_chunk_seam() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// Cancelling while the GeoLibre child computes a window kills and reaps that
-/// child, publishes nothing and leaves no scratch behind.
-#[cfg(target_os = "linux")]
+/// Cancelling between blocks of a windowed run aborts immediately, publishes
+/// nothing and leaves no scratch behind (canopi-yw3op).
 #[test]
-#[ignore = "requires the pinned GeoLibre CLI (CANOPI_GEOLIBRE_BIN)"]
-fn cancelling_a_geolibre_run_kills_its_child_and_publishes_nothing() {
-    let root = scratch_root("cancel-child");
+fn cancelling_a_windowed_run_between_blocks_publishes_nothing() {
+    let root = scratch_root("cancel-between-blocks");
     let library = LidarLibrary::open(&root).unwrap();
-    let tool = library
-        .inner
-        .geolibre
-        .discover()
-        .expect("GeoLibre CLI")
-        .path;
-    let layer_id = import_layer(&library, &[curved_member(&root, 1024, 1024, 0..0)]);
+    let layer_id = import_layer(&library, &[curved_member(&root, 1040, 12, 600..603)]);
     let receipt = record(&library, &slope_request(&layer_id, "degrees", None));
-    let cancel = AtomicBool::new(false);
-    // A scoped watcher cancels once the child is running; the scope joins it.
-    let error = std::thread::scope(|scope| {
-        scope.spawn(|| {
-            let started = std::time::Instant::now();
-            while running(&tool) == 0 {
-                assert!(
-                    started.elapsed().as_secs() < 60,
-                    "the GeoLibre child never started"
-                );
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            cancel.store(true, std::sync::atomic::Ordering::SeqCst);
-        });
-        run_job(&library, &receipt.job_id, &cancel).expect_err("a cancelled run does not publish")
-    });
+    let cancel = std::sync::Arc::new(AtomicBool::new(false));
+    let reached = std::sync::Arc::new(AtomicBool::new(false));
+    let cancel_hook = cancel.clone();
+    let reached_hook = reached.clone();
+    let _guard = acceptance_hooks::on_block(Box::new(move |_scratch, has_output| {
+        assert!(
+            has_output,
+            "the cancel must follow completed block 0 output"
+        );
+        reached_hook.store(true, std::sync::atomic::Ordering::SeqCst);
+        cancel_hook.store(true, std::sync::atomic::Ordering::SeqCst);
+    }));
+    let error =
+        run_job(&library, &receipt.job_id, &cancel).expect_err("a cancelled run does not publish");
     assert_eq!(error, "cancelled");
-    assert_eq!(running(&tool), 0, "the GeoLibre child was reaped");
+    assert!(reached.load(std::sync::atomic::Ordering::SeqCst));
     assert_eq!(
         count(&library, "SELECT COUNT(*) FROM lidar_derived_heads"),
+        0
+    );
+    assert_eq!(
+        count(&library, "SELECT COUNT(*) FROM lidar_derived_generations"),
         0
     );
     assert!(
@@ -230,7 +226,6 @@ fn cancelling_a_geolibre_run_kills_its_child_and_publishes_nothing() {
 /// A run cancelled before its first window publishes nothing and leaves no
 /// scratch or unpublished rows.
 #[test]
-#[ignore = "requires the pinned GeoLibre CLI (CANOPI_GEOLIBRE_BIN)"]
 fn a_cancelled_run_publishes_nothing() {
     let root = scratch_root("cancel-early");
     let library = LidarLibrary::open(&root).unwrap();

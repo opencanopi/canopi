@@ -27,10 +27,13 @@ pub const TERRAIN_KERNEL_REVISION: &str = "windowed-v1";
 /// Maximum halo supported by windowed terrain kernels (contracts §7).
 pub const MAX_TERRAIN_HALO: usize = 8;
 
-/// Computes Horn's 3×3 gradient `(dz/dx, dz/dy)` at `(x, y)` in a row-major
-/// elevation buffer (`width × height`), returning `None` if the center or any
-/// of its 8 neighbours is non-finite or out of bounds.
-fn horn_gradient(
+/// Computes Florinsky's (2009) 5×5 third-order polynomial gradient `(dz/dx, dz/dy)`
+/// at `(x, y)` in a row-major elevation buffer (`width × height`).
+///
+/// Returns `None` when the center cell itself is non-finite. Missing, out-of-bounds,
+/// or non-finite neighbours substitute the valid center value, matching GeoLibre's
+/// 5×5 `slope` stencil and border behaviour (`canopi-yw3op`).
+fn florinsky_5x5_gradient(
     dem: &[f32],
     width: usize,
     height: usize,
@@ -39,31 +42,42 @@ fn horn_gradient(
     cell_x: f64,
     cell_y: f64,
 ) -> Option<(f64, f64)> {
-    if x == 0 || y == 0 || x + 1 >= width || y + 1 >= height {
+    let center = f64::from(*dem.get(y * width + x)?);
+    if !center.is_finite() {
         return None;
     }
-    let at = |cx: usize, cy: usize| -> Option<f64> {
-        let v = f64::from(*dem.get(cy * width + cx)?);
-        v.is_finite().then_some(v)
+    let at = |dx: isize, dy: isize| -> f64 {
+        let nx = x as isize + dx;
+        let ny = y as isize + dy;
+        if nx < 0 || ny < 0 || nx >= width as isize || ny >= height as isize {
+            return center;
+        }
+        let v = f64::from(dem[ny as usize * width + nx as usize]);
+        if v.is_finite() { v } else { center }
     };
-    let a = at(x - 1, y - 1)?;
-    let b = at(x, y - 1)?;
-    let c = at(x + 1, y - 1)?;
-    let d = at(x - 1, y)?;
-    let _e = at(x, y)?;
-    let f = at(x + 1, y)?;
-    let g = at(x - 1, y + 1)?;
-    let h = at(x, y + 1)?;
-    let i = at(x + 1, y + 1)?;
 
-    let dz_dx = ((c + 2.0 * f + i) - (a + 2.0 * d + g)) / (8.0 * cell_x);
-    let dz_dy = ((g + 2.0 * h + i) - (a + 2.0 * b + c)) / (8.0 * cell_y);
+    let dz_dx = (44.0 * (at(1, -2) - at(-1, -2) + at(1, 2) - at(-1, 2))
+        - 31.0 * (at(2, -2) - at(-2, -2) + at(2, 2) - at(-2, 2))
+        + 62.0 * (at(1, -1) - at(-1, -1) + at(1, 1) - at(-1, 1))
+        + 5.0 * (at(2, -1) - at(-2, -1) + at(2, 1) - at(-2, 1))
+        + 68.0 * (at(1, 0) - at(-1, 0))
+        + 17.0 * (at(2, 0) - at(-2, 0)))
+        / (420.0 * cell_x);
+
+    let dz_dy = (44.0 * (at(-2, 1) - at(-2, -1) + at(2, 1) - at(2, -1))
+        - 31.0 * (at(-2, 2) - at(-2, -2) + at(2, 2) - at(2, -2))
+        + 62.0 * (at(-1, 1) - at(-1, -1) + at(1, 1) - at(1, -1))
+        + 5.0 * (at(-1, 2) - at(-1, -2) + at(1, 2) - at(1, -2))
+        + 68.0 * (at(0, 1) - at(0, -1))
+        + 17.0 * (at(0, 2) - at(0, -2)))
+        / (420.0 * cell_y);
+
     Some((dz_dx, dz_dy))
 }
 
-/// Computes terrain slope over a window (`width × height`) using Horn's 3×3
-/// gradient (halo = 1). Border cells and cells with non-finite neighbours yield
-/// `f32::NAN`.
+/// Computes terrain slope over a window (`width × height`) using Florinsky's 5×5
+/// gradient (halo = 2; `canopi-yw3op`). Non-finite center cells yield `f32::NAN`;
+/// missing/border neighbours substitute the valid center.
 #[must_use]
 pub fn slope_window(
     dem: &[f32],
@@ -76,7 +90,9 @@ pub fn slope_window(
     let mut out = vec![f32::NAN; width * height];
     for y in 0..height {
         for x in 0..width {
-            if let Some((dz_dx, dz_dy)) = horn_gradient(dem, width, height, x, y, cell_x, cell_y) {
+            if let Some((dz_dx, dz_dy)) =
+                florinsky_5x5_gradient(dem, width, height, x, y, cell_x, cell_y)
+            {
                 let rise_run = dz_dx.hypot(dz_dy);
                 let val = match unit {
                     SlopeUnit::Degrees => rise_run.atan().to_degrees(),
@@ -90,8 +106,8 @@ pub fn slope_window(
 }
 
 /// Computes terrain aspect in clockwise degrees from north (`0..360`) over a
-/// window (`width × height`) using Horn's 3×3 gradient (halo = 1;
-/// `canopi-h90p.9.4`).
+/// window (`width × height`) using Florinsky's 5×5 gradient (halo = 2;
+/// `canopi-h90p.9.4`, `canopi-yw3op`).
 ///
 /// Flat cells (`dz/dx == 0 && dz/dy == 0`) emit [`ASPECT_FLAT_SENTINEL`] (`-1.0`).
 #[must_use]
@@ -105,7 +121,9 @@ pub fn aspect_window(
     let mut out = vec![f32::NAN; width * height];
     for y in 0..height {
         for x in 0..width {
-            if let Some((dz_dx, dz_dy)) = horn_gradient(dem, width, height, x, y, cell_x, cell_y) {
+            if let Some((dz_dx, dz_dy)) =
+                florinsky_5x5_gradient(dem, width, height, x, y, cell_x, cell_y)
+            {
                 if dz_dx == 0.0 && dz_dy == 0.0 {
                     out[y * width + x] = ASPECT_FLAT_SENTINEL;
                 } else {
@@ -227,10 +245,12 @@ mod tests {
         assert!((deg[5 * w + 5] - 45.0).abs() < 1e-4);
         assert!((pct[5 * w + 5] - 100.0).abs() < 1e-4);
 
-        let chunked = run_chunked_rows(&dem, w, h, 3, 1, |s, cw, ch| {
+        let chunked = run_chunked_rows(&dem, w, h, 3, 2, |s, cw, ch| {
             slope_window(s, cw, ch, 1.0, 1.0, SlopeUnit::Degrees)
         });
         assert_rasters_equal(&deg, &chunked);
+        // Border cells with valid center substitute the center for missing neighbours (never NaN).
+        assert!(deg[0].is_finite());
     }
 
     #[test]
@@ -249,7 +269,7 @@ mod tests {
         let east_aspect = aspect_window(&east, w, h, 1.0, 1.0);
         assert!((east_aspect[4 * w + 4] - 90.0).abs() < 1e-4);
 
-        let chunked = run_chunked_rows(&east, w, h, 3, 1, |s, cw, ch| {
+        let chunked = run_chunked_rows(&east, w, h, 3, 2, |s, cw, ch| {
             aspect_window(s, cw, ch, 1.0, 1.0)
         });
         assert_rasters_equal(&east_aspect, &chunked);

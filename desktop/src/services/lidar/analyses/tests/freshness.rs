@@ -90,20 +90,23 @@ fn stale_reasons_name_what_changed() {
         }
     );
 
-    let newer = installed("geolibre-cli 1.6.0");
-    let mut check = FreshnessCheck::new(&connection, &newer);
+    // Without an engine an in-process result stays Current; an older kernel revision is ToolUpdated (canopi-yw3op).
+    let mut check = FreshnessCheck::new(&connection, &Err("missing".to_string()));
+    assert_eq!(check.of("item-c").unwrap(), Freshness::Current);
+    let old_tool = r#"{"engine":"canopi-library-terrain","version":"1","revision":"windowed-v0","tools":["slope"]}"#;
+    connection
+        .execute("UPDATE library_analysis_job_details SET tool_provenance = ?1 WHERE definition_id = 'adef-c'", [old_tool])
+        .unwrap();
+    let mut check = FreshnessCheck::new(&connection, &Err("missing".to_string()));
     assert_eq!(
         check.of("item-c").unwrap(),
         Freshness::Stale {
             reasons: vec![StaleReason::ToolUpdated {
-                from: "geolibre-cli 1.5.3 (aac2b743978)".to_string(),
-                to: "geolibre-cli 1.6.0 (aac2b743978)".to_string(),
+                from: "1 (windowed-v0)".to_string(),
+                to: "1 (windowed-v1)".to_string(),
             }]
         }
     );
-    // Without an engine nothing claims the tool changed.
-    let mut check = FreshnessCheck::new(&connection, &Err("missing".to_string()));
-    assert_eq!(check.of("item-c").unwrap(), Freshness::Current);
     drop(connection);
     drop(library);
     let _ = std::fs::remove_dir_all(root);

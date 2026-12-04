@@ -81,17 +81,19 @@ mod tests {
 
     #[test]
     fn terrain_window_exports_produce_expected_slope_aspect_and_frost_pockets() {
-        // 3x3 plane dipping east by 1 m per 1 m cell => 45 deg slope, 90 deg aspect.
+        // 5x5 plane dipping east by 1 m per 1 m cell => 45 deg slope, 90 deg aspect (Florinsky 5x5).
         let dem = [
-            10.0_f32, 9.0, 8.0, //
-            10.0, 9.0, 8.0, //
-            10.0, 9.0, 8.0,
+            12.0_f32, 11.0, 10.0, 9.0, 8.0, //
+            12.0, 11.0, 10.0, 9.0, 8.0, //
+            12.0, 11.0, 10.0, 9.0, 8.0, //
+            12.0, 11.0, 10.0, 9.0, 8.0, //
+            12.0, 11.0, 10.0, 9.0, 8.0,
         ];
-        let slope = slope_window(&dem, 3, 3, 1.0, 1.0);
-        assert!((slope[4] - 45.0).abs() < 0.01, "slope={}", slope[4]);
+        let slope = slope_window(&dem, 5, 5, 1.0, 1.0);
+        assert!((slope[12] - 45.0).abs() < 0.01, "slope={}", slope[12]);
 
-        let aspect = aspect_window(&dem, 3, 3, 1.0, 1.0);
-        assert!((aspect[4] - 90.0).abs() < 0.01, "aspect={}", aspect[4]);
+        let aspect = aspect_window(&dem, 5, 5, 1.0, 1.0);
+        assert!((aspect[12] - 90.0).abs() < 0.01, "aspect={}", aspect[12]);
 
         // 3x3 basin with centre 2 m lower than rim.
         let basin = [

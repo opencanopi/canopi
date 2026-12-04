@@ -31,7 +31,7 @@ fn every_registry_entry_has_exactly_one_executor() {
             .filter(|executor| executor.analysis_id() == analysis.id)
             .count();
         assert_eq!(matching, 1, "{} needs exactly one executor", analysis.id);
-        let AnalysisLane::GeolibreWindowed { halo } = analysis.lane;
+        let AnalysisLane::Windowed { halo } = analysis.lane;
         assert!(
             halo <= crate::services::lidar::prepared_raster::MAX_RECIPE_HALO,
             "{} reads beyond the bounded halo",
@@ -117,14 +117,13 @@ fn offers_name_why_an_item_cannot_feed_an_analysis() {
         slope(&facts(ground, "m", Some("geographic")), &engine),
         Some(AnalysisUnavailable::GridNotProjectedMetres)
     );
+    // In-process windowed analyses do not require the external GeoLibre binary (canopi-yw3op).
     assert_eq!(
         slope(
             &facts(ground, "m", Some(CRS_PROJECTED_METRE)),
             &Err("the GeoLibre engine is not installed".to_string())
         ),
-        Some(AnalysisUnavailable::EngineMissing {
-            detail: "the GeoLibre engine is not installed".to_string()
-        })
+        None
     );
 }
 
@@ -292,13 +291,18 @@ fn invalid_requests_are_refused_by_name_and_create_nothing() {
         },
         "no output 'aspect'",
     );
-    // A missing engine refuses creation too.
+    // In-process windowed analyses stay available even when GeoLibre is absent (canopi-yw3op).
     library
         .inner
         .geolibre
         .preset(Err("the GeoLibre engine is not installed".to_string()));
-    let error = library.create_analysis(&valid()).unwrap_err();
-    assert!(error.contains("not installed"), "{error}");
+    let snapshot = library.library_snapshot().unwrap();
+    assert!(!snapshot.engines.geolibre.available);
+    assert_eq!(summary(&snapshot.items, &ground).offers.len(), 3);
+    assert_eq!(
+        summary(&snapshot.items, &ground).offers[0].unavailable,
+        None
+    );
     for table in [
         "library_analysis_definitions",
         "lidar_analysis_inputs",
@@ -311,15 +315,6 @@ fn invalid_requests_are_refused_by_name_and_create_nothing() {
             "{table}"
         );
     }
-    // The snapshot says why new runs are unavailable; nothing else changes.
-    let snapshot = library.library_snapshot().unwrap();
-    assert!(!snapshot.engines.geolibre.available);
-    assert_eq!(
-        summary(&snapshot.items, &ground).offers[0].unavailable,
-        Some(AnalysisUnavailable::EngineMissing {
-            detail: "the GeoLibre engine is not installed".to_string()
-        })
-    );
     drop(library);
     let _ = std::fs::remove_dir_all(root);
 }
