@@ -52,7 +52,7 @@ In 2.0 about 69 commands return `Result<_, String>`. The frontend recognises bus
 
 ## Checks
 
-- `native_call_contract` (to be created by Phase 3 N1, with its shared fixtures), a Rust suite on tokio paused time (a running blocking task stops auto-advance, so tests call `advance`): queues are bounded, interactive work goes first, Busy comes only on deadline expiry, long work shows as Queued, and every request settles exactly once; N concurrent requests under one `OperationId` give N settlement events.
+- `native_call_contract` (built in Phase N1, with its shared fixtures), a Rust suite on tokio paused time (a running blocking task stops auto-advance, so tests call `advance`): queues are bounded, interactive work goes first, Busy comes only on deadline expiry, long work shows as Queued, and every request settles exactly once; N concurrent requests under one `OperationId` give N settlement events.
 - `ipc/transport.test.ts` (one invoke per action, no retry; shared-fixture cases added by Phase 3 N1) and a policy test that every L4 surface has an error boundary (built in Phase 1).
 - `every_code_reaches_the_report` and `problem_report_always_carries_every_section` (built in Phase 1); `problem-report-diagnostics.test.ts`, `map-error-redaction.test.ts` and `settings-sections.test.tsx` (exist).
 - One tagged redaction corpus (`canopi-types/fixtures/redaction/`, shared and native-only cases), run by Rust and TS, plus idempotence and survivor property tests (built in Phase 1).
