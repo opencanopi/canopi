@@ -666,7 +666,7 @@
         },
         {
           "name": "browse_score",
-          "logical_type": "integer_text"
+          "logical_type": "nullable_integer_text"
         }
       ]
     },

@@ -62,7 +62,7 @@ _SPECIES_BASE_FIELDS = {
     "common_name": "nullable_text", "normalized_canonical_name": "required_text",
     "normalized_common_name": "nullable_text", "climate_zones": "json_text_array",
     "habit": "nullable_text", "growth_form": "nullable_text", "life_cycles": "json_text_array",
-    "uses": "nullable_text", "browse_score": "integer_text",
+    "uses": "nullable_text", "browse_score": "nullable_integer_text",
 }
 
 PROJECTED_ROW_CAPABILITIES = {
@@ -190,14 +190,12 @@ def generate_web_catalog(
         try:
             climate_zones = load_climate_zones(conn)
             species_uses = load_species_uses(conn)
-            species_with_photos = load_species_with_images(conn)
 
             species_assets = write_species_assets(
                 conn,
                 staging_dir,
                 climate_zones,
                 species_uses=species_uses,
-                species_with_photos=species_with_photos,
                 source_columns=projection.species_columns,
                 table_plan=artifact_plan.table_plan(
                     artifact_contract.ArtifactTable.SPECIES
@@ -430,7 +428,7 @@ def remove_path_if_present(path: Path) -> None:
 
 def write_species_assets(
     conn: sqlite3.Connection, output_dir: Path, climate_zones: dict[str, list[str]], *,
-    species_uses: dict[str, list[dict[str, Any]]], species_with_photos: set[str],
+    species_uses: dict[str, list[dict[str, Any]]],
     source_columns: tuple[storage_contract.StorageColumn, ...],
     table_plan: artifact_contract.ArtifactTablePlan, shard_count: int,
 ) -> list[artifact_contract.ArtifactAsset]:
@@ -453,7 +451,7 @@ def write_species_assets(
             "growth_form": first_present(row["growth_form_type"], row["growth_form_shape"], row["growth_habit"]),
             "life_cycles": life_cycles_from_flags(row["is_annual"], row["is_biennial"], row["is_perennial"]),
             "uses": json.dumps(uses_list, ensure_ascii=False, separators=(",", ":")) if uses_list else None,
-            "browse_score": compute_browse_score(row, has_image=species_id in species_with_photos),
+            "browse_score": compute_browse_score(row),
         }
         for field in detail_fields:
             raw_payload[field.name] = coerce_logical_value(row[field.name], field.logical_type)
@@ -611,12 +609,11 @@ def coerce_logical_value(value: Any, logical_type: str) -> Any:
     return str(value)
 
 
-def compute_browse_score(row: sqlite3.Row, *, has_image: bool) -> int:
-    score = (100 if row["common_name"] else 0) + (50 if has_image else 0)
-    if row["edibility_rating"] is not None and int(row["edibility_rating"]) > 0: score += int(row["edibility_rating"]) * 10
-    if row["medicinal_rating"] is not None and int(row["medicinal_rating"]) > 0: score += int(row["medicinal_rating"]) * 5
-    tier = row["data_quality_tier"]
-    return score + (20 if tier in ("A", "high", "tier_1") else 10 if tier in ("B", "medium", "tier_2") else 0)
+def compute_browse_score(row: sqlite3.Row) -> int | None:
+    vals = (row["edibility_rating"], row["other_uses_rating"], row["medicinal_rating"])
+    if all(v is None for v in vals): return None
+    e, o, m = (int(v) if v is not None else 0 for v in vals)
+    return e * 36 + o * 6 + m
 
 
 def load_species_uses(conn: sqlite3.Connection) -> dict[str, list[dict[str, Any]]]:
@@ -627,15 +624,6 @@ def load_species_uses(conn: sqlite3.Connection) -> dict[str, list[dict[str, Any]
         if row["glossary_description"]: entry["glossary_description"] = row["glossary_description"]
         uses.setdefault(row["species_id"], []).append(entry)
     return uses
-
-
-def load_species_with_images(conn: sqlite3.Connection) -> set[str]:
-    result: set[str] = set()
-    if table_exists(conn, "species_images"):
-        result.update(r["species_id"] for r in conn.execute("SELECT DISTINCT species_id FROM species_images WHERE url IS NOT NULL AND url != ''"))
-    if "image_urls" in table_columns(conn, "species"):
-        result.update(r["id"] for r in conn.execute("SELECT id FROM species WHERE image_urls IS NOT NULL AND image_urls != '' AND image_urls != '[]'"))
-    return result
 
 
 def write_glossary_asset(conn: sqlite3.Connection, output_dir: Path, *, locales: tuple[str, ...]) -> None:
