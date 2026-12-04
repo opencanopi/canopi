@@ -145,15 +145,6 @@
       "instead": "Needs Canopi Desktop",
       "decided": "2.1-Q122",
       "pending": "N5"
-    },
-    {
-      "id": "notebook-sections",
-      "kind": "gate",
-      "lacks": ["web"],
-      "reason": "not built yet",
-      "instead": "none",
-      "decided": "2.1-M563",
-      "pending": "2.1.3"
     }
   ]
 }

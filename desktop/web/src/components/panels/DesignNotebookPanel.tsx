@@ -10,7 +10,6 @@ import {
 import type { DesignNotebookEntry, DesignNotebookSection } from '../../generated/contracts'
 import { DockPanelHeader } from '../shared/DockPanelHeader'
 import { InlineRenameField } from '../shared/InlineRenameField'
-import { editionPorts, hasEditionPorts } from '../../platform/edition-ports'
 import styles from './DesignNotebookPanel.module.css'
 import { usePointerReorder } from '../shared/usePointerReorder'
 
@@ -48,7 +47,7 @@ export function DesignNotebookPanel({
 }: DesignNotebookPanelProps) {
   const lang = locale.value
   const view = workbench.view.value
-  const sectionsEnabled = !hasEditionPorts() || editionPorts().capabilities.has('notebook-sections')
+  const sectionsEnabled = true
   const listRef = useRef<HTMLDivElement>(null)
   const suppressNextOpenPathRef = useRef<string | null>(null)
   const suppressOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)

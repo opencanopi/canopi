@@ -144,7 +144,7 @@ describe('Web N2 parity: saved stamps & Design Notebook through real browser ada
     expect(notices.peek().length).toBeGreaterThan(0)
   })
 
-  it('exercises browser notebook section refusals and stamp library mutations', async () => {
+  it('exercises browser notebook sections, reorder, relocate, and stamp library mutations', async () => {
     const storage = createMemoryStorage()
     const notebook = createBrowserDesignNotebookStore(storage, () => '2026-12-04T00:00:00.000Z')
     const stamps = createBrowserSavedStampStore(storage, () => '2026-12-04T00:00:00.000Z')
@@ -152,15 +152,26 @@ describe('Web N2 parity: saved stamps & Design Notebook through real browser ada
 
     expect(await notebook.loadRecentDesigns()).toEqual([])
     await notebook.addDesignReference('draft-1', makeDesign('Plot 1'))
-    expect((await notebook.loadSnapshot()).entries.map((e) => e.path)).toEqual(['draft-1'])
-    await expect(notebook.createSection('S')).rejects.toThrow('notebook-sections')
-    await expect(notebook.renameSection('s1', 'S2')).rejects.toThrow('notebook-sections')
-    await expect(notebook.deleteSection('s1')).rejects.toThrow('notebook-sections')
-    await expect(notebook.moveEntryToSection('draft-1', 's1')).rejects.toThrow('notebook-sections')
-    await expect(notebook.reorderSections(['s1'])).rejects.toThrow('notebook-sections')
-    await expect(notebook.reorderEntries(['draft-1'])).rejects.toThrow('notebook-sections')
-    await expect(notebook.relocateEntry('draft-1', null, ['draft-1'])).rejects.toThrow('notebook-sections')
+    await notebook.addDesignReference('draft-2', makeDesign('Plot 2'))
+    expect((await notebook.loadSnapshot()).entries.map((e) => e.path)).toEqual(['draft-2', 'draft-1'])
+
+    const sec1 = await notebook.createSection('North Field')
+    const sec2 = await notebook.createSection('South Field')
+    await notebook.renameSection(sec1.id, 'North Orchard')
+    await notebook.reorderSections([sec2.id, sec1.id])
+    await notebook.moveEntryToSection('draft-1', sec1.id)
+    await notebook.reorderEntries(['draft-1', 'draft-2'])
+    await notebook.relocateEntry('draft-2', sec2.id, ['draft-2', 'draft-1'])
+    const snap = await notebook.loadSnapshot()
+    expect(snap.sections.map((s) => s.name)).toEqual(['South Field', 'North Orchard'])
+    expect(snap.entries.map((e) => [e.path, e.section_id])).toEqual([
+      ['draft-2', sec2.id],
+      ['draft-1', sec1.id],
+    ])
+    await notebook.deleteSection(sec1.id)
+    expect((await notebook.loadSnapshot()).entries.find((e) => e.path === 'draft-1')?.section_id).toBeNull()
     await notebook.removeEntry('draft-1')
+    await notebook.removeEntry('draft-2')
     expect((await notebook.loadSnapshot()).entries).toEqual([])
 
     const wb = createSavedObjectStampWorkbench()
@@ -181,13 +192,15 @@ describe('Web N2 parity: saved stamps & Design Notebook through real browser ada
     cleanups.push(() => nbWb.dispose())
     await nbWb.load()
     await nbWb.loadRecentDesigns()
+    await nbWb.createSection('Sec')
+    const createdSec = nbWb.view.value.sections.find((s) => s.name === 'Sec')
+    expect(createdSec?.name).toBe('Sec')
+    await nbWb.renameSection(createdSec!.id, 'Sec 2')
+    await nbWb.reorderSections([createdSec!.id])
+    await nbWb.moveEntryToSection('draft-1', createdSec!.id)
+    await nbWb.reorderEntries(['draft-1'])
+    await nbWb.deleteSection(createdSec!.id)
     await nbWb.removeEntry('draft-1')
-    await expect(nbWb.createSection('Sec')).rejects.toThrow('notebook-sections')
-    await expect(nbWb.renameSection('s1', 'Sec 2')).rejects.toThrow('notebook-sections')
-    await expect(nbWb.deleteSection('s1')).rejects.toThrow('notebook-sections')
-    await expect(nbWb.moveEntryToSection('draft-1', 's1')).rejects.toThrow('notebook-sections')
-    await expect(nbWb.reorderSections(['s1'])).rejects.toThrow('notebook-sections')
-    await expect(nbWb.reorderEntries(['draft-1'])).rejects.toThrow('notebook-sections')
 
     const adapter = createBrowserCanvasRuntimeAppAdapter()
     expect(adapter.sceneSession?.placeSavedStamp?.({} as never, (() => {}) as never)).toBe(false)
