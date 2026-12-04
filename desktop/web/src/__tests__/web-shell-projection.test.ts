@@ -78,6 +78,7 @@ describe('Web Edition shell projection', () => {
       'file.rename',
       'file.downloadCanopi',
       'file.revert',
+      'file.addData',
       'file.importGeoJson',
       'file.dataLibrary',
       'file.exportCanvasPdf',
@@ -94,7 +95,7 @@ describe('Web Edition shell projection', () => {
     expect(disabled.get('file.exportGeoJson')).toBe(true)
     expect(projection.panelBar.primary.map((command) => command.id)).toEqual(['nav.canvas'])
     expect(projection.panelBar.design.map((command) => command.id)).toEqual([
-      'nav.layers', 'nav.speciesKey', 'nav.plantDb', 'nav.favorites',
+      'nav.layers', 'nav.siteData', 'nav.speciesKey', 'nav.plantDb', 'nav.favorites',
     ])
     expect(projection.panelBar.planning.map((command) => command.id)).toEqual([
       'nav.calendar', 'nav.budget', 'nav.consortium', 'nav.designNotebook', 'nav.stories',

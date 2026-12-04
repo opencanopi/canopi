@@ -109,7 +109,7 @@ describe('shared edition workspace composition', () => {
     designSessionFixture.file = {} as CanopiFile
     const desktop = editions.Desktop()
     expect(desktop.design.map(({ panel }) => panel).slice(0, 2)).toEqual(['layers', 'site-data'])
-    expect(editions.Web().design.some(({ panel }) => panel === 'site-data')).toBe(false)
+    expect(editions.Web().design.some(({ panel }) => panel === 'site-data')).toBe(true)
     const Surface = () => <p data-testid="panel" />
     function Workspace() {
       const projection = editions.Desktop()

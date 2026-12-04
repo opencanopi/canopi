@@ -141,6 +141,10 @@ export function bootWebEdition(): () => void {
   });
   const serviceWorkerRuntime = createServiceWorkerRuntime();
   void serviceWorkerRuntime.isKeepCatalogEnabled();
+  const webDataLibrary = createBrowserDataLibraryPort({
+    useOpfs: true,
+    createTerrainWorker: () => new Worker(new URL('./library-terrain.worker.ts', import.meta.url), { type: 'module' }),
+  });
   const disposeAppLifetime = installAppLifetime({
     failureStorage: "device",
     ports: {
@@ -150,10 +154,7 @@ export function bootWebEdition(): () => void {
       problemReport: problemReportWriter,
       geocoding: browserGeocodingTransport,
       fileDelivery: browserFileDelivery,
-      dataLibrary: createBrowserDataLibraryPort({
-        useOpfs: true,
-        createTerrainWorker: () => new Worker(new URL('./library-terrain.worker.ts', import.meta.url), { type: 'module' }),
-      }),
+      dataLibrary: webDataLibrary,
       designHome: idbHomeStore,
       fileAccess: browserFileAccessPort,
       appLifecycle: browserAppLifecyclePort,
@@ -212,6 +213,10 @@ export function bootWebEdition(): () => void {
   window.addEventListener("pagehide", onPageHide);
   window.addEventListener("pageshow", onPageShow);
   window.addEventListener("storage", onLegacyStorage);
+  void webDataLibrary.open().catch(() => {
+    // Private-mode unavailability or held-elsewhere lock is surfaced on first library action.
+  });
+  const detachLibraryBfcache = webDataLibrary.attachBfcacheHandlers(window);
 
   const disposeTheme = initTheme();
   const settingsInstallation = installSettingsProjection(browserSettingsPlatformAdapter);
@@ -281,6 +286,8 @@ export function bootWebEdition(): () => void {
     withdrawDraftStoreBlockedNotice();
     setWebStorageUnchecked(false);
     idbHomeStore.dispose();
+    detachLibraryBfcache();
+    webDataLibrary.dispose();
     stopReleaseWatch();
     disposeDraftPersistence();
     settingsInstallation.dispose();

@@ -497,6 +497,106 @@
       "ceiling": 125000,
       "tolerance": 0.05,
       "bead": "canopi-capt2s2c"
+    },
+    "web chunk: DataDialogs": {
+      "ceiling": 40000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: LercDecode": {
+      "ceiling": 26000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: SiteDataPanel": {
+      "ceiling": 37000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: basedecoder": {
+      "ceiling": 2000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: deflate": {
+      "ceiling": 1000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: display": {
+      "ceiling": 1750000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: item-text": {
+      "ceiling": 12000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: jpeg": {
+      "ceiling": 25000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: lerc": {
+      "ceiling": 110000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: library-geotiff": {
+      "ceiling": 580000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: lzw": {
+      "ceiling": 4000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: packbits": {
+      "ceiling": 1500,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: pako.esm": {
+      "ceiling": 105000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: raw": {
+      "ceiling": 1000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: webimage": {
+      "ceiling": 3000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: worker": {
+      "ceiling": 920000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: zstd": {
+      "ceiling": 180000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: zstddec.modern": {
+      "ceiling": 85000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web wasm: cog_tiler_wasm_bg": {
+      "ceiling": 150000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web wasm: whitebox_wasm_bg": {
+      "ceiling": 4700000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
     }
   }
 }

@@ -66,7 +66,7 @@ function row(
 export const PANEL_DESCRIPTORS: readonly PanelDescriptor[] = [
   row('canvas', 'nav.canvas', 'panelRail.canvas', 'primary', 0),
   row('layers', 'nav.layers', 'panelRail.layers', 'design', 0, 1),
-  row('site-data', 'nav.siteData', 'canvas.layers.siteData', 'design', 1, 2, ['site-data-below-limit']),
+  row('site-data', 'nav.siteData', 'canvas.layers.siteData', 'design', 1, 2),
   row('species-key', 'nav.speciesKey', 'panelRail.plants', 'design', 2, 3),
   row('plant-db', 'nav.plantDb', 'panelRail.catalog', 'design', 3, 4),
   row('favorites', 'nav.favorites', 'panelRail.favorites', 'design', 4, 5),

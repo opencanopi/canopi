@@ -228,6 +228,13 @@ export function itemTypeStyle(itemType: LibraryItemType, item: RasterStyleInput)
 const ATTACHED_UNITS = new Set(['°', '%'])
 
 /** A unit suffix for a formatted number: "°", "%" or " m"; empty when unknown. */
+/** Output RasterQuantity for each Web terrain analysis kind (raster-quantity-literal-only-in-item-types). */
+export function terrainAnalysisQuantity(kind: 'slope' | 'aspect' | 'frost_pockets'): RasterQuantity {
+  if (kind === 'aspect') return 'Aspect'
+  if (kind === 'frost_pockets') return 'FrostPockets'
+  return 'Slope'
+}
+
 export function unitSuffix(units: string): string {
   if (!units || units === 'unknown') return ''
   return ATTACHED_UNITS.has(units) ? units : ` ${units}`

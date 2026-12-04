@@ -1,3 +1,4 @@
+import { Suspense } from 'preact/compat'
 import { useMemo } from 'preact/hooks'
 export { WebCanvasWorkspace } from './WebCanvasWorkspace'
 import { WebCanvasWorkspace } from './WebCanvasWorkspace'
@@ -8,6 +9,12 @@ import { CalendarPanel } from '../../components/panels/CalendarPanel'
 import { ConsortiumPanel } from '../../components/panels/ConsortiumPanel'
 import { DesignNotebookPanel } from '../../components/panels/DesignNotebookPanel'
 import { StoriesPanel } from '../../components/panels/StoriesPanel'
+import { retryableLazy } from '../../failures/lazy'
+import { SurfaceBoundary } from '../../components/shared/SurfaceBoundary'
+import { closeDataDialog, closeDataLibrary, dataDialog, libraryView } from '../../app/data-library/library-navigation'
+
+const LazySiteDataPanel = retryableLazy(async () => ({ default: (await import('../../components/panels/lidar/SiteDataPanel')).SiteDataPanel }))
+const LazyDataDialogs = retryableLazy(async () => ({ default: (await import('../../components/panels/lidar/DataDialogs')).DataDialogs }))
 import {
   WorkspaceComposition,
   type WorkspacePanelProjection,
@@ -35,6 +42,7 @@ export function WebWorkspace({
       side: {
         'species-key': WebSpeciesKeyPanel,
         layers: WebLayersPanel,
+        'site-data': () => <Suspense fallback={null}><LazySiteDataPanel /></Suspense>,
         calendar: CalendarPanel,
         budget: BudgetPanel,
         consortium: ConsortiumPanel,
@@ -47,14 +55,23 @@ export function WebWorkspace({
   }, [])
 
   return (
-    <WorkspaceComposition
-      panelProjection={panelProjection}
-      surfaces={surfaces}
-      responsive
-      phoneTabs={phoneTabs}
-      phoneBar={<WebPhoneBar />}
-      phoneOptions={<ToolOptions />}
-    />
+    <>
+      <WorkspaceComposition
+        panelProjection={panelProjection}
+        surfaces={surfaces}
+        responsive
+        phoneTabs={phoneTabs}
+        phoneBar={<WebPhoneBar />}
+        phoneOptions={<ToolOptions />}
+      />
+      {(libraryView.value || dataDialog.value) && (
+        <SurfaceBoundary surface="data-dialogs" onClose={() => { closeDataDialog(); closeDataLibrary() }}>
+          <Suspense fallback={null}>
+            <LazyDataDialogs />
+          </Suspense>
+        </SurfaceBoundary>
+      )}
+    </>
   )
 }
 

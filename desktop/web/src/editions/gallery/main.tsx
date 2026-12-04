@@ -315,6 +315,7 @@ const workspaceSurfaces: WorkspaceSurfaces = edition === 'web'
       side: {
         'species-key': WebSpeciesKeyPanel,
         layers: WebLayersPanel,
+        'site-data': GallerySiteDataSurface,
         calendar: CalendarPanel,
         budget: BudgetPanel,
         consortium: ConsortiumPanel,

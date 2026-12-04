@@ -184,11 +184,11 @@ describe('Web Edition Browser App Shell', () => {
     })
     expect(openMenuCommandIds(container)).toEqual([
       'file.new', 'file.openCanopi', 'file.rename', 'file.downloadCanopi',
-      'file.revert', 'file.importGeoJson', 'file.dataLibrary', 'app.settings', 'file.close',
+      'file.revert', 'file.addData', 'file.importGeoJson', 'file.dataLibrary', 'app.settings', 'file.close',
     ])
     const dataLibBtn = container.querySelector('button[data-command-id="file.dataLibrary"]')
-    expect(dataLibBtn?.getAttribute('aria-disabled')).toBe('true')
-    expect(dataLibBtn?.querySelector('[data-testid="menu-item-note"]')?.textContent).toBe('Needs Canopi Desktop')
+    expect(dataLibBtn?.getAttribute('aria-disabled')).toBeNull()
+    expect(dataLibBtn?.querySelector('[data-testid="menu-item-note"]')).toBeNull()
     expect(container.textContent).toContain('Open a .canopi file…')
     expect(container.textContent).toContain('Download a copy')
     expect(container.textContent).not.toContain('Quit')
@@ -196,6 +196,7 @@ describe('Web Edition Browser App Shell', () => {
     expect(container.querySelector('button[aria-label="Open a .canopi file"]')).not.toBeNull()
     expect(panelBarCommandIds(container)).toEqual([
       'nav.layers',
+      'nav.siteData',
       'nav.speciesKey',
       'nav.plantDb',
       'nav.favorites',
@@ -234,7 +235,7 @@ describe('Web Edition Browser App Shell', () => {
 
     expect(openMenuCommandIds(container)).toEqual([
       'file.new', 'file.openCanopi', 'file.rename', 'file.downloadCanopi',
-      'file.revert', 'file.importGeoJson', 'file.dataLibrary', 'app.settings', 'file.close',
+      'file.revert', 'file.addData', 'file.importGeoJson', 'file.dataLibrary', 'app.settings', 'file.close',
     ])
   })
 
@@ -248,7 +249,7 @@ describe('Web Edition Browser App Shell', () => {
     })
     expect(openMenuCommandIds(container)).toEqual([
       'file.new', 'file.openCanopi', 'file.rename', 'file.downloadCanopi',
-      'file.revert', 'file.importGeoJson', 'file.dataLibrary', 'app.settings', 'file.close',
+      'file.revert', 'file.addData', 'file.importGeoJson', 'file.dataLibrary', 'app.settings', 'file.close',
     ])
 
     await act(async () => {
@@ -278,6 +279,7 @@ describe('Web Edition Browser App Shell', () => {
     expect(container.querySelector('[data-panel-rail]')).not.toBeNull()
     expect(panelBarCommandIds(container)).toEqual([
       'nav.layers',
+      'nav.siteData',
       'nav.speciesKey',
       'nav.plantDb',
       'nav.favorites',
@@ -289,6 +291,7 @@ describe('Web Edition Browser App Shell', () => {
     ])
     expect(panelBarLabels(container)).toEqual([
       'Layers',
+      'Site data',
       'Plants in this Design',
       'Plant catalog',
       'Favorites and stamps',

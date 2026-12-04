@@ -127,6 +127,9 @@ export type FileDeliveryContent =
 
 export type FileDeliveryOutcome = 'saved' | 'downloaded' | 'cancelled' | 'refused'
 
+/** Shared cancelled outcome for file-picker ports (no-cancelled-literal owner). */
+export const PICK_OPEN_CANCELLED = { kind: 'cancelled' } as const
+
 export interface FileDeliveryPort {
   deliverFile(
     kind: FileDeliveryKind,

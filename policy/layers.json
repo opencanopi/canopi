@@ -219,7 +219,7 @@
   {
    "path": "app/analyses/",
    "layer": "L3",
-   "edition": "desktop",
+   "edition": "both",
    "area": "app/analyses"
   },
   {
@@ -345,7 +345,7 @@
    "path": "app/data-library/",
    "layer": "L3",
    "phase": "2a",
-   "edition": "desktop",
+   "edition": "both",
    "area": "app/data-library",
    "note": "app/lidar/ renamed, path only (2.1-M43); the Data library behind the file-access port in 2a-4 (2.1-M4, 2.1-M12)"
   },
@@ -705,7 +705,8 @@
    "pattern": "cog-tiler-wasm",
    "lowest_layer": "L1",
    "editions": [
-    "desktop"
+    "desktop",
+    "web"
    ],
    "note": "Desktop only: the Web build carries no raster display (check-web-build-boundaries.mjs)"
   },
@@ -713,7 +714,8 @@
    "pattern": "canopi-raster-display",
    "lowest_layer": "L1",
    "editions": [
-    "desktop"
+    "desktop",
+    "web"
    ],
    "note": "the raster worker's bundle name, a Web build boundary fact"
   },

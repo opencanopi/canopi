@@ -77,7 +77,7 @@ describe('2.1-Q343 shared chords', () => {
     }
     // The digits follow the shared panel rows (Ctrl+1-9 on Desktop); Site data (2) and the Notebook (9) are Desktop
     // panels, so on Web their chords are taken by greyed rows (2.1-Q358) and open nothing.
-    const opened: Panel[] = ['layers', 'species-key', 'plant-db', 'favorites', 'calendar', 'budget', 'consortium', 'design-notebook']
+    const opened: Panel[] = ['layers', 'site-data', 'species-key', 'plant-db', 'favorites', 'calendar', 'budget', 'consortium', 'design-notebook']
     expect(capabilities.navigate.mock.calls.map(([panel]) => panel), 'Alt+Shift+1-9 open the panels').toEqual(opened)
     expect(commandPaletteOpen.value).toBe(false)
     expect(press(altShift('p')).defaultPrevented, 'Alt+Shift+P is taken').toBe(true)

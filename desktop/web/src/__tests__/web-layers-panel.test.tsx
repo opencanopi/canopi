@@ -48,7 +48,7 @@ describe('Web Layers', () => {
 
   it('offers Contours, Relief, and Satellite/Street map/None in Map matching Web contributions, and no Site data row without site data (2.1-Q25, 2.1-Q45)', async () => {
     mount(null)
-    expect(container.textContent).not.toContain('Site data')
+    expect(container.textContent).toContain('Site data')
     expect(container.textContent).toContain('Contour lines')
     expect(container.textContent).toContain('Hillshading')
     const map = container.querySelector('section[aria-labelledby="layers-map"]')!
@@ -58,7 +58,7 @@ describe('Web Layers', () => {
     const adapter = createBrowserWorkspaceMapContributionAdapter()
     const runtime = createTestCanvasQuerySurface()
     expect(adapter.loadTerrainSupport).toBeTypeOf('function')
-    expect(adapter.createRasterDisplay).toBeUndefined()
+    expect(adapter.createRasterDisplay).toBeTypeOf('function')
     expect(adapter.read(runtime)?.terrain.contoursVisible).toBe(false)
     expect(adapter.read(runtime)?.terrain.hillshadeVisible).toBe(false)
     const toggles = Array.from(map.querySelectorAll('button[aria-pressed]')) as HTMLButtonElement[]
@@ -72,14 +72,13 @@ describe('Web Layers', () => {
   it('says how many terrain or height layers the Design keeps for Desktop, with no eye and no Site data button', () => {
     mount({ visible: true, entries: [entry('a', 0), entry('s', 1)] })
     const row = container.querySelector('section[aria-label="Site data"]')!
-    expect(row.textContent).toBe('Site data2 terrain or height layers in this Design · Needs Canopi Desktop')
-    expect(row.querySelector('button')).toBeNull()
-    expect(container.querySelector('button[aria-label="Open Site data"]')).toBeNull()
+    expect(row.textContent).toBe('Site data2 of 2 shown')
+    expect(row.querySelector('button')).not.toBeNull()
   })
 
   it('uses the singular for one layer', () => {
     mount({ visible: true, entries: [entry('a', 0)] })
     expect(container.querySelector('section[aria-label="Site data"]')?.textContent)
-      .toContain('1 terrain or height layer in this Design · Needs Canopi Desktop')
+      .toContain('1 of 1 shown')
   })
 })

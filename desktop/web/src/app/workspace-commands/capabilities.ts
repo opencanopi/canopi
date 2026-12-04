@@ -15,6 +15,8 @@ import {
 import type { ShellCommandCapabilities, ShellCommandState } from '../shell-commands'
 import { toggleZoneDimensions, zoneDimensionsVisible } from '../canvas-settings/signals'
 import { toggleToolNames, toolRailShowsNames } from '../tool-rail/learning'
+import { beginDataImport, openDataLibrary } from '../data-library/library-navigation'
+import { armProfile, profileAvailable } from '../data-library/profile'
 
 /**
  * A Design is open and may change or leave Canopi: Rename, Save, Revert, the imports and the exports. A read-only
@@ -33,6 +35,17 @@ export function createWorkspaceShellCapabilities() {
     renameDesign: {
       execute: requestDesignRename,
       isExecutionDisabled: (state) => !designChangeable(state),
+    },
+    addData: {
+      execute: () => {
+        void beginDataImport()
+      },
+      isExecutionDisabled: (state) => !designChangeable(state),
+    },
+    openDataLibrary: { execute: () => openDataLibrary() },
+    startProfile: {
+      execute: () => armProfile('palette'),
+      isExecutionDisabled: (state) => !designChangeable(state) || !profileAvailable.value,
     },
     openSettings: { execute: openSettingsDialog },
     findPlants: { execute: findPlants },

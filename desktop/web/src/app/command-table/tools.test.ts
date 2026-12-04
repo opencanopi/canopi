@@ -27,7 +27,7 @@ describe('tool descriptor rows (2c-1 probe, contracts §18 F29)', () => {
     const profile = TOOL_ROWS.profile
     expect(profile.readOnly).toBe(true)
     expect(profile.needsCanvas).toBe(true)
-    expect(profile.requires).toEqual(['site-data-below-limit'])
+    expect(profile.requires).toEqual([])
     expect(profile.escSteps).toEqual(['gesture', 'tool-transient', 'tool'])
   })
 

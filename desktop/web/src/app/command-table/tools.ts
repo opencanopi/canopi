@@ -155,7 +155,7 @@ export const TOOL_ROWS: Readonly<Record<ToolId, ToolRow>> = {
     id: 'profile',
     readOnly: true,
     needsCanvas: true,
-    requires: ['site-data-below-limit'],
+    requires: [],
     shiftConstrains: true,
     cursor: 'crosshair',
     escSteps: DEFAULT_DRAW_ESC,

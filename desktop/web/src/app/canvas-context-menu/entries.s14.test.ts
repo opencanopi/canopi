@@ -154,11 +154,11 @@ describe('S14 context menu projection from command-table applicability', () => {
       profileLine: { available: true, profile },
     })
 
-    // site-data-below-limit capability gates profile-line
+    // 2.1-Q122 (N5): profile-line is available on both Desktop and Web.
     expect(findItem(desktopLine.entries, 'profile-line')).toMatchObject({ disabled: false })
     findItem(desktopLine.entries, 'profile-line')!.run()
     expect(profile).toHaveBeenCalledWith({ kind: 'zone', id: 'line-1' })
-    expect(findItem(webLine.entries, 'profile-line')).toBeUndefined()
+    expect(findItem(webLine.entries, 'profile-line')).toMatchObject({ disabled: false })
   })
 
   it('drops hidden entries (context-absent items)', () => {
