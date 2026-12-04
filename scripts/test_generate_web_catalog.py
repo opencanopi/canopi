@@ -164,7 +164,7 @@ class GenerateWebCatalogTests(unittest.TestCase):
             self.assertEqual(apple_row["height_max_m"], "8.0")
             self.assertEqual(apple_row["stratum"], "Canopy")
             self.assertEqual(apple_row["native_distribution"], "Europe")
-            self.assertEqual(apple_row["browse_score"], "200")
+            self.assertEqual((apple_row["browse_score"], balm["browse_score"], generator.compute_browse_score({"edibility_rating": None, "other_uses_rating": None, "medicinal_rating": None})), ("180", "144", None))
 
             french_names = read_manifest_rows(
                 output_dir,

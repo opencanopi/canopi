@@ -823,7 +823,7 @@ function speciesProjectionSql({
   readonly searchText: NormalizedSearchText
   readonly sort?: SpeciesSearchRequest['sort']
 }): string {
-  const cols = 's.id, s.slug, s.canonical_name, s.common_name, s.climate_zones, s.habit, s.growth_form, s.life_cycles, s.family, s.genus, s.height_max_m, s.width_max_m, s.hardiness_zone_min, s.hardiness_zone_max, s.growth_rate, s.stratum, s.edibility_rating, s.medicinal_rating'
+  const cols = 's.id, s.slug, s.canonical_name, s.common_name, s.climate_zones, s.habit, s.growth_form, s.life_cycles, s.family, s.genus, s.height_max_m, s.width_max_m, s.hardiness_zone_min, s.hardiness_zone_max, s.growth_rate, s.stratum, s.edibility_rating, s.medicinal_rating, s.browse_score'
   if (!searchText.text) {
     const hasFilter = whereSql.trim().length > 0
     const filteredCte = hasFilter ? `filtered_species AS (SELECT ${cols} FROM ${speciesTable} s ${whereSql}),` : ''
@@ -920,26 +920,23 @@ function searchPredicateSql(searchText: NormalizedSearchText): string {
 }
 
 function speciesOrderBySql(searchText: NormalizedSearchText, sort: SpeciesSearchRequest['sort']): string {
-  // The artifact has no ratings or heights, so Recommended browses species named in
-  // the interface language first; the workbench offers only Recommended and Name here.
   if (!searchText.text && sort === 'Recommended') {
-    return 'ORDER BY primary_names.species_id IS NULL, s.canonical_name, s.id'
+    return 'ORDER BY TRY_CAST(s.browse_score AS INTEGER) IS NULL, TRY_CAST(s.browse_score AS INTEGER) DESC, primary_names.species_id IS NULL, COALESCE(primary_names.common_name, s.canonical_name), s.canonical_name, s.id'
   }
   if (!searchText.text) return 'ORDER BY s.canonical_name, s.id'
-  const primaryName = 'primary_names.normalized_name'
+  const pn = 'primary_names.normalized_name'
+  const cn = 's.normalized_canonical_name'
+  const q = quoteSqlString(searchText.text)
+  const wholeWords = searchText.tokens.length === 0 ? 'FALSE' : searchText.tokens.map((t) => `(' ' || COALESCE(${pn}, '') || ' ') LIKE ${quoteSqlString(`% ${t.replace(/[\\%_]/g, (ch) => `\\${ch}`)} %`)} ESCAPE '\\'`).join(' AND ')
   return `ORDER BY CASE
-      WHEN ${primaryName} = ${quoteSqlString(searchText.text)} THEN 0
-      WHEN ${primaryName} LIKE ${quoteLikePrefixPattern(searchText.text)} ESCAPE '\\' THEN 1
-      WHEN ${allTokenWordStartCondition(primaryName, searchText)} THEN 2
-      WHEN matched_names.species_id IS NOT NULL THEN 3
-      WHEN ${nameMatchCondition('s.normalized_canonical_name', searchText)} THEN 4
-      ELSE 5
-    END,
-    COALESCE(matched_names.match_tier, 2147483647),
-    TRY_CAST(primary_names.display_order AS INTEGER),
-    COALESCE(LENGTH(primary_names.common_name), 2147483647),
-    s.canonical_name,
-    s.id`
+      WHEN ${pn} = ${q} THEN 1
+      WHEN ${cn} = ${q} OR ${cn} LIKE ${quoteLikePrefixPattern(searchText.text)} ESCAPE '\\' THEN 2
+      WHEN ${pn} LIKE ${quoteLikePrefixPattern(`${searchText.text} `)} ESCAPE '\\' THEN 3
+      WHEN ${wholeWords} THEN 4
+      WHEN ${allTokenWordStartCondition(pn, searchText)} THEN 5
+      WHEN matched_names.species_id IS NOT NULL THEN 6
+      ELSE 7
+    END, COALESCE(matched_names.match_tier, 2147483647), TRY_CAST(primary_names.display_order AS INTEGER), COALESCE(LENGTH(primary_names.common_name), 2147483647), s.canonical_name, s.id`
 }
 
 function activeSearchNameTierSql(column: string, searchText: NormalizedSearchText): string {
