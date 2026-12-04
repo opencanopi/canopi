@@ -676,27 +676,44 @@ def write_json(path: Path, value: Any) -> None:
     )
 
 
-def write_simple_parquet(path: Path, columns: list[str], rows: list[dict[str, Any]]) -> None:
-    """Write a minimal GZIP-compressed Parquet file with required UTF-8 columns."""
+DEFAULT_ROW_GROUP_SIZE = 10_000
+
+
+def write_simple_parquet(
+    path: Path,
+    columns: list[str],
+    rows: list[dict[str, Any]],
+    *,
+    row_group_size: int = DEFAULT_ROW_GROUP_SIZE,
+) -> None:
+    """Write a minimal GZIP-compressed Parquet file with 10k-row groups (2.1-E1)."""
     body = bytearray(b"PAR1")
-    column_chunks: list[dict[str, Any]] = []
+    step = max(1, row_group_size)
+    slices = [rows[i : i + step] for i in range(0, len(rows), step)] if rows else [[]]
+    row_group_entries: list[tuple[int, list[dict[str, Any]]]] = []
+    for group_rows in slices:
+        column_chunks: list[dict[str, Any]] = []
+        for column in columns:
+            offset = len(body)
+            values = b"".join(plain_byte_array(parquet_cell(row[column])) for row in group_rows)
+            compressed = zlib.compress(values, level=6, wbits=31)
+            page_header = parquet_data_page_header(
+                num_values=len(group_rows),
+                uncompressed_size=len(values),
+                compressed_size=len(compressed),
+            )
+            page = page_header + compressed
+            body.extend(page)
+            column_chunks.append({
+                "path": [column],
+                "num_values": len(group_rows),
+                "data_page_offset": offset,
+                "total_uncompressed_size": len(page_header) + len(values),
+                "total_compressed_size": len(page),
+            })
+        row_group_entries.append((len(group_rows), column_chunks))
 
-    for column in columns:
-        offset = len(body)
-        values = b"".join(plain_byte_array(parquet_cell(row[column])) for row in rows)
-        compressed = zlib.compress(values, level=6, wbits=31)
-        page_header = parquet_data_page_header(num_values=len(rows), uncompressed_size=len(values), compressed_size=len(compressed))
-        page = page_header + compressed
-        body.extend(page)
-        column_chunks.append({
-            "path": [column],
-            "num_values": len(rows),
-            "data_page_offset": offset,
-            "total_uncompressed_size": len(page_header) + len(values),
-            "total_compressed_size": len(page),
-        })
-
-    footer = parquet_file_metadata(columns=columns, column_chunks=column_chunks, num_rows=len(rows))
+    footer = parquet_file_metadata(columns=columns, row_group_entries=row_group_entries, num_rows=len(rows))
     body.extend(footer)
     body.extend(len(footer).to_bytes(4, "little", signed=False))
     body.extend(b"PAR1")
@@ -704,12 +721,10 @@ def write_simple_parquet(path: Path, columns: list[str], rows: list[dict[str, An
 
 
 def parquet_cell(value: Any) -> str:
-    if value is None:
-        return ""
+    if value is None: return ""
     if isinstance(value, (list, tuple)):
         return json.dumps(list(value), ensure_ascii=False, separators=(",", ":"))
-    if isinstance(value, bool):
-        return "true" if value else "false"
+    if isinstance(value, bool): return "true" if value else "false"
     return str(value)
 
 
@@ -736,7 +751,7 @@ def parquet_data_page_header(*, num_values: int, uncompressed_size: int, compres
 def parquet_file_metadata(
     *,
     columns: list[str],
-    column_chunks: list[dict[str, Any]],
+    row_group_entries: list[tuple[int, list[dict[str, Any]]]],
     num_rows: int,
 ) -> bytes:
     schema = [
@@ -751,14 +766,15 @@ def parquet_file_metadata(
             for column in columns
         ],
     ]
-    row_groups = []
-    if column_chunks:
-        row_groups.append(thrift_struct([
-            thrift_list_field(1, 12, [parquet_column_chunk(chunk) for chunk in column_chunks]),
-            thrift_i64_field(2, sum(int(chunk["total_uncompressed_size"]) for chunk in column_chunks)),
-            thrift_i64_field(3, num_rows),
-        ]))
-
+    row_groups = [
+        thrift_struct([
+            thrift_list_field(1, 12, [parquet_column_chunk(c) for c in chunks]),
+            thrift_i64_field(2, sum(int(c["total_uncompressed_size"]) for c in chunks)),
+            thrift_i64_field(3, group_num_rows),
+        ])
+        for group_num_rows, chunks in row_group_entries
+        if chunks
+    ]
     return thrift_struct([
         thrift_i32_field(1, 1),
         thrift_list_field(2, 12, schema),
@@ -910,11 +926,9 @@ def shard_index(key: str, shard_count: int) -> int:
 
 
 def table_exists(conn: sqlite3.Connection, table: str) -> bool:
-    row = conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
-        (table,),
-    ).fetchone()
-    return row is not None
+    return conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+    ).fetchone() is not None
 
 
 def table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
@@ -922,27 +936,16 @@ def table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
 
 
 def select_expr(columns: set[str], column: str) -> str:
-    if column in columns:
-        return column
-    return f"NULL AS {column}"
+    return column if column in columns else f"NULL AS {column}"
 
 
 def first_present(*values: Any) -> str | None:
-    for value in values:
-        if value is not None and str(value).strip():
-            return str(value)
-    return None
+    return next((str(v) for v in values if v is not None and str(v).strip()), None)
 
 
 def life_cycles_from_flags(is_annual: Any, is_biennial: Any, is_perennial: Any) -> list[str]:
-    cycles = []
-    if truthy_flag(is_annual):
-        cycles.append("Annual")
-    if truthy_flag(is_biennial):
-        cycles.append("Biennial")
-    if truthy_flag(is_perennial):
-        cycles.append("Perennial")
-    return cycles
+    flags = ((is_annual, "Annual"), (is_biennial, "Biennial"), (is_perennial, "Perennial"))
+    return [label for flag, label in flags if truthy_flag(flag)]
 
 
 def truthy_flag(value: Any) -> bool:
@@ -950,17 +953,13 @@ def truthy_flag(value: Any) -> bool:
 
 
 def parse_list_field(value: Any) -> list[str]:
-    if value is None:
-        return []
-    if isinstance(value, (list, tuple)):
-        return sorted_unique_strings(value)
+    if value is None: return []
+    if isinstance(value, (list, tuple)): return sorted_unique_strings(value)
     text = str(value).strip()
-    if not text:
-        return []
+    if not text: return []
     try:
         parsed = json.loads(text)
-        if isinstance(parsed, list):
-            return sorted_unique_strings(parsed)
+        if isinstance(parsed, list): return sorted_unique_strings(parsed)
     except json.JSONDecodeError:
         pass
     return sorted_unique_strings(part.strip() for part in text.split(","))
