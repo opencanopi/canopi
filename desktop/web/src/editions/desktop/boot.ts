@@ -33,6 +33,8 @@ import { desktopProblemReport } from "./problem-report";
 import { capabilitiesForEdition, type RuntimeOs } from "../../generated/edition-capabilities";
 import { desktopHomePort } from "./design-home";
 import { createDesktopAppLifecyclePort, createDesktopSessionHomeStore, desktopDesignCorePort, desktopFileAccessPort } from "./session-ports";
+import { createDesktopDesignNotebookStore } from "./design-notebook";
+import { createDesktopSavedStampStore } from "./saved-stamps";
 import { DESKTOP_EDITION_MANIFEST } from "./manifest";
 import { geocodingTransport as desktopGeocodingTransport } from "../../app/geocoding/transport.desktop";
 import { t } from "../../i18n";
@@ -106,6 +108,8 @@ export function bootDesktopEdition(): () => void {
         fileAccess: desktopFileAccessPort,
         appLifecycle: desktopLifecycle,
         designCore: desktopDesignCorePort,
+        savedStamps: createDesktopSavedStampStore(),
+        designNotebook: createDesktopDesignNotebookStore(),
       },
       speciesCatalog: desktopSpeciesCatalogWorkbench,
       createCanvasHostRuntime: () => createDesktopCanvasHostRuntime({ locationEnabled: capabilities.has("my-location") }),

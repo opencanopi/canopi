@@ -172,8 +172,6 @@
     "desktop/web/src/components/panels/CalendarPanel.tsx: oxlint:complexity": { "count": 1 },
     "desktop/web/src/components/panels/CalendarPanel.tsx: oxlint:react-hooks/exhaustive-deps": { "count": 3 },
     "desktop/web/src/components/panels/DesignNotebookPanel.tsx: oxlint:typescript/no-unnecessary-type-assertion": { "count": 1 },
-    "desktop/web/src/components/panels/FavoritesPanel.tsx: oxlint:typescript/no-misused-promises": { "count": 1 },
-    "desktop/web/src/components/panels/FavoritesPanel.tsx: oxlint:typescript/no-unnecessary-type-assertion": { "count": 2 },
     "desktop/web/src/components/panels/SpeciesKeyPanel.tsx: oxlint:complexity": { "count": 1 },
     "desktop/web/src/components/panels/SpeciesKeyPanel.tsx: oxlint:react-hooks/exhaustive-deps": { "count": 2 },
     "desktop/web/src/components/panels/analyze/AnalyzeDialog.tsx: oxlint:complexity": { "count": 1 },

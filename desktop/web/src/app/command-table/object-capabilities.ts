@@ -75,7 +75,7 @@ export const OBJECT_KIND_ROWS: Readonly<Record<ObjectKind, ObjectKindRow>> = {
   'calendar-action': { id: 'calendar-action', backing: { field: 'timeline' } },
   'budget-item': { id: 'budget-item', backing: { field: 'budget' }, references: [{ field: 'budget_currency' }] },
   'consortium-entry': { id: 'consortium-entry', backing: { field: 'consortiums' } },
-  'saved-object-stamp': { id: 'saved-object-stamp', backing: { store: 'stamp-store' }, requires: ['saved-stamps'] },
+  'saved-object-stamp': { id: 'saved-object-stamp', backing: { store: 'stamp-store' } },
   'plant-row-path': { id: 'plant-row-path', backing: { transient: 'tool-session' } },
   'profile-line': { id: 'profile-line', backing: { transient: 'tool-session' }, requires: ['site-data-below-limit'] },
   'pdf-setup': { id: 'pdf-setup', backing: { printSetup: 'setup' } },

@@ -139,7 +139,6 @@ export const TOOL_ROWS: Readonly<Record<ToolId, ToolRow>> = {
     id: 'saved-object-stamp',
     readOnly: false,
     needsSpatialEditing: true,
-    requires: ['saved-stamps'],
     requiresSource: 'saved-stamp',
     cursor: 'crosshair',
     escSteps: ['gesture', 'tool'],

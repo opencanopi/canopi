@@ -36,6 +36,9 @@ describe('Title bar menu: Open recent', () => {
     document.body.innerHTML = ''
     document.body.appendChild(container)
     locale.value = 'en'
+    const { installEditionPorts } = await import('../platform/edition-ports')
+    const { createDesktopDesignNotebookStore } = await import('../editions/desktop/design-notebook')
+    installEditionPorts({ designNotebook: createDesktopDesignNotebookStore() } as never)
     vi.mocked(getRecentFiles).mockResolvedValue([])
     await designNotebookWorkbench.loadRecentDesigns()
     vi.mocked(getRecentFiles).mockReset()

@@ -319,6 +319,7 @@ const workspaceSurfaces: WorkspaceSurfaces = edition === 'web'
         budget: BudgetPanel,
         consortium: ConsortiumPanel,
         stories: StoriesPanel,
+        'design-notebook': GalleryNotebookSurface,
         'plant-db': WebCatalogSurface,
         favorites: WebFavoritesSurface,
       },

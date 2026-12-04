@@ -147,22 +147,13 @@
       "pending": "N5"
     },
     {
-      "id": "saved-stamps",
+      "id": "notebook-sections",
       "kind": "gate",
       "lacks": ["web"],
       "reason": "not built yet",
       "instead": "none",
-      "decided": "2.1-Q112",
-      "pending": "N2"
-    },
-    {
-      "id": "design-notebook",
-      "kind": "gate",
-      "lacks": ["web"],
-      "reason": "not built yet",
-      "instead": "none",
-      "decided": "2.1-Q111",
-      "pending": "N2"
+      "decided": "2.1-M563",
+      "pending": "2.1.3"
     }
   ]
 }

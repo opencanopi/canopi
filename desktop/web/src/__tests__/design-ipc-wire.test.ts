@@ -14,9 +14,12 @@ const invoke = vi.hoisted(() => vi.fn(async (
 vi.mock('@tauri-apps/api/core', () => ({ invoke }))
 
 describe('native Design IPC wire format', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     invoke.mockReset()
     invoke.mockResolvedValue(undefined)
+    const { installEditionPorts } = await import('../platform/edition-ports')
+    const { createDesktopSavedStampStore } = await import('../editions/desktop/saved-stamps')
+    installEditionPorts({ savedStamps: createDesktopSavedStampStore() } as never)
   })
 
   it('names the list and delete Design Draft commands', async () => {

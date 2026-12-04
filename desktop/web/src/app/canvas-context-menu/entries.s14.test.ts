@@ -135,11 +135,11 @@ describe('S14 context menu projection from command-table applicability', () => {
       saveSelectionAsObjectStamp: saveStamp,
     })
 
-    // saved-stamps capability gates save-as-stamp
+    // 2.1-Q112 (N2): save-as-stamp is available on both Desktop and Web
     expect(findItem(desktopPlant.entries, 'save-as-stamp')).toMatchObject({ disabled: false })
     findItem(desktopPlant.entries, 'save-as-stamp')!.run()
     expect(saveStamp).toHaveBeenCalledOnce()
-    expect(findItem(webPlant.entries, 'save-as-stamp')).toBeUndefined()
+    expect(findItem(webPlant.entries, 'save-as-stamp')).toMatchObject({ disabled: false })
 
     const desktopLine = buildMenu({
       selection: ONE_LINE_ZONE,

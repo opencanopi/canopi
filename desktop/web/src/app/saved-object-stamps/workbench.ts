@@ -19,16 +19,6 @@ import { savedObjectStampRowState } from './row-state'
 import { showToast } from '../../failures/toasts'
 import { placeStampThroughCore } from './place'
 import { normalizeSelection, readSelectionModelView, type SavedObjectStampSelectionView } from './capture'
-import {
-  createSavedObjectStamp as createSavedObjectStampIpc,
-  deleteSavedObjectStamp as deleteSavedObjectStampIpc,
-  exportSavedObjectStampCanopiFile,
-  getSavedObjectStamps as getSavedObjectStampsIpc,
-  importSavedObjectStampCanopiFile,
-  renameSavedObjectStamp as renameSavedObjectStampIpc,
-  reorderSavedObjectStamps as reorderSavedObjectStampsIpc,
-  restoreSavedObjectStamp as restoreSavedObjectStampIpc,
-} from '../../ipc/saved-object-stamps'
 import { flattenDocumentForJson, normalizeLoadedDocument } from '../contracts/document'
 import { designLoadFailureMessageKey, designLoadFailureOf } from '../contracts/canopi-design-errors'
 import type { CanopiFile } from '../../types/design'
@@ -40,8 +30,23 @@ import {
   type SavedObjectStampCanopiDocument,
 } from './file'
 import { isCancelledFailure } from '../../failures/ipc-failure'
+import { reportFailure } from '../../failures/report'
+import { editionPorts, hasEditionPorts } from '../../platform/edition-ports'
 import { createMutationQueue } from '../mutation-queue'
 import type { LocaleKey } from '../../generated/locale-keys'
+
+function activeSavedStampsPort() {
+  return hasEditionPorts() ? editionPorts().savedStamps : undefined
+}
+
+function isQuotaRefusedError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'kind' in error && (error as { kind?: unknown }).kind === 'quota_refused'
+}
+
+function reportStampsQuotaRefused(error: unknown): void {
+  if (!isQuotaRefusedError(error)) return
+  reportFailure(error, { shown: 'notice', code: { kind: 'io', io: 'no_space' }, source: 'saved-stamps' })
+}
 
 export type { SavedObjectStampSelectionView }
 
@@ -50,7 +55,14 @@ export function exportSavedObjectStampFile(
   file: Parameters<typeof flattenDocumentForJson>[0],
   defaultName: string,
 ): Promise<string> {
-  return exportSavedObjectStampCanopiFile(flattenDocumentForJson(file), defaultName)
+  const flattened = flattenDocumentForJson(file)
+  const port = activeSavedStampsPort()
+  if (port?.exportCanopiFile) {
+    return port.exportCanopiFile(flattened, defaultName)
+  }
+  return editionPorts().fileDelivery.deliverFile('stamp', defaultName, {
+    text: JSON.stringify(flattened, null, 2),
+  }).then((outcome) => (outcome !== 'cancelled' ? defaultName : ''))
 }
 
 export interface SavedObjectStampLibraryView {
@@ -104,14 +116,71 @@ interface SavedObjectStampWorkbenchOptions {
 }
 
 export function createSavedObjectStampWorkbench({
-  getSavedObjectStamps = getSavedObjectStampsIpc,
-  createSavedObjectStamp = createSavedObjectStampIpc,
-  renameSavedObjectStamp = renameSavedObjectStampIpc,
-  deleteSavedObjectStamp = deleteSavedObjectStampIpc,
-  restoreSavedObjectStamp = restoreSavedObjectStampIpc,
-  reorderSavedObjectStamps = reorderSavedObjectStampsIpc,
+  getSavedObjectStamps = async () => {
+    const port = activeSavedStampsPort()
+    return port ? port.list() : []
+  },
+  createSavedObjectStamp = async (name, payloadJson) => {
+    const port = activeSavedStampsPort()
+    if (!port) throw new Error('Saved object stamps store is not installed')
+    try {
+      return await port.create(name, payloadJson)
+    } catch (error) {
+      reportStampsQuotaRefused(error)
+      throw error
+    }
+  },
+  renameSavedObjectStamp = async (id, name) => {
+    const port = activeSavedStampsPort()
+    if (!port) throw new Error('Saved object stamps store is not installed')
+    try {
+      const renamed = await port.rename(id, name)
+      if (!renamed) throw new Error('Saved object stamp not found')
+      return renamed
+    } catch (error) {
+      reportStampsQuotaRefused(error)
+      throw error
+    }
+  },
+  deleteSavedObjectStamp = async (id) => {
+    const port = activeSavedStampsPort()
+    if (!port) return false
+    try {
+      return await port.remove(id)
+    } catch (error) {
+      reportStampsQuotaRefused(error)
+      throw error
+    }
+  },
+  restoreSavedObjectStamp = async (stamp) => {
+    const port = activeSavedStampsPort()
+    if (!port) throw new Error('Saved object stamps store is not installed')
+    try {
+      const rows = await port.restore(stamp)
+      return rows.find((row) => row.id === stamp.id) ?? stamp
+    } catch (error) {
+      reportStampsQuotaRefused(error)
+      throw error
+    }
+  },
+  reorderSavedObjectStamps = async (ids) => {
+    const port = activeSavedStampsPort()
+    if (!port) return []
+    try {
+      return await port.reorder(ids)
+    } catch (error) {
+      reportStampsQuotaRefused(error)
+      throw error
+    }
+  },
   exportSavedObjectStamp = exportSavedObjectStampFile,
-  importSavedObjectStampFile = async () => normalizeLoadedDocument(await importSavedObjectStampCanopiFile()),
+  importSavedObjectStampFile = async () => {
+    const port = activeSavedStampsPort()
+    if (port?.importCanopiFile) {
+      return normalizeLoadedDocument(await port.importCanopiFile() as never)
+    }
+    throw new Error('Stamp file import is not available on this edition')
+  },
   getCanvasQuerySurface = () => currentCanvasQuerySurface.value,
   arm = armCanvasTool,
 }: SavedObjectStampWorkbenchOptions = {}): SavedObjectStampWorkbench {

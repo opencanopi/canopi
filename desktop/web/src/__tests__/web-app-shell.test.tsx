@@ -202,6 +202,7 @@ describe('Web Edition Browser App Shell', () => {
       'nav.calendar',
       'nav.budget',
       'nav.consortium',
+      'nav.designNotebook',
       'nav.stories',
     ])
   })
@@ -283,6 +284,7 @@ describe('Web Edition Browser App Shell', () => {
       'nav.calendar',
       'nav.budget',
       'nav.consortium',
+      'nav.designNotebook',
       'nav.stories',
     ])
     expect(panelBarLabels(container)).toEqual([
@@ -293,6 +295,7 @@ describe('Web Edition Browser App Shell', () => {
       'Calendar',
       'Budget',
       'Consortium',
+      'Design notebook',
       'Stories',
     ])
     await act(async () => {

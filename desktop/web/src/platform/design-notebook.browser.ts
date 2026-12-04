@@ -70,5 +70,63 @@ export function createBrowserDesignNotebookStore(
       writeEntries(storage, next)
       return true
     },
+
+    async loadSnapshot() {
+      const entries = readEntries(storage)
+      return {
+        entries: entries.map((entry, index) => ({
+          path: entry.homeKey,
+          grant: entry.homeKey,
+          name: entry.name,
+          plant_count: 0,
+          section_id: null,
+          sort_order: index,
+          created_at: entry.createdAt,
+          updated_at: entry.updatedAt,
+          recent_id: null,
+        })),
+        sections: [],
+      }
+    },
+
+    async loadRecentDesigns() {
+      return []
+    },
+
+    async addDesignReference(path: string, design) {
+      await this.put({ homeKey: path, name: design.name || path })
+    },
+
+    async removeEntry(path: string) {
+      await this.remove(path)
+    },
+
+    async createSection() {
+      throw new Error('notebook-sections')
+    },
+
+    async renameSection() {
+      throw new Error('notebook-sections')
+    },
+
+    async deleteSection() {
+      throw new Error('notebook-sections')
+    },
+
+    async moveEntryToSection() {
+      throw new Error('notebook-sections')
+    },
+
+    async reorderSections() {
+      throw new Error('notebook-sections')
+    },
+
+    async reorderEntries() {
+      throw new Error('notebook-sections')
+    },
+
+    async relocateEntry() {
+      throw new Error('notebook-sections')
+    },
   }
 }

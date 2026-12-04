@@ -8,4 +8,6 @@ export interface SavedStampStorePort {
   remove(id: string): Promise<boolean>
   reorder(orderedIds: readonly string[]): Promise<SavedObjectStamp[]>
   restore(row: SavedObjectStamp, beforeId?: string | null): Promise<SavedObjectStamp[]>
+  exportCanopiFile?(content: unknown, defaultName: string): Promise<string>
+  importCanopiFile?(): Promise<unknown>
 }

@@ -308,7 +308,7 @@
   {
    "path": "app/design-notebook/",
    "layer": "L3",
-   "edition": "desktop",
+   "edition": "both",
    "area": "app/design-notebook"
   },
   {
@@ -320,7 +320,7 @@
   {
    "path": "app/favorites/",
    "layer": "L3",
-   "edition": "desktop",
+   "edition": "both",
    "area": "app/favorites"
   },
   {
@@ -436,7 +436,7 @@
   {
    "path": "app/saved-object-stamps/",
    "layer": "L3",
-   "edition": "desktop",
+   "edition": "both",
    "area": "app/saved-object-stamps"
   },
   {
@@ -563,7 +563,7 @@
   {
    "path": "components/panels/DesignNotebookPanel.tsx",
    "layer": "L4",
-   "edition": "desktop",
+   "edition": "both",
    "area": "components"
   },
   {

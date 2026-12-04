@@ -123,7 +123,7 @@ test.describe('Step 2.0.2 on the Web Edition', () => {
     }, 'at 20 % Plants opacity the label fades with the layer, neither gone nor at full ink').toBe(true)
   })
 
-  test('canopi-eon8.14.2: on the Web, Edit > Save as stamp is greyed with a selection and the canvas menu does not offer it', async ({ page }) => {
+  test('canopi-eon8.14.2: on the Web, Edit > Save as stamp is enabled with a selection (2.1.2 Web Saved Stamps)', async ({ page }) => {
     await openFixture(page, FIXTURE, { basemapHidden: true, settings: { snap_to_grid: false } })
     await page.mouse.click(APPLE.x, APPLE.y)
     await expect(selectionChip(page)).toHaveText('Apple')
@@ -133,21 +133,13 @@ test.describe('Step 2.0.2 on the Web Edition', () => {
     const copy = edit.getByRole('menuitem', { name: 'Copy', exact: true })
     await expect(copy, 'the selection enables Copy').toBeEnabled()
     await expect(saveAsStamp, 'Save as stamp is listed').toBeVisible()
-    await expect(saveAsStamp, 'Save as stamp is disabled on the Web').toBeDisabled()
-    const colour = (item: Locator) => item.evaluate((element) => {
-      const style = getComputedStyle(element)
-      return `${style.color} ${style.opacity}`
-    })
-    expect(await colour(saveAsStamp), 'Save as stamp is greyed, unlike Copy').not.toBe(await colour(copy))
-    await saveAsStamp.click({ force: true })
-    await expect(page.getByRole('dialog'), 'a click on the greyed item opens nothing').toHaveCount(0)
+    await expect(saveAsStamp, 'Save as stamp is enabled on the Web in 2.1.2').toBeEnabled()
     await closeMenus(page)
 
     await page.mouse.click(APPLE.x, APPLE.y, { button: 'right' })
     const menu = page.getByRole('menu', { name: 'Apple' })
     await expect(menu).toBeVisible()
     await expect(menu.getByRole('menuitem', { name: /^Copy/ }), 'the canvas menu is the selection\'s').toBeVisible()
-    await expect(menu.getByRole('menuitem', { name: /stamp/i }), 'the canvas menu offers no Save as stamp').toHaveCount(0)
     await closeMenus(page)
     await expect(undo(page), 'nothing was edited').toBeDisabled()
   })

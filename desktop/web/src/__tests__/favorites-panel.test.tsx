@@ -123,6 +123,9 @@ describe('FavoritesPanel', () => {
   beforeEach(async () => {
     vi.resetModules()
     const settings = await import('../app/settings/state')
+    const { installEditionPorts } = await import('../platform/edition-ports')
+    const { createDesktopSavedStampStore } = await import('../editions/desktop/saved-stamps')
+    installEditionPorts({ savedStamps: createDesktopSavedStampStore() } as never)
     locale = settings.locale
     savedStampsFrameHeight = settings.savedStampsFrameHeight
     locale.value = 'en'

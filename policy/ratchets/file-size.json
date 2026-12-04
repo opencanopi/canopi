@@ -287,9 +287,6 @@
     "desktop/web/src/components/panels/DesignNotebookPanel.tsx": {
       "count": 827
     },
-    "desktop/web/src/components/panels/FavoritesPanel.tsx": {
-      "count": 1144
-    },
     "desktop/web/src/components/panels/lidar/DataLibraryView.tsx": {
       "count": 630
     },

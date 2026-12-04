@@ -6,6 +6,7 @@ import { WebSpeciesCatalogPanel, WebSpeciesKeyPanel } from './WebSpeciesCatalogP
 import { BudgetPanel } from '../../components/panels/BudgetPanel'
 import { CalendarPanel } from '../../components/panels/CalendarPanel'
 import { ConsortiumPanel } from '../../components/panels/ConsortiumPanel'
+import { DesignNotebookPanel } from '../../components/panels/DesignNotebookPanel'
 import { StoriesPanel } from '../../components/panels/StoriesPanel'
 import {
   WorkspaceComposition,
@@ -40,6 +41,7 @@ export function WebWorkspace({
         stories: StoriesPanel,
         'plant-db': WebCatalog,
         favorites: WebFavorites,
+        'design-notebook': WebDesignNotebook,
       },
     }
   }, [])
@@ -67,4 +69,8 @@ function WebCatalog() {
 
 function WebFavorites() {
   return <WebSpeciesCatalogPanel mode="favorites" />
+}
+
+function WebDesignNotebook() {
+  return <DesignNotebookPanel />
 }
