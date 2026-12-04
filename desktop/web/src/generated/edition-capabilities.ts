@@ -25,7 +25,6 @@ export const EDITION_CAPABILITIES = [
   { id: "problem-report-folder-names", kind: "adapter", lacks: ["web"], reason: "no named app folders", instead: "<path> instead of <home-dir> and the other named folders", decided: "2.1-M113" },
   { id: "problem-report-host-log", kind: "adapter", lacks: ["web"], reason: "browsers have no native host log file", instead: "host log section omitted from Web problem report", decided: "2.1-M412" },
   { id: "site-data-below-limit", kind: "gate", lacks: ["web"], reason: "not built yet", instead: "Needs Canopi Desktop", decided: "2.1-Q122", pending: "N5" },
-  { id: "notebook-sections", kind: "gate", lacks: ["web"], reason: "not built yet", instead: "none", decided: "2.1-M563", pending: "2.1.3" },
 ] as const
 
 export type EditionCapabilityRow = (typeof EDITION_CAPABILITIES)[number]
