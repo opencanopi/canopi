@@ -124,12 +124,12 @@ describe('object-action capability matrix (contracts §21, 2.1-Q147)', () => {
     }
   })
 
-  it('Backing & cellOn: Web lacks saved-stamps and site-data-below-limit, Desktop has them, and requires cites only gate capabilities', () => {
+  it('Backing & cellOn: Web has saved-stamps, lacks site-data-below-limit, Desktop has both, and requires cites only gate capabilities', () => {
     const desktopCaps = capabilitiesForEdition('desktop', 'linux')
     const webCaps = capabilitiesForEdition('web', 'linux')
 
-    // 2.1-Q150: Web Save as stamp is lacking saved-stamps; Desktop is yes.
-    expect(cellOn(webCaps, 'zone-rect', 'save-as-stamp')).toEqual({ state: 'lacking', requires: ['saved-stamps'] })
+    // 2.1-Q112 (N2): Save as stamp is available on both Web and Desktop.
+    expect(cellOn(webCaps, 'zone-rect', 'save-as-stamp').state).toBe('yes')
     expect(cellOn(desktopCaps, 'zone-rect', 'save-as-stamp').state).toBe('yes')
 
     // Site data rows lack site-data-below-limit on Web; Desktop has them.

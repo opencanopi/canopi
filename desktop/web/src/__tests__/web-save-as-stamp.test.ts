@@ -112,12 +112,12 @@ afterEach(() => {
 })
 
 describe('Save as stamp by edition', () => {
-  it('canopi-eon8.14.2: on Web, Save as stamp is disabled in the Edit menu and absent from the right-click menu', async () => {
+  it('2.1-Q112: on Web, Save as stamp is enabled in the Edit menu and offered in the right-click menu', async () => {
     const { surfaces, container } = await mountWithSelection(createBrowserCanvasRuntimeAppAdapter())
 
-    expect(editMenuSaveAsStamp()?.disabled).toBe(true)
-    expect(surfaces.commands.sceneEdits.saveSelectionAsObjectStamp).toBeUndefined()
-    expect(rightClickMenuIds(surfaces, container)).not.toContain('save-as-stamp')
+    expect(surfaces.commands.sceneEdits.saveSelectionAsObjectStamp).toBeTypeOf('function')
+    expect(editMenuSaveAsStamp()?.disabled).toBe(false)
+    expect(rightClickMenuIds(surfaces, container)).toContain('save-as-stamp')
   })
 
   it('canopi-eon8.14.2: on Desktop, Save as stamp is enabled in the Edit menu and offered in the right-click menu', async () => {

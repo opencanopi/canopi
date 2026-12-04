@@ -16,13 +16,11 @@ const DESKTOP_ONLY_COMMAND_GATES: Readonly<Record<string, EditionCapabilityId>> 
   'file.dataLibrary': 'site-data-below-limit',
   'file.exit': 'quit-app',
   'nav.siteData': 'site-data-below-limit',
-  'nav.designNotebook': 'design-notebook',
   'siteData.profile': 'site-data-below-limit',
 }
 
 const DESKTOP_ONLY_PANEL_GATES: Readonly<Record<string, EditionCapabilityId>> = {
   'site-data': 'site-data-below-limit',
-  'design-notebook': 'design-notebook',
 }
 
 const e = (id: string, gatedBy?: EditionCapabilityId): EditionManifestEntry =>

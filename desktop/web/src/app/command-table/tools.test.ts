@@ -20,7 +20,7 @@ describe('tool descriptor rows (2c-1 probe, contracts §18 F29)', () => {
 
     const stamp = TOOL_ROWS['saved-object-stamp']
     expect(stamp.readOnly).toBe(false)
-    expect(stamp.requires).toEqual(['saved-stamps'])
+    expect(stamp.requires).toBeUndefined()
     expect(stamp.requiresSource).toBe('saved-stamp')
     expect(stamp.escSteps).toEqual(['gesture', 'tool'])
 

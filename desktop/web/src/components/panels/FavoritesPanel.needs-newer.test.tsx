@@ -85,6 +85,9 @@ describe('Favorites with a saved stamp a newer Canopi wrote (canopi-f47t.52.271)
   beforeEach(async () => {
     vi.resetModules()
     const settings = await import('../../app/settings/state')
+    const { installEditionPorts } = await import('../../platform/edition-ports')
+    const { createDesktopSavedStampStore } = await import('../../editions/desktop/saved-stamps')
+    installEditionPorts({ savedStamps: createDesktopSavedStampStore() } as never)
     settings.locale.value = 'en'
     libraryRows = [stamp('v2', V2, 0), stamp('v3', V3, 1, true)]
     favoriteRows = []

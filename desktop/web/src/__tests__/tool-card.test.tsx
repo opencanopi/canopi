@@ -79,6 +79,9 @@ describe('Tool card', () => {
 
   beforeEach(async () => {
     locale.value = 'en'
+    const { installEditionPorts } = await import('../platform/edition-ports')
+    const { createDesktopSavedStampStore } = await import('../editions/desktop/saved-stamps')
+    installEditionPorts({ savedStamps: createDesktopSavedStampStore() } as never)
     scrollWheel.value = 'zoom'
     container = document.createElement('div')
     document.body.append(container)

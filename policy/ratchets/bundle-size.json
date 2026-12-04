@@ -370,10 +370,6 @@
       "ceiling": 269,
       "tolerance": 0.05
     },
-    "desktop chunk: transport": {
-      "ceiling": 5693,
-      "tolerance": 0.05
-    },
     "desktop chunk: use-popover-escape-layer": {
       "ceiling": 344,
       "tolerance": 0.05,

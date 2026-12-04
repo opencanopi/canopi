@@ -18,10 +18,13 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke, Channel: class {} }))
 let dispose: () => void = () => undefined
 let disposePorts: () => void = () => undefined
 
-beforeEach(() => {
+beforeEach(async () => {
   invoke.mockReset().mockRejectedValue('store_read_only')
   resetFrontendDiagnosticsForTests()
-  disposePorts = installEditionPorts(createTestEditionPorts())
+  disposePorts = installEditionPorts({
+    ...createTestEditionPorts(),
+    savedStamps: (await import('../editions/desktop/saved-stamps')).createDesktopSavedStampStore(),
+  })
   dispose = installFailureHooks({ storage: 'disk' }, window)
 })
 

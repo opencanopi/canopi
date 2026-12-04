@@ -4,10 +4,8 @@
   "entries": {
     "app.tsx -> ipc/settings.ts": { "count": 1 },
     "app/design-drafts/controller.ts -> ipc/design.ts": { "count": 1 },
-    "app/design-notebook/workbench.ts -> ipc/design.ts": { "count": 1 },
     "app/plant-detail/detail-controller.ts -> ipc/species.ts": { "count": 1 },
     "app/plant-detail/media-controller.ts -> ipc/species.ts": { "count": 1 },
-    "app/recent-files/controller.ts -> ipc/design.ts": { "count": 1 },
-    "app/saved-object-stamps/workbench.ts -> ipc/saved-object-stamps.ts": { "count": 1 }
+    "app/recent-files/controller.ts -> ipc/design.ts": { "count": 1 }
   }
 }

@@ -204,7 +204,6 @@ const CANVAS_COMMAND_ROWS: Readonly<Record<CanvasCommandRowId, CommandOrToolRow>
   'canvas.unlockAll': { id: 'canvas.unlockAll', needsSpatialEditing: true, needsLockedObjects: true },
   'canvas.saveSelectionAsStamp': {
     id: 'canvas.saveSelectionAsStamp',
-    requires: ['saved-stamps'],
     needsSpatialEditing: true,
     selectionPredicate: 'saveAsStamp',
   },

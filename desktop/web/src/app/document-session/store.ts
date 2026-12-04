@@ -66,6 +66,12 @@ export const designPath: ReadonlySignal<string | null> = computed(() => {
   return open && open.home.kind === 'file' ? open.home.key : null
 })
 
+/** The open Design's home key (file grant on Desktop, Draft id on Web), or null when no Design is open. */
+export const designHomeKey: ReadonlySignal<string | null> = computed(() => {
+  const open = openDesign.value
+  return open ? open.home.key : null
+})
+
 export const designRecentId: ReadonlySignal<string | null> = computed(() => {
   const open = openDesign.value
   return open && open.home.kind === 'file' ? (open.home.recentId ?? null) : null

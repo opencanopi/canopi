@@ -161,7 +161,7 @@ export function createBrowserShellCatalog(
     execute: () => capabilities.navigate(panel),
     isExecutionDisabled: needsDesign,
   })
-  const lackingCommand = (capability: 'site-data-below-limit' | 'design-notebook') => {
+  const lackingCommand = (capability: 'site-data-below-limit') => {
     const noteKey = insteadNoteKeyFor([capability])
     return {
       execute: () => {},
@@ -213,7 +213,7 @@ export function createBrowserShellCatalog(
     navigateCalendar: designPanel('calendar'),
     navigateBudget: designPanel('budget'),
     navigateConsortium: designPanel('consortium'),
-    navigateDesignNotebook: lackingCommand('design-notebook'),
+    navigateDesignNotebook: { execute: () => capabilities.navigate('design-notebook') },
     navigateStories: designPanel('stories'),
     showCommandPalette: { execute: openCommandPalette },
     // A Web report is one zip, downloaded (2.1-Q60, Q283).

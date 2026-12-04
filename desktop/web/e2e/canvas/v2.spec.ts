@@ -160,6 +160,7 @@ test('step 4: a right-click on a plant opens the canvas menu with today\'s entri
     /^Select all of this species/, /^Plant color/, /^Plant symbol/, /^Show name/, /^Species details/,
     /^Add to calendar…/, /^Set unit cost…/,
     /^Arrange/, /^Rotate…/,
+    /^Save as stamp/,
     /^Lock/, /^Unlock/,
     /^Delete/,
   ])

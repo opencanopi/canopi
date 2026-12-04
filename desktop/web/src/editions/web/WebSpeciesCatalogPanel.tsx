@@ -16,6 +16,7 @@ import {
   useFavoriteSpeciesDetailNavigation,
 } from '../../components/plant-db/favorite-species-presentation'
 import { SpeciesKeyPanel } from '../../components/panels/SpeciesKeyPanel'
+import { SavedStampsSection } from '../../components/panels/SavedStampsSection'
 import { DockPanelHeader } from '../../components/shared/DockPanelHeader'
 import { SpeciesCommonName } from '../../components/shared/SpeciesIdentity'
 import { SurfaceSearch } from '../../components/shared/SurfaceSearch'
@@ -64,7 +65,7 @@ export function WebSpeciesCatalogPanel({ mode }: WebSpeciesCatalogPanelProps) {
     canonicalName: item.canonical_name,
     commonName: item.common_name,
   })), [favoritesView.items, sidebar.recentlyViewed]))
-  const title = isCatalog ? t('plantDb.title') : t('nav.favorites')
+  const title = isCatalog ? t('plantDb.title') : t('panelRail.favorites')
   // One Retry reloads both lists, so both wait while either loads; one alert announces each failed attempt.
   const favoritesFailed = favoritesView.failed && favoritesView.items.length === 0
   const recentFailed = sidebar.recentlyViewedFailed && sidebar.recentlyViewed.length === 0
@@ -107,6 +108,7 @@ export function WebSpeciesCatalogPanel({ mode }: WebSpeciesCatalogPanelProps) {
                 emptyLabel={t(favoriteSearch ? 'speciesKey.noResults' : 'plantDb.noFavorites')}
               />
             )}
+            <SavedStampsSection search={favoriteSearch} />
             <RecentlyViewedSection items={sidebar.recentlyViewed} englishNames={englishNames} failed={recentFailed} pending={listsLoading} />
           </div>
         </>

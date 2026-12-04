@@ -10,6 +10,7 @@ import {
 import type { DesignNotebookEntry, DesignNotebookSection } from '../../generated/contracts'
 import { DockPanelHeader } from '../shared/DockPanelHeader'
 import { InlineRenameField } from '../shared/InlineRenameField'
+import { editionPorts, hasEditionPorts } from '../../platform/edition-ports'
 import styles from './DesignNotebookPanel.module.css'
 import { usePointerReorder } from '../shared/usePointerReorder'
 
@@ -47,6 +48,7 @@ export function DesignNotebookPanel({
 }: DesignNotebookPanelProps) {
   const lang = locale.value
   const view = workbench.view.value
+  const sectionsEnabled = !hasEditionPorts() || editionPorts().capabilities.has('notebook-sections')
   const listRef = useRef<HTMLDivElement>(null)
   const suppressNextOpenPathRef = useRef<string | null>(null)
   const suppressOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -279,6 +281,7 @@ export function DesignNotebookPanel({
             <PlusIcon />
             <span>{t('designNotebook.addCurrentButton')}</span>
           </button>
+          {sectionsEnabled && (
           <button
             className={styles.headerButton}
             type="button"
@@ -289,9 +292,10 @@ export function DesignNotebookPanel({
             <PlusIcon />
             <span>{t('designNotebook.newSectionAction')}</span>
           </button>
+          )}
         </div>
 
-        {sectionEditorOpen && (
+        {sectionsEnabled && sectionEditorOpen && (
           <div className={styles.headerEditor}>
             <input
               className={styles.sectionInput}
@@ -357,7 +361,7 @@ export function DesignNotebookPanel({
                     onRemove={() => {
                       void workbench.removeEntry(entry.path)
                     }}
-                    onPointerDown={(event) => beginEntryPointerDrag(entry.path, event)}
+                    onPointerDown={(event) => { if (sectionsEnabled) beginEntryPointerDrag(entry.path, event) }}
                   />
                 ))}
                 {unsectionedEntries.length === 0 && (
@@ -366,7 +370,7 @@ export function DesignNotebookPanel({
               </NotebookSectionGroup>
             )}
 
-            {orderedSections.map((section) => {
+            {sectionsEnabled && orderedSections.map((section) => {
               const entries = entriesForSection(orderedEntries, section.id)
               const renaming = renamingSectionId === section.id
 
@@ -417,7 +421,7 @@ export function DesignNotebookPanel({
                       onRemove={() => {
                         void workbench.removeEntry(entry.path)
                       }}
-                      onPointerDown={(event) => beginEntryPointerDrag(entry.path, event)}
+                      onPointerDown={(event) => { if (sectionsEnabled) beginEntryPointerDrag(entry.path, event) }}
                     />
                   ))}
                   {entries.length === 0 && (

@@ -1,27 +1,18 @@
 import { computed, signal, type ReadonlySignal } from '@preact/signals'
 import {
-  addDesignReferenceToNotebook,
-  createNotebookSection,
-  deleteNotebookSection,
-  getDesignNotebook,
-  getRecentFiles,
-  moveDesignReferenceToSection,
-  renameNotebookSection,
-  removeDesignReference,
-  reorderDesignReferences,
-  relocateDesignReference,
-  reorderNotebookSections,
-} from '../../ipc/design'
-import {
+  openDesignDraft,
   openDesignFromPath,
   saveAsCurrentDesign,
   saveCurrentDesignEdits,
 } from '../document-session/actions'
 import {
   currentDesign as currentDesignSignal,
+  designHomeKey,
   designPath,
   designRecentId,
 } from '../document-session/store'
+import { editionPorts, hasEditionPorts } from '../../platform/edition-ports'
+import { reportFailure } from '../../failures/report'
 import type {
   CanopiFile,
   DesignNotebookEntry,
@@ -65,43 +56,120 @@ export interface DesignNotebookWorkbench {
 }
 
 interface CreateDesignNotebookWorkbenchOptions {
-  readonly loadNotebook?: typeof getDesignNotebook
-  readonly loadRecentDesigns?: typeof getRecentFiles
+  readonly loadNotebook?: () => Promise<DesignNotebookSnapshot>
+  readonly loadRecentDesigns?: () => Promise<DesignSummary[]>
   readonly openDesign?: typeof openDesignFromPath
   readonly saveCurrent?: typeof saveCurrentDesignEdits
   readonly saveAsCurrent?: typeof saveAsCurrentDesign
-  readonly addDesignReference?: typeof addDesignReferenceToNotebook
-  readonly createSection?: typeof createNotebookSection
-  readonly renameSection?: typeof renameNotebookSection
-  readonly deleteSection?: typeof deleteNotebookSection
-  readonly moveEntryToSection?: typeof moveDesignReferenceToSection
-  readonly removeEntry?: typeof removeDesignReference
-  readonly reorderSections?: typeof reorderNotebookSections
-  readonly reorderEntries?: typeof reorderDesignReferences
-  readonly relocateEntry?: typeof relocateDesignReference
+  readonly addDesignReference?: (path: string, design: CanopiFile) => Promise<void>
+  readonly createSection?: (name: string) => Promise<DesignNotebookSection>
+  readonly renameSection?: (sectionId: string, name: string) => Promise<void>
+  readonly deleteSection?: (sectionId: string) => Promise<void>
+  readonly moveEntryToSection?: (path: string, sectionId: string | null) => Promise<void>
+  readonly removeEntry?: (path: string) => Promise<void>
+  readonly reorderSections?: (sectionIds: string[]) => Promise<void>
+  readonly reorderEntries?: (paths: string[]) => Promise<void>
+  readonly relocateEntry?: (path: string, sectionId: string | null, paths: string[]) => Promise<void>
   readonly activePath?: ReadonlySignal<string | null>
   readonly activeRecentId?: ReadonlySignal<string | null>
   readonly currentDesign?: ReadonlySignal<CanopiFile | null>
 }
 
+function activeNotebookPort() {
+  return hasEditionPorts() ? editionPorts().designNotebook : undefined
+}
+
+function usesDraftHome(): boolean {
+  return hasEditionPorts() && editionPorts().capabilities?.has('file-home') === false
+}
+
+function isQuotaRefusedError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'kind' in error && (error as { kind?: unknown }).kind === 'quota_refused'
+}
+
+function reportNotebookQuotaRefused(error: unknown): void {
+  if (!isQuotaRefusedError(error)) return
+  reportFailure(error, { shown: 'notice', code: { kind: 'io', io: 'no_space' }, source: 'design-notebook' })
+}
+
 export function createDesignNotebookWorkbench(
   options: CreateDesignNotebookWorkbenchOptions = {},
 ): DesignNotebookWorkbench {
-  const loadNotebook = options.loadNotebook ?? getDesignNotebook
-  const loadRecentDesignsAdapter = options.loadRecentDesigns ?? getRecentFiles
-  const openDesign = options.openDesign ?? openDesignFromPath
+  const loadNotebook = options.loadNotebook ?? (async () => {
+    const port = activeNotebookPort()
+    return port ? port.loadSnapshot() : { entries: [], sections: [] }
+  })
+  const loadRecentDesignsAdapter = options.loadRecentDesigns ?? (async () => {
+    const port = activeNotebookPort()
+    return port ? port.loadRecentDesigns() : []
+  })
+  const openDesign: typeof openDesignFromPath = options.openDesign ?? (async (path, openOpts) => {
+    if (usesDraftHome()) {
+      await openDesignDraft(openOpts?.grant ?? path)
+      return
+    }
+    await openDesignFromPath(path, openOpts)
+  })
   const saveCurrent = options.saveCurrent ?? saveCurrentDesignEdits
   const saveAsCurrent = options.saveAsCurrent ?? saveAsCurrentDesign
-  const addDesignReferenceAdapter = options.addDesignReference ?? addDesignReferenceToNotebook
-  const createSectionAdapter = options.createSection ?? createNotebookSection
-  const renameSectionAdapter = options.renameSection ?? renameNotebookSection
-  const deleteSectionAdapter = options.deleteSection ?? deleteNotebookSection
-  const moveEntryToSectionAdapter = options.moveEntryToSection ?? moveDesignReferenceToSection
-  const removeEntryAdapter = options.removeEntry ?? removeDesignReference
-  const reorderSectionsAdapter = options.reorderSections ?? reorderNotebookSections
-  const reorderEntriesAdapter = options.reorderEntries ?? reorderDesignReferences
-  const relocateEntryAdapter = options.relocateEntry ?? relocateDesignReference
-  const activePath = options.activePath ?? designPath
+  const addDesignReferenceAdapter = options.addDesignReference ?? (async (path: string, design: CanopiFile) => {
+    const port = activeNotebookPort()
+    if (!port) return
+    try {
+      await port.addDesignReference(path, design)
+    } catch (error) {
+      reportNotebookQuotaRefused(error)
+      throw error
+    }
+  })
+  const createSectionAdapter = options.createSection ?? (async (name: string) => {
+    const port = activeNotebookPort()
+    if (!port) throw new Error('Design Notebook store is not installed')
+    return port.createSection(name)
+  })
+  const renameSectionAdapter = options.renameSection ?? (async (sectionId: string, name: string) => {
+    const port = activeNotebookPort()
+    if (!port) return
+    await port.renameSection(sectionId, name)
+  })
+  const deleteSectionAdapter = options.deleteSection ?? (async (sectionId: string) => {
+    const port = activeNotebookPort()
+    if (!port) return
+    await port.deleteSection(sectionId)
+  })
+  const moveEntryToSectionAdapter = options.moveEntryToSection ?? (async (path: string, sectionId: string | null) => {
+    const port = activeNotebookPort()
+    if (!port) return
+    await port.moveEntryToSection(path, sectionId)
+  })
+  const removeEntryAdapter = options.removeEntry ?? (async (path: string) => {
+    const port = activeNotebookPort()
+    if (!port) return
+    try {
+      await port.removeEntry(path)
+    } catch (error) {
+      reportNotebookQuotaRefused(error)
+      throw error
+    }
+  })
+  const reorderSectionsAdapter = options.reorderSections ?? (async (sectionIds: string[]) => {
+    const port = activeNotebookPort()
+    if (!port) return
+    await port.reorderSections(sectionIds)
+  })
+  const reorderEntriesAdapter = options.reorderEntries ?? (async (paths: string[]) => {
+    const port = activeNotebookPort()
+    if (!port) return
+    await port.reorderEntries(paths)
+  })
+  const relocateEntryAdapter = options.relocateEntry ?? (async (path: string, sectionId: string | null, paths: string[]) => {
+    const port = activeNotebookPort()
+    if (!port) return
+    await port.relocateEntry(path, sectionId, paths)
+  })
+  const activePath = options.activePath ?? computed(() => (
+    usesDraftHome() ? designHomeKey.value : designPath.value
+  ))
   const activeRecentId = options.activeRecentId ?? designRecentId
   const currentDesign = options.currentDesign ?? currentDesignSignal
 

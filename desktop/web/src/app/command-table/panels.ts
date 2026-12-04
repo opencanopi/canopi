@@ -73,6 +73,6 @@ export const PANEL_DESCRIPTORS: readonly PanelDescriptor[] = [
   row('calendar', 'nav.calendar', 'panelRail.calendar', 'planning', 0, 6),
   row('budget', 'nav.budget', 'panelRail.budget', 'planning', 1, 7),
   row('consortium', 'nav.consortium', 'panelRail.consortium', 'planning', 2, 8),
-  row('design-notebook', 'nav.designNotebook', 'panelRail.notebook', 'planning', 3, 9, ['design-notebook']),
+  row('design-notebook', 'nav.designNotebook', 'panelRail.notebook', 'planning', 3, 9),
   row('stories', 'nav.stories', 'panelRail.stories', 'planning', 4),
 ]
