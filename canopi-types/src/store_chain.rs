@@ -139,9 +139,21 @@ pub const SETTINGS_CHAIN: Chain<'static, (), ()> = Chain {
 };
 const _: () = SETTINGS_CHAIN.assert_valid();
 
-/// Version floor for `user.db` (`PRAGMA user_version`, contracts §11, 2.1-M480).
-/// Bumping `current` requires adding a frozen step to the store's [`Chain`] (2.1-M157).
-pub const USER_DB_FLOOR: StoreFloor = StoreFloor::from_steps(StoreId::UserDb, 9, 0, None);
+/// Frozen user database migration steps (contracts §11, ADR 0026, 2.1-M21):
+/// step 9 -> 10 adds `design_notebook_home_keys` while keeping all v9 tables intact.
+const USER_DB_STEPS: &[Step<(), ()>] = &[Step { from: 9, run: Ok }];
+
+/// Declarative store chain for `user.db` (floor 9, current 10, unbounded newer-readable per 2.1-M480).
+pub const USER_DB_CHAIN: Chain<'static, (), ()> = Chain {
+    store: StoreId::UserDb,
+    floor: 9,
+    steps: USER_DB_STEPS,
+    reads_newer_up_to: None,
+};
+const _: () = USER_DB_CHAIN.assert_valid();
+
+/// Version floor for `user.db`, derived from [`USER_DB_CHAIN`] (contracts §11, 2.1-M21, 2.1-M480).
+pub const USER_DB_FLOOR: StoreFloor = USER_DB_CHAIN.store_floor();
 
 /// Version floor for the settings record, derived from [`SETTINGS_CHAIN`] (contracts §11, 2.1-M157, 2.1-M480).
 pub const SETTINGS_FLOOR: StoreFloor = SETTINGS_CHAIN.store_floor();
@@ -173,6 +185,7 @@ pub const STORE_FLOORS: &[StoreFloor] = &[
 // and unchained stores cannot drift `current` above `min_readable` without adding steps through a `Chain`.
 const _: () = {
     let settings_expected = SETTINGS_CHAIN.store_floor();
+    let user_db_expected = USER_DB_CHAIN.store_floor();
     let mut i = 0;
     while i < STORE_FLOORS.len() {
         let row = STORE_FLOORS[i];
@@ -182,6 +195,13 @@ const _: () = {
                     row.min_readable == settings_expected.min_readable
                         && row.current == settings_expected.current,
                     "SETTINGS_FLOOR must match SETTINGS_CHAIN.store_floor()"
+                );
+            }
+            StoreId::UserDb => {
+                assert!(
+                    row.min_readable == user_db_expected.min_readable
+                        && row.current == user_db_expected.current,
+                    "USER_DB_FLOOR must match USER_DB_CHAIN.store_floor()"
                 );
             }
             _ => {

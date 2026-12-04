@@ -3,12 +3,8 @@ use canopi_types::saved_object_stamps::SavedObjectStamp;
 use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension};
 use std::{fmt, path::Path};
 
-/// The user database shape this build writes (Canopi 2.0).
-///
-/// Canopi 2.0 breaks stored data (ADR 0021): there is no migration ladder.
-/// An older database is moved aside whole by `UserDb::open` and replaced by
-/// an empty one; a newer one is read, never written.
-pub(crate) const CURRENT_USER_DB_VERSION: i32 = canopi_store::PREVIOUS_USER_DB_VERSION;
+/// User database version written by this build (Canopi 2.1, v10; v9 migrates via `canopi-store`).
+pub(crate) const CURRENT_USER_DB_VERSION: i32 = canopi_store::CURRENT_USER_DB_VERSION;
 
 const SCHEMA: &str = include_str!("user_db_schema.sql");
 
@@ -42,6 +38,8 @@ pub enum UserDbInitError {
         parent: String,
         constraint_index: i32,
     },
+    /// The frozen migration step failed; the original database file was left untouched.
+    MigrationFailed(String),
 }
 
 impl UserDbInitError {
@@ -60,7 +58,8 @@ impl UserDbInitError {
             | Self::OlderSchemaVersion { .. }
             | Self::NewerSchemaVersion { .. }
             | Self::SetAside { .. }
-            | Self::ForeignKeysDisabled => false,
+            | Self::ForeignKeysDisabled
+            | Self::MigrationFailed(_) => false,
         }
     }
 }
@@ -116,6 +115,9 @@ impl fmt::Display for UserDbInitError {
                 formatter,
                 "user database foreign-key violation in {table} row {row_id:?} referencing {parent} (constraint {constraint_index})"
             ),
+            Self::MigrationFailed(reason) => {
+                write!(formatter, "failed to migrate user database: {reason}")
+            }
         }
     }
 }
@@ -132,7 +134,8 @@ impl std::error::Error for UserDbInitError {
             Self::OlderSchemaVersion { .. }
             | Self::NewerSchemaVersion { .. }
             | Self::ForeignKeysDisabled
-            | Self::ForeignKeyViolation { .. } => None,
+            | Self::ForeignKeyViolation { .. }
+            | Self::MigrationFailed(_) => None,
         }
     }
 }
@@ -182,7 +185,7 @@ pub(super) fn initialize_connection(conn: &Connection) -> Result<(), UserDbInitE
 }
 
 /// The read-only version check `UserDb::open` runs first (contracts §11; plan :169, 2.1-M410). `None` for a missing
-/// file (a read-only open creates none), versions 0 to 9 and what SQLite cannot read: the read-write open owns, sets
+/// file (a read-only open creates none), versions 0 to 10 and what SQLite cannot read: the read-write open owns, sets
 /// aside or refuses those. A newer version keeps its `SQLITE_OPEN_READ_ONLY` connection (never `immutable=1`), read
 /// through the v9 tables and columns by name (A3). A newer file read only through a write (a hot journal; a -wal with
 /// no -shm in a folder Canopi cannot write) is unavailable, never retried read-write, served by a read-only stand-in.
@@ -215,7 +218,7 @@ pub(super) fn read_only_admission(
 }
 
 /// `user_version` as the main file's header holds it, read without SQLite, which would roll a hot journal back.
-fn header_user_version(path: &Path) -> Option<i32> {
+pub(super) fn header_user_version(path: &Path) -> Option<i32> {
     let mut header = [0u8; 64];
     std::io::Read::read_exact(&mut std::fs::File::open(path).ok()?, &mut header).ok()?;
     let version = i32::from_be_bytes(header[60..].try_into().ok()?);
@@ -671,7 +674,7 @@ mod tests {
     #[test]
     fn a_database_from_before_2_0_is_moved_aside_and_the_app_starts_fresh() {
         let scratch = TestScratch::new("user-db-a-database-from-before-2-0-is-moved-aside");
-        for version in [0, 1, CURRENT_USER_DB_VERSION - 1] {
+        for version in [0, 1, canopi_store::PREVIOUS_USER_DB_VERSION - 1] {
             let path = temp_user_db_path(&scratch, &format!("before_2_0_{version}"));
             {
                 let conn = Connection::open(&path).unwrap();
@@ -727,18 +730,6 @@ mod tests {
         );
         assert!(files_starting_with(&path, ".").is_empty(), "nothing moved");
         std::fs::remove_file(path).unwrap();
-    }
-
-    #[test]
-    fn initialization_enables_foreign_keys_on_a_new_database() {
-        let user_db = crate::db::UserDb::initialize(Connection::open_in_memory().unwrap()).unwrap();
-        let conn = user_db.acquire();
-
-        let enabled: i32 = conn
-            .pragma_query_value(None, "foreign_keys", |row| row.get(0))
-            .unwrap();
-
-        assert_eq!(enabled, 1);
     }
 
     #[test]

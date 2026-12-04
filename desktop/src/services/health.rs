@@ -200,6 +200,8 @@ mod tests {
         writer
             .execute_batch(include_str!("../test_fixtures/frozen/user-db-10.sql"))
             .unwrap();
+        // In 2.1 (2.1-M21), user_db v10 is current; v11+ is newer-read-only.
+        writer.pragma_update(None, "user_version", 11).unwrap();
         drop(writer);
 
         let (user_db, stores) = open_stores(&data_dir).expect("the app starts");

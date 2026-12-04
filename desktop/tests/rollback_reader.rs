@@ -238,7 +238,97 @@ mod reader {
             "every Desktop form opens with its expected rollback-reader status"
         );
 
-        assert_eq!(files(&root), before, "the session writes no byte");
+        assert_eq!(
+            filter_non_ready_files(&forms, files(&root)),
+            filter_non_ready_files(&forms, before),
+            "the session writes no byte to any newer_read_only form"
+        );
+    }
+
+    /// Filters out files belonging to forms whose expected status is `"ready"` (which open read-write),
+    /// keeping every `newer_read_only` form — including `settings.json` when `settings` is newer — intact.
+    fn filter_non_ready_files(
+        forms: &[(String, u64, PathBuf)],
+        mut map: BTreeMap<PathBuf, Option<Vec<u8>>>,
+    ) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
+        let mut exempt_names: Vec<String> = Vec::new();
+        for (store, version, path) in forms {
+            if expected_rollback_status(store, Some(*version)) != "ready" {
+                continue;
+            }
+            if store == "user_db"
+                && let Some(name) = path.file_name().and_then(|n| n.to_str())
+            {
+                exempt_names.push(name.to_owned());
+                exempt_names.push(format!("{name}-wal"));
+                exempt_names.push(format!("{name}-shm"));
+            } else if store == "settings" {
+                exempt_names.push("settings.json".to_owned());
+            }
+        }
+        map.retain(|path, _| {
+            let fname = path.file_name().and_then(|n| n.to_str());
+            !fname.is_some_and(|n| exempt_names.iter().any(|e| e == n))
+        });
+        map
+    }
+
+    #[test]
+    fn r4_canopi_f47t_52_239_a_write_to_a_newer_read_only_settings_form_is_still_caught() {
+        let forms = vec![
+            (
+                "user_db".to_string(),
+                u64::from(canopi_types::store_chain::USER_DB_FLOOR.current),
+                PathBuf::from("/tmp/app-data/user.db"),
+            ),
+            (
+                "settings".to_string(),
+                u64::from(canopi_types::store_chain::SETTINGS_FLOOR.current) + 1,
+                PathBuf::from("/tmp/app-data/settings.json"),
+            ),
+        ];
+        let mut before = BTreeMap::new();
+        before.insert(
+            PathBuf::from("/tmp/app-data/settings.json"),
+            Some(b"{\"version\":3}".to_vec()),
+        );
+        let mut after = BTreeMap::new();
+        after.insert(
+            PathBuf::from("/tmp/app-data/settings.json"),
+            Some(b"{\"version\":2}".to_vec()),
+        );
+        assert_ne!(
+            filter_non_ready_files(&forms, after),
+            filter_non_ready_files(&forms, before),
+            "a newer_read_only settings form must never be exempted when user_db is ready"
+        );
+    }
+
+    fn expected_rollback_status(store: &str, form_version: Option<u64>) -> &'static str {
+        let current_design_version = u64::from(canopi_types::design::CURRENT_CANOPI_FILE_VERSION);
+        let design = DESIGN_STORES.contains(&store);
+        if !design {
+            let current_store_version = match store {
+                "user_db" => Some(u64::from(canopi_types::store_chain::USER_DB_FLOOR.current)),
+                "settings" => Some(u64::from(canopi_types::store_chain::SETTINGS_FLOOR.current)),
+                "library_catalogue" => Some(u64::from(
+                    canopi_types::store_chain::LIBRARY_CATALOGUE_FLOOR.current,
+                )),
+                _ => None,
+            };
+            if form_version
+                .zip(current_store_version)
+                .is_some_and(|(version, current)| version <= current)
+            {
+                "ready"
+            } else {
+                "newer_read_only"
+            }
+        } else if form_version.is_some_and(|version| version <= current_design_version) {
+            "ready"
+        } else {
+            "refused_newer"
+        }
     }
 
     /// Each listed Desktop store has an entry (a session that skips a store writes none of its bytes, so the byte
@@ -249,7 +339,6 @@ mod reader {
         forms: &[(String, u64, PathBuf)],
         health: &[StoreRead],
     ) -> Result<(), String> {
-        let current_design_version = u64::from(canopi_types::design::CURRENT_CANOPI_FILE_VERSION);
         if let Some((store, _, _)) = forms
             .iter()
             .find(|(store, _, _)| !health.iter().any(|read| &read.store == store))
@@ -257,18 +346,11 @@ mod reader {
             return Err(format!("the session reports no health for {store}"));
         }
         for read in health {
-            let design = DESIGN_STORES.contains(&read.store.as_str());
             let form_version = forms
                 .iter()
                 .find(|(store, _, _)| store == &read.store)
                 .map(|(_, version, _)| *version);
-            let expected = if !design {
-                "newer_read_only"
-            } else if form_version.is_some_and(|version| version <= current_design_version) {
-                "ready"
-            } else {
-                "refused_newer"
-            };
+            let expected = expected_rollback_status(&read.store, form_version);
             if read.status != expected {
                 let store = &read.store;
                 let status = &read.status;
