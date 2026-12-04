@@ -241,7 +241,7 @@ fn latest_import_job(
     use rusqlite::OptionalExtension as _;
     let job_id: Option<String> = connection
         .query_row(
-            "SELECT id FROM lidar_import_jobs WHERE layer_id = ?1
+            "SELECT job_id FROM library_import_job_details WHERE layer_id = ?1
              ORDER BY created_at DESC, rowid DESC LIMIT 1",
             [layer_id],
             |row| row.get(0),
@@ -312,14 +312,15 @@ mod tests {
         let root = crate::test_scratch::TestScratch::new("presentation-created-at");
         let library = LidarLibrary::open(&root).unwrap();
         let connection = library.catalogue().unwrap();
-        connection
-            .execute_batch(
-                "INSERT INTO lidar_source_layers
-                    (id, name, item_kind, quantity, units, created_at)
-                 VALUES ('ground', 'Ground', 'raster', 'ground-elevation', 'm',
-                         '1790000000000');",
-            )
-            .unwrap();
+        super::catalogue::insert_source_item(
+            &connection,
+            "ground",
+            "Ground",
+            "ground-elevation",
+            "m",
+            "1790000000000",
+        )
+        .unwrap();
         analyses::test_support::seed_published_slope(
             &connection,
             "ground",
@@ -331,7 +332,7 @@ mod tests {
         );
         connection
             .execute(
-                "UPDATE lidar_derived_items SET created_at = '1790000090000' WHERE id = 'slope'",
+                "UPDATE library_analysis_details SET created_at = '1790000090000' WHERE item_id = 'slope'",
                 [],
             )
             .unwrap();
@@ -381,12 +382,7 @@ mod tests {
                 r#"{{"grid":{{"width":100,"height":100,"geotransform":[{},{pixel},0.0,{},0.0,{}]}},"nodata":-9999.0,"crs_ref":"{crs}","members":[],"engine_version":"test","created_at":"1"}}"#,
                 origin[0], origin[1], -pixel,
             );
-            connection
-                .execute(
-                    "INSERT INTO lidar_source_layers(id, name, item_kind, quantity, units, created_at)
-                     VALUES (?1, ?1, 'raster', 'ground-elevation', 'm', '1')",
-                    [id],
-                )
+            super::catalogue::insert_source_item(&connection, id, id, "ground-elevation", "m", "1")
                 .unwrap();
             connection
                 .execute(

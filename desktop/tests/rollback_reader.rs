@@ -252,6 +252,7 @@ mod reader {
         mut map: BTreeMap<PathBuf, Option<Vec<u8>>>,
     ) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
         let mut exempt_names: Vec<String> = Vec::new();
+        let mut exempt_dirs: Vec<PathBuf> = Vec::new();
         for (store, version, path) in forms {
             if expected_rollback_status(store, Some(*version)) != "ready" {
                 continue;
@@ -262,13 +263,19 @@ mod reader {
                 exempt_names.push(name.to_owned());
                 exempt_names.push(format!("{name}-wal"));
                 exempt_names.push(format!("{name}-shm"));
+            } else if store == "library_catalogue"
+                && let Some(dir) = path.parent()
+            {
+                exempt_dirs.push(dir.to_path_buf());
             } else if store == "settings" {
                 exempt_names.push("settings.json".to_owned());
             }
         }
         map.retain(|path, _| {
             let fname = path.file_name().and_then(|n| n.to_str());
-            !fname.is_some_and(|n| exempt_names.iter().any(|e| e == n))
+            let name_exempt = fname.is_some_and(|n| exempt_names.iter().any(|e| e == n));
+            let dir_exempt = exempt_dirs.iter().any(|dir| path.starts_with(dir));
+            !name_exempt && !dir_exempt
         });
         map
     }

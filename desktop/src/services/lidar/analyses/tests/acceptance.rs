@@ -172,7 +172,7 @@ fn acceptance_rerun_command_refreshes_in_place_and_retries_with_saved_identity()
                 .catalogue()
                 .unwrap()
                 .query_row(
-                    "SELECT state FROM lidar_analysis_jobs WHERE id = ?1",
+                    "SELECT state FROM library_analysis_job_details WHERE job_id = ?1",
                     [job],
                     |row| row.get(0),
                 )
@@ -265,8 +265,8 @@ fn acceptance_rerun_command_refreshes_in_place_and_retries_with_saved_identity()
         .catalogue()
         .unwrap()
         .execute(
-            "UPDATE lidar_analysis_jobs SET state = 'failed', message = 'engine stopped'
-             WHERE id = ?1",
+            "UPDATE library_analysis_job_details SET state = 'failed', message = 'engine stopped'
+             WHERE job_id = ?1",
             [&north.job_id],
         )
         .unwrap();
@@ -336,7 +336,7 @@ fn closed_executor_refuses_import_display_preparation_and_analysis_without_leaki
         .catalogue()
         .unwrap()
         .query_row(
-            "SELECT state FROM lidar_analysis_jobs WHERE id = ?1",
+            "SELECT state FROM library_analysis_job_details WHERE job_id = ?1",
             [&receipt.job_id],
             |row| row.get(0),
         )

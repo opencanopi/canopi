@@ -34,6 +34,9 @@ fn item<'a>(items: &'a [LibraryItemSummary], id: &str) -> &'a LibraryItemSummary
         .unwrap_or_else(|| panic!("{id} is listed"))
 }
 
+const COUNT_IMPORT_JOBS: &str = "SELECT COUNT(*) FROM library_import_job_details";
+const COUNT_SOURCES: &str = "SELECT COUNT(*) FROM library_source_details";
+
 fn count(library: &LidarLibrary, sql: &str) -> i64 {
     library
         .catalogue()
@@ -67,12 +70,12 @@ fn deleting_a_source_with_a_saved_result_is_refused_until_the_result_is_deleted(
 
     let refused = library.delete_item(&layer_id).unwrap_err();
     assert!(refused.contains("1 saved result"), "{refused}");
+    assert_eq!(count(&library, COUNT_SOURCES), 1);
     assert_eq!(
-        count(&library, "SELECT COUNT(*) FROM lidar_source_layers"),
-        1
-    );
-    assert_eq!(
-        count(&library, "SELECT COUNT(*) FROM lidar_analysis_definitions"),
+        count(
+            &library,
+            "SELECT COUNT(*) FROM library_analysis_definitions"
+        ),
         1
     );
     assert_eq!(
@@ -86,15 +89,9 @@ fn deleting_a_source_with_a_saved_result_is_refused_until_the_result_is_deleted(
     assert_eq!(item(&snapshot.items, &layer_id).dependents, 1);
 
     library.delete_item("item-kept").unwrap();
-    assert_eq!(
-        count(&library, "SELECT COUNT(*) FROM lidar_source_layers"),
-        1
-    );
+    assert_eq!(count(&library, COUNT_SOURCES), 1);
     library.delete_item(&layer_id).unwrap();
-    assert_eq!(
-        count(&library, "SELECT COUNT(*) FROM lidar_source_layers"),
-        0
-    );
+    assert_eq!(count(&library, COUNT_SOURCES), 0);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -132,7 +129,7 @@ fn an_import_is_one_unpublished_item_with_a_retryable_saved_request() {
         .catalogue()
         .unwrap()
         .execute(
-            "UPDATE lidar_import_jobs SET state = 'failed', message = 'south.tif is not tiled' WHERE id = ?1",
+            "UPDATE library_import_job_details SET state = 'failed', message = 'south.tif is not tiled' WHERE job_id = ?1",
             [&job_id],
         )
         .unwrap();
@@ -161,11 +158,8 @@ fn an_import_is_one_unpublished_item_with_a_retryable_saved_request() {
     library.cancel_import(&retry_job).unwrap();
     assert_eq!(row_message(&library, &layer_id), "south.tif is not tiled");
     library.dismiss_import(&layer_id).unwrap();
-    assert_eq!(
-        count(&library, "SELECT COUNT(*) FROM lidar_source_layers"),
-        0
-    );
-    assert_eq!(count(&library, "SELECT COUNT(*) FROM lidar_import_jobs"), 0);
+    assert_eq!(count(&library, COUNT_SOURCES), 0);
+    assert_eq!(count(&library, COUNT_IMPORT_JOBS), 0);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -190,11 +184,8 @@ fn an_import_without_files_or_name_creates_nothing() {
             )
             .is_err()
     );
-    assert_eq!(
-        count(&library, "SELECT COUNT(*) FROM lidar_source_layers"),
-        0
-    );
-    assert_eq!(count(&library, "SELECT COUNT(*) FROM lidar_import_jobs"), 0);
+    assert_eq!(count(&library, COUNT_SOURCES), 0);
+    assert_eq!(count(&library, COUNT_IMPORT_JOBS), 0);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -322,14 +313,17 @@ fn an_import_publishes_one_fixed_item_with_display_ready_and_nothing_refreshes()
     reopened.attach_executor(executor);
     std::thread::sleep(std::time::Duration::from_millis(300));
     assert_eq!(
-        count(&reopened, "SELECT COUNT(*) FROM lidar_analysis_jobs"),
+        count(
+            &reopened,
+            "SELECT COUNT(*) FROM library_analysis_job_details"
+        ),
         1,
         "only the seeded, completed run"
     );
     assert_eq!(
         count(
             &reopened,
-            "SELECT COUNT(*) FROM lidar_analysis_jobs WHERE state = 'preparing'"
+            "SELECT COUNT(*) FROM library_analysis_job_details WHERE state = 'preparing'"
         ),
         0
     );
@@ -377,7 +371,10 @@ fn renaming_a_result_changes_only_its_name() {
     assert!(library.rename_item("item-named", "   ").is_err());
     assert!(library.rename_item("item-missing", "Name").is_err());
     assert_eq!(
-        count(&library, "SELECT COUNT(*) FROM lidar_analysis_jobs"),
+        count(
+            &library,
+            "SELECT COUNT(*) FROM library_analysis_job_details"
+        ),
         1,
         "only the seeded run"
     );
@@ -419,12 +416,12 @@ fn assert_refused_in_dialog(library: &LidarLibrary, root: &Path, error: &str, na
     assert!(!error.contains(&root), "no root path in: {error}");
     assert!(!error.contains("os error"), "no system error in: {error}");
     assert_eq!(
-        count(library, "SELECT COUNT(*) FROM lidar_source_layers"),
+        count(library, "SELECT COUNT(*) FROM library_source_details"),
         0,
         "no item for a refused import"
     );
     assert_eq!(
-        count(library, "SELECT COUNT(*) FROM lidar_import_jobs"),
+        count(library, "SELECT COUNT(*) FROM library_import_job_details"),
         0,
         "no job for a refused import"
     );
@@ -695,7 +692,7 @@ fn retrying_an_import_whose_file_is_gone_is_refused_on_its_item_without_a_new_jo
     assert!(!error.contains(&root.display().to_string()), "{error}");
     assert_eq!(row_message(&library, &layer_id), error);
     assert_eq!(library.retry_import(&layer_id).unwrap_err().detail, error);
-    assert_eq!(count(&library, "SELECT COUNT(*) FROM lidar_import_jobs"), 1);
+    assert_eq!(count(&library, COUNT_IMPORT_JOBS), 1);
 }
 
 /// A Cancel that lands after its import has already failed changes nothing:
@@ -717,7 +714,7 @@ fn a_cancel_after_its_import_failed_keeps_that_failure() {
         .catalogue()
         .unwrap()
         .query_row(
-            "SELECT id FROM lidar_import_jobs WHERE layer_id = ?1",
+            "SELECT job_id FROM library_import_job_details WHERE layer_id = ?1",
             [&first],
             |row| row.get(0),
         )
@@ -737,14 +734,14 @@ fn a_refused_retry_returns_its_reason_when_the_row_cannot_be_updated() {
         .catalogue()
         .unwrap()
         .execute_batch(
-            "CREATE TEMP TRIGGER jobs_read_only BEFORE UPDATE ON lidar_import_jobs
+            "CREATE TEMP TRIGGER jobs_read_only BEFORE UPDATE ON library_import_job_details
              BEGIN SELECT RAISE(ABORT, 'jobs are read-only'); END;",
         )
         .unwrap();
     let error = library.retry_import(&layer_id).unwrap_err().detail;
     assert!(error.contains("gone.tif cannot be found"), "{error}");
     assert!(!error.contains("read-only"), "{error}");
-    assert_eq!(count(&library, "SELECT COUNT(*) FROM lidar_import_jobs"), 1);
+    assert_eq!(count(&library, COUNT_IMPORT_JOBS), 1);
 }
 
 /// A library the catalogue rebuild made: its one item, named "Orchard", is
@@ -848,7 +845,7 @@ fn retrying_a_rebuilt_item_in_a_refused_code_keeps_the_refusal_on_the_item() {
     let tile = plane_in_code(&attached_library(&workbench), &workbench, "tile", 65_000);
     let root = scratch("retry-refused-code");
     let (library, layer_id) = rebuilt_library(&root, &tile, "sha-refused");
-    let jobs = count(&library, "SELECT COUNT(*) FROM lidar_import_jobs");
+    let jobs = count(&library, "SELECT COUNT(*) FROM library_import_job_details");
     let error = library.retry_import(&layer_id).unwrap_err();
     assert_eq!(
         error.reason,
@@ -871,7 +868,7 @@ fn retrying_a_rebuilt_item_in_a_refused_code_keeps_the_refusal_on_the_item() {
     assert!(!error.contains(&root.display().to_string()), "{error}");
     assert_eq!(row_message(&library, &layer_id), error);
     assert_eq!(
-        count(&library, "SELECT COUNT(*) FROM lidar_import_jobs"),
+        count(&library, "SELECT COUNT(*) FROM library_import_job_details"),
         jobs,
         "the refusal adds no job row"
     );
@@ -926,12 +923,12 @@ fn import_and_retry_are_refused_with_nothing_recorded_while_a_raster_job_runs() 
     assert!(error.contains("already running"), "{error}");
 
     assert_eq!(
-        count(&library, "SELECT COUNT(*) FROM lidar_source_layers"),
+        count(&library, "SELECT COUNT(*) FROM library_source_details"),
         1,
         "Import recorded no item"
     );
     assert_eq!(
-        count(&library, "SELECT COUNT(*) FROM lidar_import_jobs"),
+        count(&library, "SELECT COUNT(*) FROM library_import_job_details"),
         1,
         "neither recorded a job"
     );
@@ -974,8 +971,8 @@ fn library_files(library: &LidarLibrary) -> Vec<PathBuf> {
 /// The catalogue and display rows an import writes, by table.
 fn import_rows(library: &LidarLibrary) -> Vec<(&'static str, i64)> {
     let mut rows: Vec<(&'static str, i64)> = [
-        "lidar_source_layers",
-        "lidar_import_jobs",
+        "library_source_details",
+        "library_import_job_details",
         "lidar_sources",
         "lidar_interpretations",
         "lidar_raster_assets",
@@ -1001,8 +998,8 @@ fn import_rows(library: &LidarLibrary) -> Vec<(&'static str, i64)> {
 
 fn no_import_rows() -> Vec<(&'static str, i64)> {
     [
-        "lidar_source_layers",
-        "lidar_import_jobs",
+        "library_source_details",
+        "library_import_job_details",
         "lidar_sources",
         "lidar_interpretations",
         "lidar_raster_assets",
@@ -1120,7 +1117,7 @@ fn a_catalogue_holding_a_cancelled_import_is_rebuilt_not_shown_preparing() {
         let connection = library.catalogue().unwrap();
         connection
             .execute(
-                "UPDATE lidar_import_jobs SET state = 'cancelled' WHERE id = ?1",
+                "UPDATE library_import_job_details SET state = 'cancelled' WHERE job_id = ?1",
                 [&job_id],
             )
             .unwrap();

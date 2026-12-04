@@ -160,22 +160,14 @@ fn record_staging_progress(library: &LidarLibrary, job_id: &str, converted: usiz
 /// stays cancelled and its publication is refused.
 fn mark_publishing(library: &LidarLibrary, job_id: &str) -> Result<(), String> {
     let connection = library.catalogue()?;
-    connection
-        .execute(
-            "UPDATE lidar_import_jobs
-             SET state = 'applying', message = NULL,
-                 progress_phase = ?2, progress_percent = ?3,
-                 updated_at = ?4
-             WHERE id = ?1 AND state = 'staging'",
-            rusqlite::params![
-                job_id,
-                super::import_progress_phase_key(LidarImportProgressPhase::RenderingMap),
-                PREPARATION_SHARE as i64,
-                catalogue::now_iso()
-            ],
-        )
-        .map_err(|e| e.to_string())?;
-    Ok(())
+    let phase = super::import_progress_phase_key(LidarImportProgressPhase::RenderingMap);
+    canopi_library::repository::v26_writes::mark_import_publishing(
+        &connection,
+        job_id,
+        phase,
+        PREPARATION_SHARE as i64,
+        &catalogue::now_iso(),
+    )
 }
 
 /// Read the staged payload one job wrote during preparation.
@@ -1191,7 +1183,7 @@ pub(super) fn release_unclaimed_originals(
                        ON interpretation.id = member.interpretation_id
                      WHERE interpretation.source_sha256 = ?1)
                  OR EXISTS(
-                     SELECT 1 FROM lidar_import_jobs WHERE instr(request_json, ?1) > 0)",
+                     SELECT 1 FROM library_import_job_details WHERE instr(request_json, ?1) > 0)",
                 [&sha256],
                 |row| row.get(0),
             )
@@ -1500,7 +1492,7 @@ fn publish_applied_snapshot(
     let publish = (|| -> Result<(), String> {
         let job_state = connection
             .query_row(
-                "SELECT state FROM lidar_import_jobs WHERE id = ?1",
+                "SELECT state FROM library_import_job_details WHERE job_id = ?1",
                 [&staging.job_id],
                 |row| row.get::<_, String>(0),
             )
@@ -1521,14 +1513,11 @@ fn publish_applied_snapshot(
             manifest_json,
         )?;
         insert_layer_head(&connection, &staging.layer_id, generation_id)?;
-        connection
-            .execute(
-                "UPDATE lidar_import_jobs
-                 SET state = 'complete', progress_phase = 'finalizing',
-                     progress_percent = 100, updated_at = ?2 WHERE id = ?1",
-                rusqlite::params![staging.job_id, now_iso()],
-            )
-            .map_err(|e| e.to_string())?;
+        canopi_library::repository::v26_writes::mark_import_complete(
+            &connection,
+            &staging.job_id,
+            &now_iso(),
+        )?;
         Ok(())
     })();
     match publish {

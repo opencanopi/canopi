@@ -26,6 +26,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 mod install;
+pub(crate) mod migrate;
 mod restore;
 use install::REBUILD_STAGING_DIR;
 use restore::{DEFAULT_QUANTITY_KEY, RecoveredItem};
@@ -42,6 +43,7 @@ static INSERTS: restore::Inserts = restore::Inserts {
 pub enum CatalogueState {
     Missing,
     Current,
+    Migratable(i32),
     Older(i32),
     Newer(i32),
     /// SQLite could not read the file for a reason that is not damage: a write it would need first (a hot journal,
@@ -109,8 +111,18 @@ pub fn inspect(path: &Path) -> CatalogueState {
                 }
                 Err(catalogue::UnreadCatalogue::Damaged(reason)) => CatalogueState::Corrupt(reason),
             },
+            canopi_types::store_chain::Admission::Migratable { .. } => {
+                match catalogue::quick_check(path) {
+                    Ok(()) => CatalogueState::Migratable(version),
+                    Err(catalogue::UnreadCatalogue::Unavailable(reason)) => {
+                        CatalogueState::Unreadable(reason)
+                    }
+                    Err(catalogue::UnreadCatalogue::Damaged(reason)) => {
+                        CatalogueState::Corrupt(reason)
+                    }
+                }
+            }
             canopi_types::store_chain::Admission::BeforeFloor { .. }
-            | canopi_types::store_chain::Admission::Migratable { .. }
             | canopi_types::store_chain::Admission::Absent => CatalogueState::Older(version),
             canopi_types::store_chain::Admission::NewerReadable { .. }
             | canopi_types::store_chain::Admission::RefusedNewer { .. } => {
@@ -202,6 +214,13 @@ pub fn open_catalogue(
         CatalogueState::Current => {
             discard_staging(paths);
             open_in_place(&path)
+        }
+        CatalogueState::Migratable(version) => {
+            discard_staging(paths);
+            match migrate::migrate_catalogue(&path, version) {
+                Ok(()) => open_in_place(&path),
+                Err(reason) => in_memory(LibraryOpenStatus::Unavailable { reason }),
+            }
         }
         // A lost catalogue beside originals is rebuilt from them: opened empty, it would list none of them again.
         CatalogueState::Missing => {
@@ -410,30 +429,29 @@ fn insert_recovered_item(
     members: &[&str],
     now: &str,
 ) -> Result<(), String> {
-    connection
-        .execute(
-            "INSERT INTO lidar_source_layers(id, name, item_kind, quantity, units, created_at)
-             VALUES(?1, ?2, 'raster', ?3, ?4, ?5)",
-            rusqlite::params![
-                item.layer_id,
-                item.name,
-                item.quantity,
-                item.units,
-                item.created_at
-            ],
-        )
-        .map_err(|e| format!("Failed to record a recovered item: {e}"))?;
+    catalogue::insert_source_item(
+        connection,
+        item.layer_id,
+        item.name,
+        item.quantity,
+        item.units,
+        item.created_at,
+    )
+    .map_err(|e| format!("Failed to record a recovered item: {e}"))?;
     let selection: Vec<PathBuf> = members
         .iter()
         .map(|sha256| paths.source_original(sha256))
         .collect();
     let request = super::import_request_json(&selection)?;
+    let job_id = new_id("imp");
+    catalogue::insert_job_row(connection, &job_id, Some(item.layer_id), "failed")
+        .map_err(|e| format!("Failed to record a recovered import: {e}"))?;
     connection
         .execute(
             // A failed import to retry; the Data library's banner says why.
-            "INSERT INTO lidar_import_jobs(id, layer_id, state, request_json, created_at, updated_at)
+            "INSERT INTO library_import_job_details(job_id, layer_id, state, request_json, created_at, updated_at)
              VALUES(?1, ?2, 'failed', ?3, ?4, ?4)",
-            rusqlite::params![new_id("imp"), item.layer_id, request, now],
+            rusqlite::params![job_id, item.layer_id, request, now],
         )
         .map_err(|e| format!("Failed to record a recovered import: {e}"))?;
     Ok(())
@@ -451,7 +469,7 @@ fn insert_definition(connection: &Connection, analysis: &AnalysisMeta) -> Result
     }
     connection
         .execute(
-            "INSERT INTO lidar_analysis_definitions(id, analysis_id, parameters_json, outputs_json, created_at)
+            "INSERT INTO library_analysis_definitions(id, analysis_id, parameters_json, outputs_json, created_at)
              VALUES(?1, ?2, ?3, ?4, ?5)",
             rusqlite::params![
                 analysis.definition_id,
@@ -471,21 +489,19 @@ fn insert_definition(connection: &Connection, analysis: &AnalysisMeta) -> Result
             .map_err(|e| format!("Failed to record a recovered analysis input: {e}"))?;
     }
     for item in &analysis.items {
-        connection
-            .execute(
-                "INSERT INTO lidar_derived_items(id, definition_id, output_key, item_kind, quantity, units, name, created_at)
-                 VALUES(?1, ?2, ?3, 'raster', ?4, ?5, ?6, ?7)",
-                rusqlite::params![
-                    item.id,
-                    analysis.definition_id,
-                    item.output_key,
-                    item.quantity,
-                    item.units,
-                    item.name,
-                    item.created_at,
-                ],
-            )
-            .map_err(|e| format!("Failed to record a recovered result: {e}"))?;
+        catalogue::insert_derived_item(
+            connection,
+            &catalogue::NewDerivedItem {
+                id: &item.id,
+                definition_id: &analysis.definition_id,
+                output_key: &item.output_key,
+                quantity: &item.quantity,
+                units: &item.units,
+                custom_name: item.name.as_deref(),
+                created_at: &item.created_at,
+            },
+        )
+        .map_err(|e| format!("Failed to record a recovered result: {e}"))?;
     }
     Ok(true)
 }

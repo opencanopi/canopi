@@ -53,7 +53,10 @@ fn ids(library: &LidarLibrary, sql: &str) -> Vec<String> {
 }
 
 fn source_item_ids(library: &LidarLibrary) -> Vec<String> {
-    ids(library, "SELECT id FROM lidar_source_layers ORDER BY id")
+    ids(
+        library,
+        "SELECT item_id FROM library_source_details ORDER BY item_id",
+    )
 }
 
 fn source_rows(library: &LidarLibrary) -> Vec<String> {
@@ -289,14 +292,14 @@ fn canopi_kc9q_an_item_already_listed_is_untouched_and_two_metas_naming_one_item
     assert_eq!(
         ids(
             &library,
-            "SELECT name FROM lidar_source_layers WHERE id = 'lyr-kept'"
+            "SELECT name FROM library_items WHERE id = 'lyr-kept'"
         ),
         vec!["Kept"]
     );
     assert_eq!(
         ids(
             &library,
-            "SELECT name FROM lidar_source_layers WHERE id = 'lyr-e'"
+            "SELECT name FROM library_items WHERE id = 'lyr-e'"
         ),
         vec!["Field lyr-e"],
         "the first meta in folder order"
@@ -375,7 +378,7 @@ fn canopi_kc9q_an_item_whose_insert_fails_is_left_out_alone_and_the_others_list(
         "the failed item rolls back whole, with its analysis"
     );
     assert_eq!(source_rows(&library), vec!["sha-g", "sha-kept"]);
-    assert!(ids(&library, "SELECT id FROM lidar_analysis_definitions").is_empty());
+    assert!(ids(&library, "SELECT id FROM library_analysis_definitions").is_empty());
     assert!(
         paths.source_original("sha-f").is_file(),
         "its original stays"

@@ -108,8 +108,9 @@ pub fn derive_all(connection: &Connection, paths: &LidarPaths) -> Result<Vec<Sou
 
     let mut layers = connection
         .prepare(
-            "SELECT id, name, quantity, units, created_at
-             FROM lidar_source_layers ORDER BY created_at, id",
+            "SELECT i.id, i.name, d.quantity, d.units, d.created_at
+             FROM library_items i JOIN library_source_details d ON d.item_id = i.id
+             ORDER BY d.created_at, i.id",
         )
         .map_err(|e| e.to_string())?;
     let layer_rows = layers
@@ -181,7 +182,7 @@ fn unpublished_members(
 ) -> Result<Option<Vec<String>>, String> {
     let request: Option<Option<String>> = connection
         .query_row(
-            "SELECT request_json FROM lidar_import_jobs WHERE layer_id = ?1
+            "SELECT request_json FROM library_import_job_details WHERE layer_id = ?1
              ORDER BY created_at DESC, rowid DESC LIMIT 1",
             [layer_id],
             |row| row.get(0),
@@ -214,7 +215,7 @@ fn all_analyses(connection: &Connection) -> Result<Vec<AnalysisMeta>, String> {
     let mut statement = connection
         .prepare(
             "SELECT id, analysis_id, parameters_json, outputs_json, created_at
-             FROM lidar_analysis_definitions ORDER BY created_at, id",
+             FROM library_analysis_definitions ORDER BY created_at, id",
         )
         .map_err(|e| e.to_string())?;
     let rows = statement
@@ -241,8 +242,8 @@ fn all_analyses(connection: &Connection) -> Result<Vec<AnalysisMeta>, String> {
             .collect();
         let mut items_statement = connection
             .prepare(
-                "SELECT id, output_key, quantity, units, name, created_at
-                 FROM lidar_derived_items WHERE definition_id = ?1 ORDER BY output_key",
+                "SELECT item_id, output_key, quantity, units, custom_name, created_at
+                 FROM library_analysis_details WHERE definition_id = ?1 ORDER BY output_key",
             )
             .map_err(|e| e.to_string())?;
         let items = items_statement
@@ -507,12 +508,7 @@ pub(crate) mod test_support {
         units: &str,
         members: &[(&str, &str)],
     ) {
-        connection
-            .execute(
-                "INSERT INTO lidar_source_layers(id, name, item_kind, quantity, units, created_at)
-                 VALUES(?1, ?2, 'raster', ?3, ?4, ?1)",
-                rusqlite::params![layer_id, name, quantity, units],
-            )
+        super::catalogue::insert_source_item(connection, layer_id, name, quantity, units, layer_id)
             .unwrap();
         let generation_id = format!("gen-{layer_id}");
         connection

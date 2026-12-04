@@ -113,7 +113,7 @@ fn a_v21_catalogue_is_set_aside_and_rebuilt_with_its_ids_kept() {
     );
     let ids: Vec<String> = opened
         .connection
-        .prepare("SELECT id FROM lidar_source_layers")
+        .prepare("SELECT item_id FROM library_source_details")
         .unwrap()
         .query_map([], |row| row.get(0))
         .unwrap()
@@ -197,7 +197,11 @@ fn inspection_names_each_catalogue_state() {
     for (version, expected) in [
         (
             catalogue::CATALOGUE_VERSION - 1,
-            CatalogueState::Older(catalogue::CATALOGUE_VERSION - 1),
+            CatalogueState::Migratable(catalogue::CATALOGUE_VERSION - 1),
+        ),
+        (
+            catalogue::CATALOGUE_VERSION - 2,
+            CatalogueState::Older(catalogue::CATALOGUE_VERSION - 2),
         ),
         (
             catalogue::CATALOGUE_VERSION + 1,
@@ -393,7 +397,12 @@ fn item_meta(sha256: &str, id: &str, quantity: &str, units: &str, members: &[&st
 /// (id, name, quantity, units) of every rebuilt item, by name.
 pub(super) fn rebuilt_items(connection: &Connection) -> Vec<(String, String, String, String)> {
     connection
-        .prepare("SELECT id, name, quantity, units FROM lidar_source_layers ORDER BY name")
+        .prepare(
+            "SELECT i.id, i.name, s.quantity, s.units
+             FROM library_items AS i
+             JOIN library_source_details AS s ON s.item_id = i.id
+             ORDER BY i.name",
+        )
         .unwrap()
         .query_map([], |row| {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))

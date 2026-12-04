@@ -253,16 +253,11 @@ fn r2_canopi_f47t_52_271_the_catalogue_25_probe_fixture_matches_the_live_schema(
             .collect::<Result<_, _>>()
             .unwrap()
     }
-    let fixture = open_fixture(CATALOGUE_25);
+    let fixture = open_fixture(CATALOGUE_26);
     let live = catalogue::open_in_memory().unwrap();
-    for table in [
-        "lidar_catalogue_meta",
-        "lidar_source_layers",
-        "lidar_analysis_definitions",
-        "lidar_derived_items",
-    ] {
+    for table in ["lidar_catalogue_meta", "library_items", "library_jobs"] {
         let expected = columns(&live, table);
-        assert!(!expected.is_empty(), "{table} is a live catalogue 25 table");
+        assert!(!expected.is_empty(), "{table} is a live catalogue 26 table");
         assert_eq!(
             columns(&fixture, table),
             expected,
@@ -307,7 +302,7 @@ fn r2_canopi_f47t_52_271_an_item_the_real_library_imports_resolves_without_its_k
     let saved = entry(serde_json::json!({ "id": layer_id, "name": "Hedge terrain" }));
 
     assert_eq!(
-        resolve_25(&connection, &saved),
-        item("lidar_source_layers", "Hedge terrain")
+        resolve_26(&connection, &saved),
+        item("library_items", "Hedge terrain")
     );
 }

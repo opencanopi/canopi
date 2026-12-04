@@ -371,7 +371,7 @@ impl LidarLibrary {
             };
             let running = connection
                 .query_row(
-                    "SELECT 1 FROM lidar_analysis_jobs WHERE id = ?1 AND state = 'preparing'",
+                    "SELECT 1 FROM library_analysis_job_details WHERE job_id = ?1 AND state = 'preparing'",
                     [job_id],
                     |_| Ok(()),
                 )
@@ -396,8 +396,16 @@ impl LidarLibrary {
     /// library.
     fn prune_transient_artifacts(&self) {
         type Step = fn(&LidarLibrary) -> Result<(), String>;
-        let steps: [(&str, Step); 9] = [
+        let steps: [(&str, Step); 10] = [
             ("settled job roots", Self::prune_settled_job_roots),
+            ("managed janitor", |library| {
+                let claimed =
+                    canopi_library::repository::claimed_managed_prefixes(&*library.catalogue()?)
+                        .map_err(|e| e.to_string())?;
+                canopi_library::janitor::sweep(library.inner.paths.root(), &claimed)
+                    .map(|_| ())
+                    .map_err(|e| e.to_string())
+            }),
             ("released originals", Self::prune_released_originals),
             ("unlisted originals", |library| {
                 recovery::relist_unlisted_originals(&*library.catalogue()?, &library.inner.paths)
@@ -435,7 +443,7 @@ impl LidarLibrary {
             let connection = self.catalogue()?;
             let mut statement = connection
                 .prepare(
-                    "SELECT id FROM lidar_import_jobs
+                    "SELECT job_id FROM library_import_job_details
                      WHERE state = 'staging' OR state = 'applying'",
                 )
                 .map_err(|e| e.to_string())?;
@@ -492,7 +500,7 @@ impl LidarLibrary {
                 .query_row(
                     "SELECT EXISTS(SELECT 1 FROM lidar_sources WHERE sha256 = ?1)
                      OR EXISTS(
-                         SELECT 1 FROM lidar_import_jobs WHERE instr(request_json, ?1) > 0)",
+                         SELECT 1 FROM library_import_job_details WHERE instr(request_json, ?1) > 0)",
                     [&sha256],
                     |row| row.get(0),
                 )
@@ -691,12 +699,7 @@ impl LidarLibrary {
         let id = new_id("lyr");
         let units = resolve_units(quantity, unit_label, unit_unknown)?;
         let connection = self.catalogue()?;
-        connection
-            .execute(
-                "INSERT INTO lidar_source_layers(id, name, item_kind, quantity, units, created_at)
-                 VALUES(?1, ?2, 'raster', ?3, ?4, ?5)",
-                rusqlite::params![id, name, quantity.key(), units, now_iso()],
-            )
+        catalogue::insert_source_item(&connection, &id, name, quantity.key(), &units, &now_iso())
             .map_err(|e| format!("Failed to create layer: {e}"))?;
         Ok(id)
     }
@@ -710,15 +713,8 @@ impl LidarLibrary {
             return Err("Name must not be empty".to_string());
         }
         let connection = self.catalogue()?;
-        let mut changed = 0;
-        for sql in [
-            "UPDATE lidar_source_layers SET name = ?2 WHERE id = ?1",
-            "UPDATE lidar_derived_items SET name = ?2 WHERE id = ?1",
-        ] {
-            changed += connection
-                .execute(sql, rusqlite::params![item_id, name])
-                .map_err(|e| format!("Failed to rename: {e}"))?;
-        }
+        let changed = catalogue::rename_item(&connection, item_id, name)
+            .map_err(|e| format!("Failed to rename: {e}"))?;
         if changed == 0 {
             return Err(format!("Item {item_id} does not exist"));
         }
@@ -768,21 +764,22 @@ impl LidarLibrary {
             if catalogue::get_layer(&connection, item_id)?.is_some() {
                 let jobs = string_column(
                     &connection,
-                    "SELECT id FROM lidar_import_jobs WHERE layer_id = ?1",
+                    "SELECT job_id FROM library_import_job_details WHERE layer_id = ?1",
                     item_id,
                 )?;
                 (LibraryItemRole::Source, jobs)
             } else if let Some(item) = catalogue::get_derived_item(&connection, item_id)? {
-                let jobs =
-                    if catalogue::definition_items(&connection, &item.definition_id)?.len() == 1 {
-                        string_column(
-                            &connection,
-                            "SELECT id FROM lidar_analysis_jobs WHERE definition_id = ?1",
-                            &item.definition_id,
-                        )?
-                    } else {
-                        Vec::new()
-                    };
+                let jobs = if catalogue::definition_items(&connection, &item.definition_id)?.len()
+                    == 1
+                {
+                    string_column(
+                        &connection,
+                        "SELECT job_id FROM library_analysis_job_details WHERE definition_id = ?1",
+                        &item.definition_id,
+                    )?
+                } else {
+                    Vec::new()
+                };
                 (LibraryItemRole::Derived, jobs)
             } else {
                 return Err(format!("Item {item_id} does not exist"));
@@ -1232,8 +1229,8 @@ impl LidarLibrary {
             let connection = self.catalogue()?;
             let layer_id: Option<String> = connection
                 .query_row(
-                    "SELECT layer_id FROM lidar_import_jobs
-                     WHERE id = ?1 AND state IN ('staging', 'applying')",
+                    "SELECT layer_id FROM library_import_job_details
+                     WHERE job_id = ?1 AND state IN ('staging', 'applying')",
                     [job_id],
                     |row| row.get(0),
                 )
@@ -1274,13 +1271,24 @@ impl LidarLibrary {
 
     fn mark_job_cancelled(&self, job_id: &str) {
         if let Ok(connection) = self.catalogue() {
-            let _ = connection.execute(
-                "UPDATE lidar_analysis_jobs
-                 SET state = 'cancelled', message = NULL, finished_at = ?2,
-                     updated_at = ?2
-                 WHERE id = ?1 AND state = 'preparing'",
-                rusqlite::params![job_id, now_iso()],
-            );
+            let now = now_iso();
+            if connection
+                .execute(
+                    "UPDATE library_analysis_job_details
+                     SET state = 'cancelled', message = NULL, finished_at = ?2,
+                         updated_at = ?2
+                     WHERE job_id = ?1 AND state = 'preparing'",
+                    rusqlite::params![job_id, now],
+                )
+                .unwrap_or(0)
+                > 0
+            {
+                let _ = catalogue::sync_job_lifecycle(
+                    &connection,
+                    job_id,
+                    canopi_types::library::LibraryJobOutcome::Cancelled.literal(),
+                );
+            }
         }
     }
 
@@ -1314,16 +1322,13 @@ impl LidarLibrary {
             .unchecked_transaction()
             .map_err(|e| format!("Failed to start the import record: {e}"))?;
         let now = now_iso();
-        transaction
-            .execute(
-                "INSERT INTO lidar_source_layers(id, name, item_kind, quantity, units, created_at)
-                 VALUES(?1, ?2, 'raster', ?3, ?4, ?5)",
-                rusqlite::params![layer_id, name, quantity.key(), units, now],
-            )
+        catalogue::insert_source_item(&transaction, &layer_id, name, quantity.key(), &units, &now)
             .map_err(|e| format!("Failed to create the library item: {e}"))?;
+        catalogue::insert_job_row(&transaction, &job_id, Some(&layer_id), "staging")
+            .map_err(|e| format!("Failed to record the import: {e}"))?;
         transaction
             .execute(
-                "INSERT INTO lidar_import_jobs(id, layer_id, state, request_json, created_at, updated_at)
+                "INSERT INTO library_import_job_details(job_id, layer_id, state, request_json, created_at, updated_at)
                  VALUES(?1, ?2, 'staging', ?3, ?4, ?4)",
                 rusqlite::params![job_id, layer_id, request, now],
             )
@@ -1344,11 +1349,14 @@ impl LidarLibrary {
         let connection = self.catalogue()?;
         let SavedRetry { request, paths, .. } = saved_retry(&connection, layer_id)?;
         let job_id = new_id("imp");
+        let now = now_iso();
+        catalogue::insert_job_row(&connection, &job_id, Some(layer_id), "staging")
+            .map_err(|e| format!("Failed to record the import retry: {e}"))?;
         connection
             .execute(
-                "INSERT INTO lidar_import_jobs(id, layer_id, state, request_json, created_at, updated_at)
+                "INSERT INTO library_import_job_details(job_id, layer_id, state, request_json, created_at, updated_at)
                  VALUES(?1, ?2, 'staging', ?3, ?4, ?4)",
-                rusqlite::params![job_id, layer_id, request, now_iso()],
+                rusqlite::params![job_id, layer_id, request, now],
             )
             .map_err(|e| format!("Failed to record the import retry: {e}"))?;
         Ok((layer_id.to_string(), job_id, paths))
@@ -1387,7 +1395,7 @@ impl LidarLibrary {
         let connection = self.catalogue()?;
         let running: bool = connection
             .query_row(
-                "SELECT EXISTS(SELECT 1 FROM lidar_import_jobs WHERE layer_id = ?1
+                "SELECT EXISTS(SELECT 1 FROM library_import_job_details WHERE layer_id = ?1
                  AND state IN ('staging', 'applying'))",
                 [layer_id],
                 |row| row.get(0),
@@ -1424,7 +1432,7 @@ impl LidarLibrary {
         let mut managed = Vec::new();
         for request in string_column(
             connection,
-            "SELECT request_json FROM lidar_import_jobs
+            "SELECT request_json FROM library_import_job_details
              WHERE layer_id = ?1 AND request_json IS NOT NULL",
             layer_id,
         )? {
@@ -1583,8 +1591,8 @@ impl LidarLibrary {
         let written = self.catalogue().and_then(|connection| {
             connection
                 .execute(
-                    "UPDATE lidar_import_jobs SET state = 'failed', message = ?2, updated_at = ?3
-                     WHERE id = ?1 AND state = 'failed'",
+                    "UPDATE library_import_job_details SET state = 'failed', message = ?2, updated_at = ?3
+                     WHERE job_id = ?1 AND state = 'failed'",
                     rusqlite::params![latest_job, refusal.detail, now_iso()],
                 )
                 .map_err(|e| e.to_string())
@@ -1599,13 +1607,20 @@ impl LidarLibrary {
     fn fail_import_job(&self, job_id: &str, message: &str) {
         tracing::warn!(job_id, error = %message, "LiDAR import failed");
         if let Ok(connection) = self.catalogue() {
-            let _ = connection.execute(
-                "UPDATE lidar_import_jobs
-                 SET state = 'failed', message = ?2, progress_phase = NULL,
-                     progress_percent = NULL, updated_at = ?3
-                 WHERE id = ?1 AND state IN ('staging', 'applying')",
-                rusqlite::params![job_id, message, now_iso()],
-            );
+            let now = now_iso();
+            if connection
+                .execute(
+                    "UPDATE library_import_job_details
+                     SET state = 'failed', message = ?2, progress_phase = NULL,
+                         progress_percent = NULL, updated_at = ?3
+                     WHERE job_id = ?1 AND state IN ('staging', 'applying')",
+                    rusqlite::params![job_id, message, now],
+                )
+                .unwrap_or(0)
+                > 0
+            {
+                let _ = catalogue::sync_job_lifecycle(&connection, job_id, "failed");
+            }
         }
     }
 
@@ -1615,11 +1630,14 @@ impl LidarLibrary {
     pub fn record_import_job(&self, layer_id: &str) -> Result<String, String> {
         let job_id = new_id("imp");
         let connection = self.catalogue()?;
+        let now = now_iso();
+        catalogue::insert_job_row(&connection, &job_id, Some(layer_id), "staging")
+            .map_err(|e| format!("Failed to record import job: {e}"))?;
         connection
             .execute(
-                "INSERT INTO lidar_import_jobs(id, layer_id, state, created_at, updated_at)
+                "INSERT INTO library_import_job_details(job_id, layer_id, state, created_at, updated_at)
                  VALUES(?1, ?2, 'staging', ?3, ?3)",
-                rusqlite::params![job_id, layer_id, now_iso()],
+                rusqlite::params![job_id, layer_id, now],
             )
             .map_err(|e| format!("Failed to record import job: {e}"))?;
         Ok(job_id)
@@ -1726,20 +1744,27 @@ impl LidarLibrary {
         if let Ok(connection) = self.catalogue() {
             match outcome {
                 Ok(()) => {
-                    let _ = connection.execute(
-                        "UPDATE lidar_import_jobs
-                         SET state = 'complete', message = NULL,
-                             updated_at = ?2
-                         WHERE id = ?1 AND state IN ('staging', 'applying')",
-                        rusqlite::params![job_id, now_iso()],
-                    );
+                    let now = now_iso();
+                    if connection
+                        .execute(
+                            "UPDATE library_import_job_details
+                             SET state = 'complete', message = NULL,
+                                 updated_at = ?2
+                             WHERE job_id = ?1 AND state IN ('staging', 'applying')",
+                            rusqlite::params![job_id, now],
+                        )
+                        .unwrap_or(0)
+                        > 0
+                    {
+                        let _ = catalogue::sync_job_lifecycle(&connection, job_id, "complete");
+                    }
                     // Publication reports its own finalising progress as it
                     // commits, so the settled job's phase is cleared here
                     // whether or not the guarded state update above matched.
                     let _ = connection.execute(
-                        "UPDATE lidar_import_jobs
+                        "UPDATE library_import_job_details
                          SET progress_phase = NULL, progress_percent = NULL
-                         WHERE id = ?1",
+                         WHERE job_id = ?1",
                         [job_id],
                     );
                     drop(connection);
@@ -1827,7 +1852,7 @@ impl LidarLibrary {
                     let queued = self.catalogue().ok().is_some_and(|connection| {
                         connection
                             .query_row(
-                                "SELECT state FROM lidar_analysis_jobs WHERE id = ?1",
+                                "SELECT state FROM library_analysis_job_details WHERE job_id = ?1",
                                 [job_id],
                                 |row| row.get::<_, String>(0),
                             )
@@ -1968,7 +1993,7 @@ fn withdraw_import_rows(
 ) -> Result<bool, String> {
     let retried: bool = connection
         .query_row(
-            "SELECT EXISTS(SELECT 1 FROM lidar_import_jobs WHERE layer_id = ?1 AND id <> ?2)",
+            "SELECT EXISTS(SELECT 1 FROM library_import_job_details WHERE layer_id = ?1 AND job_id <> ?2)",
             [layer_id, job_id],
             |row| row.get(0),
         )
@@ -1980,7 +2005,13 @@ fn withdraw_import_rows(
         return Ok(false);
     }
     connection
-        .execute("DELETE FROM lidar_import_jobs WHERE id = ?1", [job_id])
+        .execute(
+            "DELETE FROM library_import_job_details WHERE job_id = ?1",
+            [job_id],
+        )
+        .map_err(|e| e.to_string())?;
+    connection
+        .execute("DELETE FROM library_jobs WHERE id = ?1", [job_id])
         .map_err(|e| e.to_string())?;
     Ok(true)
 }
@@ -1991,65 +2022,24 @@ fn delete_unpublished_item_rows(connection: &Connection, layer_id: &str) -> Resu
     if catalogue::head_generation(connection, layer_id)?.is_some() {
         return Ok(false);
     }
-    for sql in [
-        "DELETE FROM lidar_import_jobs WHERE layer_id = ?1",
-        "DELETE FROM lidar_source_layers WHERE id = ?1",
-    ] {
-        connection
-            .execute(sql, [layer_id])
-            .map_err(|e| e.to_string())?;
-    }
+    canopi_library::repository::v26_writes::delete_unpublished_source_item(connection, layer_id)?;
     Ok(true)
 }
 
 fn delete_source_rows(connection: &Connection, layer_id: &str) -> Result<(), String> {
-    // Ordered snapshots keep their own member rows, which reference the
-    // generations deleted below. Chunk rows carry no foreign key to their
-    // generation (they are inserted before it commits), so they are revoked
-    // with it explicitly.
-    for sql in [
-        "DELETE FROM lidar_collection_members WHERE generation_id IN
-         (SELECT id FROM lidar_layer_generations WHERE layer_id = ?1)",
-        "DELETE FROM lidar_generation_chunks WHERE generation_id IN
-         (SELECT id FROM lidar_layer_generations WHERE layer_id = ?1)",
-        "DELETE FROM lidar_layer_heads WHERE layer_id = ?1",
-        "DELETE FROM lidar_import_jobs WHERE layer_id = ?1",
-        "DELETE FROM lidar_layer_generations WHERE layer_id = ?1",
-        "DELETE FROM lidar_source_layers WHERE id = ?1",
-    ] {
-        connection
-            .execute(sql, [layer_id])
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    canopi_library::repository::v26_writes::delete_source_item_graph(connection, layer_id)
 }
 
 fn delete_derived_rows(connection: &Connection, item_id: &str) -> Result<(), String> {
     let item = catalogue::get_derived_item(connection, item_id)?
         .ok_or_else(|| format!("Item {item_id} does not exist"))?;
-    for sql in [
-        "DELETE FROM lidar_generation_chunks WHERE generation_id IN
-         (SELECT id FROM lidar_derived_generations WHERE item_id = ?1)",
-        "DELETE FROM lidar_derived_heads WHERE item_id = ?1",
-        "DELETE FROM lidar_derived_generations WHERE item_id = ?1",
-        "DELETE FROM lidar_derived_items WHERE id = ?1",
-    ] {
-        connection
-            .execute(sql, [item_id])
-            .map_err(|e| e.to_string())?;
-    }
-    if catalogue::definition_items(connection, &item.definition_id)?.is_empty() {
-        for sql in [
-            "DELETE FROM lidar_analysis_jobs WHERE definition_id = ?1",
-            "DELETE FROM lidar_analysis_inputs WHERE definition_id = ?1",
-            "DELETE FROM lidar_analysis_definitions WHERE id = ?1",
-        ] {
-            connection
-                .execute(sql, [&item.definition_id])
-                .map_err(|e| e.to_string())?;
-        }
-    }
-    Ok(())
+    let is_last = catalogue::definition_items(connection, &item.definition_id)?.len() <= 1;
+    canopi_library::repository::v26_writes::delete_derived_item_graph(
+        connection,
+        item_id,
+        &item.definition_id,
+        is_last,
+    )
 }
 
 pub(crate) struct CatalogueGuard<'a>(std::sync::MutexGuard<'a, Connection>);
@@ -2169,7 +2159,7 @@ fn saved_retry(connection: &Connection, layer_id: &str) -> Result<SavedRetry, St
     }
     let latest: Option<(String, String, Option<String>)> = connection
         .query_row(
-            "SELECT id, state, request_json FROM lidar_import_jobs WHERE layer_id = ?1
+            "SELECT job_id, state, request_json FROM library_import_job_details WHERE layer_id = ?1
              ORDER BY created_at DESC, rowid DESC LIMIT 1",
             [layer_id],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
@@ -2446,14 +2436,14 @@ mod tests {
         for table in [
             "lidar_derived_heads",
             "lidar_derived_generations",
-            "lidar_derived_items",
-            "lidar_analysis_jobs",
+            "library_analysis_details",
+            "library_analysis_job_details",
             "lidar_analysis_inputs",
-            "lidar_analysis_definitions",
+            "library_analysis_definitions",
         ] {
             assert_eq!(row_count(&connection, table), 0, "{table}");
         }
-        assert_eq!(row_count(&connection, "lidar_source_layers"), 1);
+        assert_eq!(row_count(&connection, "library_source_details"), 1);
         drop(connection);
         assert!(
             library.delete_item("item-1").is_err(),
@@ -2574,10 +2564,12 @@ mod tests {
                     [&layer_id],
                 )
                 .unwrap();
+            catalogue::insert_job_row(&connection, "import-delete", Some(&layer_id), "complete")
+                .unwrap();
             connection
                 .execute(
-                    "INSERT INTO lidar_import_jobs
-                 (id, layer_id, state, created_at, updated_at)
+                    "INSERT INTO library_import_job_details
+                 (job_id, layer_id, state, created_at, updated_at)
                  VALUES ('import-delete', ?1, 'complete', '0', '0')",
                     [&layer_id],
                 )
@@ -2617,16 +2609,18 @@ mod tests {
         library.delete_item(&layer_id).unwrap();
         let connection = library.catalogue().unwrap();
         for table in [
-            "lidar_source_layers",
+            "library_items",
+            "library_source_details",
             "lidar_layer_heads",
             "lidar_layer_generations",
             "lidar_collection_members",
-            "lidar_import_jobs",
+            "library_jobs",
+            "library_import_job_details",
             "lidar_derived_heads",
-            "lidar_analysis_jobs",
+            "library_analysis_job_details",
             "lidar_derived_generations",
             "lidar_analysis_inputs",
-            "lidar_analysis_definitions",
+            "library_analysis_definitions",
             "lidar_generation_chunks",
             // The original and the asset no other item claims go with it
             // (canopi-44vf).
@@ -2832,10 +2826,11 @@ mod tests {
         {
             let connection = library.catalogue().unwrap();
             seed_analysis(&connection, &layer_id, "item-1");
+            catalogue::insert_job_row(&connection, "ajob-running", None, "preparing").unwrap();
             connection
                 .execute(
-                    "INSERT INTO lidar_analysis_jobs
-                 (id, definition_id, state, recipe_version, input_generations_json,
+                    "INSERT INTO library_analysis_job_details
+                 (job_id, definition_id, state, recipe_version, input_generations_json,
                   created_at, updated_at)
                  VALUES ('ajob-running', 'adef-item-1', 'preparing', 1, '[]', '3', '3')",
                     [],
@@ -3065,7 +3060,7 @@ mod tests {
             .catalogue()
             .unwrap()
             .query_row(
-                "SELECT request_json FROM lidar_import_jobs WHERE layer_id = ?1",
+                "SELECT request_json FROM library_import_job_details WHERE layer_id = ?1",
                 [layer_id],
                 |row| row.get(0),
             )
