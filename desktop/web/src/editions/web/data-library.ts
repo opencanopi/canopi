@@ -5,6 +5,7 @@ import { createUnsupportedDataLibraryPort, type DataLibraryPort } from '../../pl
 import { createUuid } from '../../utils/ids'
 import type { LibraryDeleteImpact, LibraryItemSummary, LibrarySnapshot, RasterQuantity } from '../../generated/contracts'
 import { createDisplayLeaseManager, type DisplayLeaseManager } from './library-display'
+import { createWebTerrainEngineRunner, probeWebLibraryLimit } from './library-engine'
 import { createOpfsLibraryStorage, type OpfsLibraryStorage } from './library-opfs'
 
 /** Default Web import size limit (100 MiB, 2.1-Q122). */
@@ -24,6 +25,7 @@ interface BrowserDataLibraryPort extends DataLibraryPort {
   registerDisplayAsset(path: string, asset: DisplayAsset): void
   markJobActive(itemId: string, jobId: string): void
   markJobFinished(itemId: string, jobId: string): void
+  readonly terrainRunner: ReturnType<typeof createWebTerrainEngineRunner> | null
   dispose(): void
 }
 
@@ -56,18 +58,47 @@ export function createBrowserDataLibraryPort(options?: {
   readonly quotaBytes?: number
   readonly now?: () => string
   readonly storage?: OpfsLibraryStorage
+  readonly useOpfs?: boolean
   readonly displayLeases?: DisplayLeaseManager
+  readonly terrainBackend?: Parameters<typeof createWebTerrainEngineRunner>[0]['backend']
 }): BrowserDataLibraryPort {
-  const maxImportBytes = options?.maxImportBytes ?? DEFAULT_WEB_LIBRARY_MAX_IMPORT_BYTES
+  let effectiveMaxImportBytes = options?.maxImportBytes ?? DEFAULT_WEB_LIBRARY_MAX_IMPORT_BYTES
+  const hasExplicitMaxImportBytes = options?.maxImportBytes !== undefined
   const quotaBytes = options?.quotaBytes ?? Number.POSITIVE_INFINITY
   const now = options?.now ?? (() => new Date().toISOString())
-  const storage = options?.storage
-  void createOpfsLibraryStorage
   const displayLeases = options?.displayLeases ?? createDisplayLeaseManager()
   const base = createUnsupportedDataLibraryPort()
   const items = new Map<string, { item: LibraryItemSummary; byteLength: number }>()
   const displayAssets = new Map<string, DisplayAsset>()
   const activeJobsByItem = new Map<string, Set<string>>()
+
+  const markJobActive = (itemId: string, jobId: string): void => {
+    let set = activeJobsByItem.get(itemId)
+    if (!set) {
+      set = new Set()
+      activeJobsByItem.set(itemId, set)
+    }
+    set.add(jobId)
+  }
+
+  const markJobFinished = (itemId: string, jobId: string): void => {
+    const set = activeJobsByItem.get(itemId)
+    if (!set) return
+    set.delete(jobId)
+    if (set.size === 0) activeJobsByItem.delete(itemId)
+  }
+
+  const terrainRunner = options?.terrainBackend
+    ? createWebTerrainEngineRunner({
+        backend: options.terrainBackend,
+        onJobStart: markJobActive,
+        onJobFinish: markJobFinished,
+      })
+    : null
+
+  const storage = options?.storage ?? (options?.useOpfs
+    ? (terrainRunner ? createOpfsLibraryStorage({ onLockLost: terrainRunner.interruptAllRunning }) : createOpfsLibraryStorage())
+    : undefined)
 
   const persistIndex = async (): Promise<void> => {
     if (!storage) return
@@ -84,6 +115,12 @@ export function createBrowserDataLibraryPort(options?: {
     ...base,
 
     async open(openOpts?: { readonly steal?: boolean }): Promise<string[]> {
+      if (!hasExplicitMaxImportBytes) {
+        const probe = await probeWebLibraryLimit()
+        if (probe.maxImportBytes > 0) {
+          effectiveMaxImportBytes = probe.maxImportBytes
+        }
+      }
       if (!storage) return []
       await storage.acquireLock(openOpts)
       const persisted = await storage.readIndex<Array<{ item: LibraryItemSummary; byteLength: number }>>()
@@ -162,8 +199,8 @@ export function createBrowserDataLibraryPort(options?: {
       quantity: RasterQuantity,
     ): Promise<{ readonly itemId: string; readonly byteLength: number }> {
       const byteLength = bytes.byteLength
-      if (byteLength > maxImportBytes) {
-        throw makeTooLargeError(byteLength, maxImportBytes)
+      if (byteLength > effectiveMaxImportBytes) {
+        throw makeTooLargeError(byteLength, effectiveMaxImportBytes)
       }
       if (totalBytes() + byteLength > quotaBytes) {
         throw makeQuotaRefusedError()
@@ -209,23 +246,15 @@ export function createBrowserDataLibraryPort(options?: {
       displayAssets.set(path, asset)
     },
 
-    markJobActive(itemId: string, jobId: string): void {
-      let set = activeJobsByItem.get(itemId)
-      if (!set) {
-        set = new Set()
-        activeJobsByItem.set(itemId, set)
-      }
-      set.add(jobId)
-    },
+    markJobActive,
+    markJobFinished,
 
-    markJobFinished(itemId: string, jobId: string): void {
-      const set = activeJobsByItem.get(itemId)
-      if (!set) return
-      set.delete(jobId)
-      if (set.size === 0) activeJobsByItem.delete(itemId)
+    get terrainRunner() {
+      return terrainRunner
     },
 
     dispose(): void {
+      terrainRunner?.interruptAllRunning()
       displayLeases.dispose()
       storage?.releaseLock()
     },
