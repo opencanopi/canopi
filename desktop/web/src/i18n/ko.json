@@ -630,7 +630,9 @@
           "SurfaceElevation": "표면 고도(DSM)",
           "AboveGroundHeight": "지상 높이(CHM)",
           "OtherContinuous": "기타 값",
-          "Slope": "경사"
+          "Slope": "경사",
+          "Aspect": "사면 방향",
+          "FrostPockets": "냉기 호수"
         },
         "analyze": "분석…",
         "runAgainWithChanges": "설정을 바꿔 다시 계산…",
@@ -1726,6 +1728,20 @@
         },
         "outputs": {
           "slope": "경사"
+        }
+      },
+      "aspect": {
+        "title": "사면 방향",
+        "summary": "지면 고도에서 계산한 경사면의 방위.",
+        "outputs": {
+          "aspect": "사면 방향"
+        }
+      },
+      "frost-pockets": {
+        "title": "냉기 호수",
+        "summary": "지면 고도에서 계산한 찬 공기가 모일 수 있는 국지적 저지대(1~2셀 이웃).",
+        "outputs": {
+          "pockets": "냉기 호수"
         }
       }
     },

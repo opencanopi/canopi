@@ -262,3 +262,87 @@ fn a_cancelled_run_publishes_nothing() {
     drop(library);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Real `windowed::run` 1024-cell chunk-seam acceptance test for the in-process
+/// terrain analyses (`terrain.aspect` and `terrain.frost-pockets`; `2.1-M44`,
+/// ADR 0023).
+#[test]
+fn in_process_terrain_analyses_match_analytic_surfaces_across_a_1024_chunk_seam() {
+    let root = scratch_root("in-process-seam");
+    let library = LidarLibrary::open(&root).unwrap();
+    let (width, height) = (1040u32, 12u32);
+    // East-sloping plane z = 200 - x with a 6 m depression at (1024, 6) right on the chunk seam.
+    let mut dem = vec![0.0f32; (width * height) as usize];
+    for y in 0..height as usize {
+        for x in 0..width as usize {
+            dem[y * width as usize + x] = 200.0 - x as f32;
+        }
+    }
+    dem[6 * width as usize + 1024] -= 6.0;
+    let layer_id = import_layer(&library, &[raster(&root, "seam", &dem, width, height, 0.0)]);
+    let seam_win = generation::LatticeWindow {
+        x: 1020,
+        y: 0,
+        width: 8,
+        height,
+    };
+
+    // 1. terrain.aspect: 90° (east) on both sides of the 1024-cell chunk seam.
+    let aspect_req = AnalysisRequest {
+        analysis_id: "terrain.aspect".to_string(),
+        inputs: vec![canopi_types::library::AnalysisInputBinding {
+            key: "dem".to_string(),
+            item_id: layer_id.clone(),
+        }],
+        parameters: Vec::new(),
+        outputs: vec!["aspect".to_string()],
+        name: Some("AspectSeam".to_string()),
+    };
+    let aspect_receipt = record(&library, &aspect_req);
+    run_job(&library, &aspect_receipt.job_id, &AtomicBool::new(false)).unwrap();
+    let (aspect_vals, aspect_valid, _) =
+        result_window(&library, &aspect_receipt.item_ids[0], seam_win);
+    assert_eq!(aspect_valid[2 * 8 + 3], 1);
+    assert_eq!(aspect_valid[2 * 8 + 4], 1);
+    assert!((aspect_vals[2 * 8 + 3] - 90.0).abs() < 0.1);
+    assert!((aspect_vals[2 * 8 + 4] - 90.0).abs() < 0.1);
+
+    // 2. terrain.frost-pockets: detects the 6 m depression right at x=1024 on the seam.
+    let frost_req = AnalysisRequest {
+        analysis_id: "terrain.frost-pockets".to_string(),
+        inputs: vec![canopi_types::library::AnalysisInputBinding {
+            key: "dem".to_string(),
+            item_id: layer_id,
+        }],
+        parameters: Vec::new(),
+        outputs: vec!["pockets".to_string()],
+        name: Some("FrostSeam".to_string()),
+    };
+    let frost_receipt = record(&library, &frost_req);
+    run_job(&library, &frost_receipt.job_id, &AtomicBool::new(false)).unwrap();
+    let (frost_vals, frost_valid, _) =
+        result_window(&library, &frost_receipt.item_ids[0], seam_win);
+    assert_eq!(frost_valid[6 * 8 + 4], 1); // x=1024, y=6
+    assert!((frost_vals[6 * 8 + 4] - 6.0).abs() < 0.1);
+
+    // Regression: in-process results stay Freshness::Current even when a GeoLibre
+    // CLI binary is installed alongside them.
+    let conn = library.catalogue().unwrap();
+    let geolibre_present = Ok(crate::services::lidar::geolibre::GeolibreTool {
+        path: std::path::PathBuf::from("geolibre"),
+        version: "1.5.3".to_string(),
+    });
+    let mut freshness = super::super::FreshnessCheck::new(&conn, &geolibre_present);
+    assert_eq!(
+        freshness.of(&aspect_receipt.item_ids[0]).unwrap(),
+        canopi_types::library::Freshness::Current
+    );
+    assert_eq!(
+        freshness.of(&frost_receipt.item_ids[0]).unwrap(),
+        canopi_types::library::Freshness::Current
+    );
+
+    drop(conn);
+    drop(library);
+    let _ = std::fs::remove_dir_all(&root);
+}

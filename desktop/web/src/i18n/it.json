@@ -630,7 +630,9 @@
           "SurfaceElevation": "Quota della superficie (DSM)",
           "AboveGroundHeight": "Altezza dal suolo (CHM)",
           "OtherContinuous": "Altri valori",
-          "Slope": "Pendenza"
+          "Slope": "Pendenza",
+          "Aspect": "Esposizione",
+          "FrostPockets": "Sacche di gelo"
         },
         "analyze": "Analizza…",
         "runAgainWithChanges": "Ricalcola con modifiche…",
@@ -1726,6 +1728,20 @@
         },
         "outputs": {
           "slope": "Pendenza"
+        }
+      },
+      "aspect": {
+        "title": "Esposizione",
+        "summary": "Direzione cardinale verso cui è rivolto il terreno, dall'elevazione del suolo.",
+        "outputs": {
+          "aspect": "Esposizione"
+        }
+      },
+      "frost-pockets": {
+        "title": "Sacche di gelo",
+        "summary": "Avvallamenti locali (intorno di 1–2 celle) dove può accumularsi aria fredda, dall'elevazione del suolo.",
+        "outputs": {
+          "pockets": "Sacche di gelo"
         }
       }
     },

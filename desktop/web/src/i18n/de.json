@@ -630,7 +630,9 @@
           "SurfaceElevation": "Oberflächenhöhe (DOM)",
           "AboveGroundHeight": "Höhe über Grund (nDOM)",
           "OtherContinuous": "Andere Werte",
-          "Slope": "Hangneigung"
+          "Slope": "Hangneigung",
+          "Aspect": "Exposition",
+          "FrostPockets": "Kaltluftsenken"
         },
         "analyze": "Analysieren…",
         "runAgainWithChanges": "Mit Änderungen erneut berechnen…",
@@ -1726,6 +1728,20 @@
         },
         "outputs": {
           "slope": "Hangneigung"
+        }
+      },
+      "aspect": {
+        "title": "Exposition",
+        "summary": "Himmelsrichtung, in die das Gelände abfällt, aus der Geländehöhe.",
+        "outputs": {
+          "aspect": "Exposition"
+        }
+      },
+      "frost-pockets": {
+        "title": "Kaltluftsenken",
+        "summary": "Lokale Senken (1–2 Zellen Umgebung), in denen sich Kaltluft sammeln kann, aus der Geländehöhe.",
+        "outputs": {
+          "pockets": "Kaltluftsenken"
         }
       }
     },

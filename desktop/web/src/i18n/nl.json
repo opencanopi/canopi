@@ -630,7 +630,9 @@
           "SurfaceElevation": "Oppervlaktehoogte (DSM)",
           "AboveGroundHeight": "Hoogte boven maaiveld (CHM)",
           "OtherContinuous": "Andere waarden",
-          "Slope": "Helling"
+          "Slope": "Helling",
+          "Aspect": "Hellingsrichting",
+          "FrostPockets": "Vorstkuilen"
         },
         "analyze": "Analyseren…",
         "runAgainWithChanges": "Opnieuw berekenen met wijzigingen…",
@@ -1726,6 +1728,20 @@
         },
         "outputs": {
           "slope": "Helling"
+        }
+      },
+      "aspect": {
+        "title": "Hellingsrichting",
+        "summary": "Kompasrichting waarin het terrein afloopt, op basis van maaiveldhoogte.",
+        "outputs": {
+          "aspect": "Hellingsrichting"
+        }
+      },
+      "frost-pockets": {
+        "title": "Vorstkuilen",
+        "summary": "Lokale laagten (buurt van 1–2 cellen) waar koude lucht zich kan verzamelen, op basis van maaiveldhoogte.",
+        "outputs": {
+          "pockets": "Vorstkuilen"
         }
       }
     },

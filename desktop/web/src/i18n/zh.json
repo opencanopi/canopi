@@ -630,7 +630,9 @@
           "SurfaceElevation": "表面高程（DSM）",
           "AboveGroundHeight": "离地高度（CHM）",
           "OtherContinuous": "其他数值",
-          "Slope": "坡度"
+          "Slope": "坡度",
+          "Aspect": "坡向",
+          "FrostPockets": "霜冻洼地"
         },
         "analyze": "分析…",
         "runAgainWithChanges": "修改设置后重新计算…",
@@ -1726,6 +1728,20 @@
         },
         "outputs": {
           "slope": "坡度"
+        }
+      },
+      "aspect": {
+        "title": "坡向",
+        "summary": "根据地面高程计算的地表朝向。",
+        "outputs": {
+          "aspect": "坡向"
+        }
+      },
+      "frost-pockets": {
+        "title": "霜冻洼地",
+        "summary": "根据地面高程计算的局部低洼处（1–2 像元邻域），冷空气易在此积聚。",
+        "outputs": {
+          "pockets": "霜冻洼地"
         }
       }
     },

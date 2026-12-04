@@ -237,10 +237,10 @@ fn invalid_requests_are_refused_by_name_and_create_nothing() {
     let valid = || slope_request(&ground, "degrees", None);
     refuse(
         AnalysisRequest {
-            analysis_id: "terrain.aspect".to_string(),
+            analysis_id: "terrain.nonexistent".to_string(),
             ..valid()
         },
-        "no analysis 'terrain.aspect'",
+        "no analysis 'terrain.nonexistent'",
     );
     refuse(
         slope_request(&surface, "degrees", None),

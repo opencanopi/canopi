@@ -630,7 +630,9 @@
           "SurfaceElevation": "Elevación de superficie (MDS)",
           "AboveGroundHeight": "Altura sobre el suelo (MDA)",
           "OtherContinuous": "Otros valores",
-          "Slope": "Pendiente"
+          "Slope": "Pendiente",
+          "Aspect": "Orientación",
+          "FrostPockets": "Bolsas de helada"
         },
         "analyze": "Analizar…",
         "runAgainWithChanges": "Volver a calcular con cambios…",
@@ -1726,6 +1728,20 @@
         },
         "outputs": {
           "slope": "Pendiente"
+        }
+      },
+      "aspect": {
+        "title": "Orientación",
+        "summary": "Dirección cardinal hacia la que mira el terreno, a partir de la elevación del suelo.",
+        "outputs": {
+          "aspect": "Orientación"
+        }
+      },
+      "frost-pockets": {
+        "title": "Bolsas de helada",
+        "summary": "Hondonadas locales (vecindario de 1–2 celdas) donde puede acumularse aire frío, a partir de la elevación del suelo.",
+        "outputs": {
+          "pockets": "Bolsas de helada"
         }
       }
     },

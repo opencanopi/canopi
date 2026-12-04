@@ -1637,7 +1637,11 @@ export type RasterQuantity =
 // User-described continuous numeric value; numeric display only.
 "OtherContinuous" |
 // Terrain slope, in degrees or percent (derived only).
-"Slope";
+"Slope" |
+// Terrain aspect, clockwise degrees from north (derived only).
+"Aspect" |
+// Local depression depth indicating frost pockets, in metres (derived only).
+"FrostPockets";
 
 // What a Recent Design's file says about it, read when the list is shown.
 export type RecentDesignPreview = { kind: "read"; plant_count: number; zone_count: number;

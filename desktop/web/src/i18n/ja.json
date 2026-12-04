@@ -630,7 +630,9 @@
           "SurfaceElevation": "表面標高（DSM）",
           "AboveGroundHeight": "地上高（DCHM）",
           "OtherContinuous": "その他の値",
-          "Slope": "傾斜"
+          "Slope": "傾斜",
+          "Aspect": "斜面方位",
+          "FrostPockets": "冷気湖"
         },
         "analyze": "解析…",
         "runAgainWithChanges": "設定を変えて再計算…",
@@ -1726,6 +1728,20 @@
         },
         "outputs": {
           "slope": "傾斜"
+        }
+      },
+      "aspect": {
+        "title": "斜面方位",
+        "summary": "地盤標高から算出した斜面の向き。",
+        "outputs": {
+          "aspect": "斜面方位"
+        }
+      },
+      "frost-pockets": {
+        "title": "冷気湖",
+        "summary": "地盤標高から算出した冷気が溜まりやすい局所的な窪地（1〜2 セル近傍）。",
+        "outputs": {
+          "pockets": "冷気湖"
         }
       }
     },
