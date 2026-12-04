@@ -32,7 +32,7 @@ fn admit_version_classifies_every_boundary() {
 
     let unbounded = floor_for(StoreId::UserDb).expect("user_db floor");
     assert_eq!(unbounded.min_readable, 9);
-    assert_eq!(unbounded.current, 9);
+    assert_eq!(unbounded.current, 10);
     assert_eq!(unbounded.max_readable, None);
     assert_eq!(admit_version(unbounded, None), Admission::Absent);
     assert_eq!(
@@ -42,10 +42,14 @@ fn admit_version_classifies_every_boundary() {
             min_readable: 9
         }
     );
-    assert_eq!(admit_version(unbounded, Some(9)), Admission::Current);
     assert_eq!(
-        admit_version(unbounded, Some(10)),
-        Admission::NewerReadable { version: 10 }
+        admit_version(unbounded, Some(9)),
+        Admission::Migratable { from: 9 }
+    );
+    assert_eq!(admit_version(unbounded, Some(10)), Admission::Current);
+    assert_eq!(
+        admit_version(unbounded, Some(11)),
+        Admission::NewerReadable { version: 11 }
     );
     assert_eq!(
         admit_version(unbounded, Some(999)),

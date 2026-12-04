@@ -1,11 +1,5 @@
-//! The reader release's user-DB user paths on Desktop (Step 2.0.4 R2, canopi-f47t.52.271): settings record 2 (plan
-//! "reader release: settings record 2 applies its known fields and is never written", 2.1-M480, A16) and a saved
-//! stamp with a v3 payload (plan "a saved stamp with a v3 payload lists as needing a newer Canopi and its row is
-//! unchanged", 2.1-M88), and the user DB 10 open below them (R2-2: read-only, byte-identical, its failure states).
-//!
-//! Written failing in commit 0; R2-5 and R2-6 made them pass. Settings record 2 is read from the frozen
-//! `test_fixtures/frozen/settings-record-2.json`; its field-level failure states sit beside the reader in
-//! `services::settings`.
+//! Reader-release user-DB paths on Desktop (Step 2.0.4 R2, canopi-f47t.52.271; 2.1-M480, 2.1-M88):
+//! newer settings record, v4 saved stamp, and newer-read-only user DB (v11+ in 2.1, 2.1-M21).
 
 use crate::db::UserDb;
 use crate::services::{saved_object_stamps, settings};
@@ -178,7 +172,13 @@ fn r2_canopi_f47t_52_271_a_v4_saved_stamp_needs_a_newer_canopi_and_its_row_is_un
 // never `immutable=1`, and the open keeps the main file, a pre-existing -wal and `user_version` byte-identical. Linux
 // runs here; Windows runs in CI's `build.yml platform-tests`.
 
-const USER_DB_10: &str = include_str!("../test_fixtures/frozen/user-db-10.sql");
+fn newer_user_db() -> String {
+    include_str!("../test_fixtures/frozen/user-db-10.sql").replacen(
+        "user_version = 10",
+        "user_version = 11",
+        1,
+    )
+}
 
 /// `path` with `suffix` appended to its file name (`-wal`, `-shm`, `-journal`).
 fn companion(path: &std::path::Path, suffix: &str) -> std::path::PathBuf {
@@ -197,7 +197,7 @@ fn user_db_10_with_a_wal(dir: &std::path::Path) -> std::path::PathBuf {
 fn user_db_10_with_a_wal_and(dir: &std::path::Path, more: &str) -> std::path::PathBuf {
     let path = dir.join("user.db");
     let writer = Connection::open(&path).unwrap();
-    writer.execute_batch(USER_DB_10).unwrap();
+    writer.execute_batch(&newer_user_db()).unwrap();
     writer
         .set_db_config(
             rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
@@ -240,13 +240,13 @@ fn r2_canopi_f47t_52_271_a_read_only_open_of_a_wal_user_db_10_keeps_the_main_fil
         std::fs::read(companion(&path, "-wal")).unwrap(),
     );
     assert!(!wal.is_empty(), "the probe needs frames in the -wal");
-    assert_eq!(header_user_version(&path), 10);
+    assert_eq!(header_user_version(&path), 11);
     {
         let conn = read_only(&path).unwrap();
         let version: i32 = conn
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 11);
         let favourites: i64 = conn
             .query_row("SELECT COUNT(*) FROM favorites", [], |row| row.get(0))
             .unwrap();
@@ -267,7 +267,7 @@ fn r2_canopi_f47t_52_271_a_read_only_open_of_a_wal_user_db_10_keeps_the_main_fil
         wal,
         "the -wal is byte-identical"
     );
-    assert_eq!(header_user_version(&path), 10);
+    assert_eq!(header_user_version(&path), 11);
 }
 
 /// The user DB's files at `path` that exist (main, -wal, -journal) with their bytes: what "no byte written" compares.
@@ -359,7 +359,7 @@ fn r2_canopi_f47t_52_271_a_user_db_10_opens_newer_read_only_reads_its_v9_tables_
         before,
         "no byte of the main file or the -wal changed"
     );
-    assert_eq!(header_user_version(&path), 10);
+    assert_eq!(header_user_version(&path), 11);
 }
 
 #[test]
@@ -517,7 +517,7 @@ fn user_db_10_with_a_hot_journal(dir: &std::path::Path) -> std::path::PathBuf {
     std::fs::create_dir(&writing).unwrap();
     let source = writing.join("user.db");
     let writer = Connection::open(&source).unwrap();
-    writer.execute_batch(USER_DB_10).unwrap();
+    writer.execute_batch(&newer_user_db()).unwrap();
     // With synchronous off the journal header is whole before the commit's sync, so the copy is hot at once.
     writer
         .execute_batch(

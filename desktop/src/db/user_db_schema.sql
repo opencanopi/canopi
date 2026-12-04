@@ -62,3 +62,10 @@ CREATE TABLE design_notebook_section_memberships (
     FOREIGN KEY(path) REFERENCES design_notebook_entries(path) ON DELETE CASCADE,
     FOREIGN KEY(section_id) REFERENCES design_notebook_sections(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS design_notebook_home_keys (
+    path TEXT PRIMARY KEY,
+    home_key TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY(path) REFERENCES design_notebook_entries(path) ON DELETE CASCADE
+);

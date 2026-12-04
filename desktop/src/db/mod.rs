@@ -1,4 +1,5 @@
 pub mod design_notebook;
+mod migrate;
 pub(crate) mod plant_catalog_connection;
 mod plant_db_connection_guard;
 pub(crate) mod plant_filter_fields;
@@ -100,6 +101,7 @@ impl UserDb {
         if let Some((connection, health)) = user_db::read_only_admission(path)? {
             return Ok((Self(Arc::new(Mutex::new(connection)), false), health));
         }
+        migrate::migrate_if_needed(path)?;
         let error = match Self::initialize(Connection::open(path).map_err(UserDbInitError::Open)?) {
             Ok(user_db) => {
                 let ready = StoreHealth {
