@@ -7,13 +7,12 @@ fn import_progress_is_monotonic_and_stops_with_the_job() {
     let dir = crate::test_scratch::TestScratch::new("canopi-import-progress-test");
     std::fs::create_dir_all(&dir).unwrap();
     let connection = open(&dir.join("catalogue.sqlite")).unwrap();
+    insert_source_item(&connection, "layer", "Ground", "ground-elevation", "m", "0").unwrap();
+    insert_job_row(&connection, "job", Some("layer"), "applying").unwrap();
     connection
         .execute_batch(
-            "INSERT INTO lidar_source_layers
-                (id, name, item_kind, quantity, units, created_at)
-             VALUES ('layer', 'Ground', 'raster', 'ground-elevation', 'm', '0');
-             INSERT INTO lidar_import_jobs
-                (id, layer_id, state, created_at, updated_at,
+            "INSERT INTO library_import_job_details
+                (job_id, layer_id, state, created_at, updated_at,
                  progress_phase, progress_percent)
              VALUES ('job', 'layer', 'applying', '0', '0',
                      'composing_layer', 0);",
@@ -29,8 +28,8 @@ fn import_progress_is_monotonic_and_stops_with_the_job() {
 
     connection
         .execute(
-            "UPDATE lidar_import_jobs SET state = 'complete', progress_percent = 100
-             WHERE id = 'job'",
+            "UPDATE library_import_job_details SET state = 'complete', progress_percent = 100
+             WHERE job_id = 'job'",
             [],
         )
         .unwrap();
@@ -402,12 +401,11 @@ fn a_layer_generation_reads_the_pinned_generation_of_its_own_item_only() {
     let root = crate::test_scratch::TestScratch::new("canopi-layer-generation");
     std::fs::create_dir_all(&root).unwrap();
     let connection = open(&root.join("catalogue.sqlite")).unwrap();
+    insert_source_item(&connection, "lyr-a", "A", "ground-elevation", "m", "1").unwrap();
+    insert_source_item(&connection, "lyr-b", "B", "ground-elevation", "m", "1").unwrap();
     connection
         .execute_batch(
-            "INSERT INTO lidar_source_layers(id, name, item_kind, quantity, units, created_at)
-             VALUES('lyr-a', 'A', 'raster', 'ground-elevation', 'm', '1'),
-                   ('lyr-b', 'B', 'raster', 'ground-elevation', 'm', '1');
-             INSERT INTO lidar_layer_generations(
+            "INSERT INTO lidar_layer_generations(
                 id, layer_id, created_at, manifest_json, coverage_cells, min_value, max_value,
                 display_min_value, display_max_value, display_basis, bounds_3857, crs_class)
              VALUES('gen-a1', 'lyr-a', '1', '{\"m\":1}', 42, -1.5, 9.5, 0.0, 8.0, 'percentile',

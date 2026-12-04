@@ -45,7 +45,7 @@ fn stale_reasons_name_what_changed() {
     );
     connection
         .execute(
-            "UPDATE lidar_analysis_jobs SET recipe_version = 0 WHERE definition_id = 'adef-r'",
+            "UPDATE library_analysis_job_details SET recipe_version = 0 WHERE definition_id = 'adef-r'",
             [],
         )
         .unwrap();
@@ -190,12 +190,15 @@ fn processing_history_pages_newest_first() {
     {
         let connection = library.catalogue().unwrap();
         for index in 0..55 {
+            let job_id = format!("anl-{index:02}");
+            crate::services::lidar::catalogue::insert_job_row(&connection, &job_id, None, "failed")
+                .unwrap();
             connection
                 .execute(
-                    "INSERT INTO lidar_analysis_jobs(id, definition_id, state, message,
+                    "INSERT INTO library_analysis_job_details(job_id, definition_id, state, message,
                          recipe_version, input_generations_json, created_at, updated_at)
                      VALUES(?1, 'adef-h', 'failed', 'stopped', 1, '[]', ?2, ?2)",
-                    rusqlite::params![format!("anl-{index:02}"), format!("{}", 100 + index)],
+                    rusqlite::params![job_id, format!("{}", 100 + index)],
                 )
                 .unwrap();
         }

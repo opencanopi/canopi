@@ -2410,12 +2410,8 @@ mod chunk_display_tests {
     /// A published slope result whose chunks the caller then writes.
     fn seed_chunk_result(library: &LidarLibrary, item_id: &str, generation_id: &str) {
         let connection = library.catalogue().unwrap();
-        connection
-            .execute(
-                "INSERT INTO lidar_source_layers(id, name, item_kind, quantity, units, created_at)
-                 VALUES (?1, 'Source', 'raster', 'ground-elevation', 'm', '0')",
-                [format!("lyr-{item_id}")],
-            )
+        let id = format!("lyr-{item_id}");
+        catalogue::insert_source_item(&connection, &id, "Source", "ground-elevation", "m", "0")
             .unwrap();
         super::super::analyses::test_support::seed_published_slope(
             &connection,

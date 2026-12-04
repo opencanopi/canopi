@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS lidar_catalogue_meta (
     value TEXT NOT NULL
 );
 
-CREATE TABLE library_items (
+CREATE TABLE IF NOT EXISTS library_items (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL CHECK (kind IN ('raster', 'vector')),
     lineage_tag TEXT NOT NULL CHECK (lineage_tag IN ('source', 'analysis', 'external')),
@@ -37,7 +37,7 @@ CREATE TABLE library_items (
     name_key TEXT NOT NULL UNIQUE
 );
 
-CREATE TABLE library_jobs (
+CREATE TABLE IF NOT EXISTS library_jobs (
     id TEXT PRIMARY KEY,
     item_id TEXT REFERENCES library_items(id),
     state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'settling', 'settled')),
@@ -49,14 +49,14 @@ CREATE TABLE library_jobs (
     CHECK (failure IS NULL OR json_valid(failure))
 );
 
-CREATE TABLE library_source_details (
+CREATE TABLE IF NOT EXISTS library_source_details (
     item_id TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
     quantity TEXT NOT NULL,
     units TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
 
-CREATE TABLE library_analysis_definitions (
+CREATE TABLE IF NOT EXISTS library_analysis_definitions (
     id TEXT PRIMARY KEY,
     analysis_id TEXT NOT NULL,
     parameters_json TEXT NOT NULL,
@@ -64,17 +64,18 @@ CREATE TABLE library_analysis_definitions (
     created_at TEXT NOT NULL
 );
 
-CREATE TABLE library_analysis_details (
+CREATE TABLE IF NOT EXISTS library_analysis_details (
     item_id TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
     definition_id TEXT NOT NULL REFERENCES library_analysis_definitions(id),
     output_key TEXT NOT NULL,
     quantity TEXT NOT NULL,
     units TEXT NOT NULL,
+    custom_name TEXT,
     created_at TEXT NOT NULL,
     UNIQUE (definition_id, output_key)
 );
 
-CREATE TABLE library_external_details (
+CREATE TABLE IF NOT EXISTS library_external_details (
     item_id TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
     tool TEXT NOT NULL,
     date TEXT,
@@ -82,6 +83,38 @@ CREATE TABLE library_external_details (
     links_json TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+"#;
+
+/// Detail tables for import and analysis jobs backing `library_jobs` in v26.
+pub const V26_JOB_DETAIL_TABLES_DDL: &str = r#"
+CREATE TABLE IF NOT EXISTS library_import_job_details (
+    job_id TEXT PRIMARY KEY REFERENCES library_jobs(id) ON DELETE CASCADE,
+    layer_id TEXT NOT NULL REFERENCES library_items(id),
+    state TEXT NOT NULL,
+    message TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    progress_phase TEXT,
+    progress_percent INTEGER
+        CHECK (progress_percent IS NULL OR progress_percent BETWEEN 0 AND 100),
+    request_json TEXT
+);
+
+CREATE TABLE IF NOT EXISTS library_analysis_job_details (
+    job_id TEXT PRIMARY KEY REFERENCES library_jobs(id) ON DELETE CASCADE,
+    definition_id TEXT NOT NULL REFERENCES library_analysis_definitions(id),
+    state TEXT NOT NULL,
+    message TEXT,
+    recipe_version INTEGER NOT NULL,
+    input_generations_json TEXT NOT NULL,
+    tool_provenance TEXT,
+    created_at TEXT NOT NULL,
+    finished_at TEXT,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_analysis_job_details_definition
+    ON library_analysis_job_details(definition_id, created_at);
 "#;
 
 /// Creates a fresh v26 catalogue schema and records `schema_version = '26'`.

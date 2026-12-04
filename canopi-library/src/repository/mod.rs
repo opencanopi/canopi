@@ -8,6 +8,7 @@
 pub mod jobs_repo;
 pub mod migrate;
 pub mod schema;
+pub mod v26_writes;
 
 use canopi_types::library::{LibraryItemKind, LibraryJobOutcome, LibraryJobState, Lineage};
 use rusqlite::{Connection, OptionalExtension as _};
@@ -93,6 +94,36 @@ pub fn claims(item: &Item) -> Vec<LibraryPath> {
         LibraryItemKind::Raster => vec![LibraryPath(format!("rasters/{}", item.id))],
         LibraryItemKind::Vector => vec![LibraryPath(format!("vectors/{}", item.id))],
     }
+}
+
+/// Collects all managed relative path prefixes claimed by live items and
+/// active jobs in `conn`, for [`crate::janitor::sweep`].
+pub fn claimed_managed_prefixes(
+    conn: &Connection,
+) -> Result<std::collections::HashSet<String>, LibraryFailure> {
+    let mut claimed = std::collections::HashSet::new();
+    for item in list_items(conn)? {
+        for LibraryPath(path) in claims(&item) {
+            claimed.insert(path);
+        }
+    }
+    let mut stmt = conn
+        .prepare("SELECT id FROM library_jobs WHERE state IN ('queued', 'running')")
+        .map_err(|e| LibraryFailure::Sqlite {
+            reason: format!("failed to prepare active jobs query: {e}"),
+        })?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|e| LibraryFailure::Sqlite {
+            reason: format!("failed to query active jobs: {e}"),
+        })?;
+    for row in rows {
+        let id = row.map_err(|e| LibraryFailure::Sqlite {
+            reason: format!("failed to decode active job id: {e}"),
+        })?;
+        claimed.insert(format!("staging/{id}"));
+    }
+    Ok(claimed)
 }
 
 /// Parses a stored `library_jobs.state` literal.

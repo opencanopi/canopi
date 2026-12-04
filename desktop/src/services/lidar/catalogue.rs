@@ -12,9 +12,8 @@ pub use rows::{
     GenerationRow, ImportJobRow, LayerRow,
 };
 
-/// The only catalogue shape this binary reads (Canopi v2). Older/corrupt catalogues are set aside
-/// and rebuilt (`recovery.rs`, ADR 0021); newer ones are refused.
-pub const CATALOGUE_VERSION: i32 = 25;
+/// Current catalogue schema version (Canopi 2.1, v26); v25 migrates via `canopi-library`.
+pub const CATALOGUE_VERSION: i32 = canopi_library::repository::schema::CATALOGUE_VERSION_V26;
 
 /// Open (or create) the catalogue at `path`; fails on any unsupported schema version.
 pub fn open(path: &std::path::Path) -> Result<Connection, String> {
@@ -32,7 +31,10 @@ pub fn open(path: &std::path::Path) -> Result<Connection, String> {
             if canopi_types::store_chain::is_current_version(
                 canopi_types::health::StoreId::LibraryCatalogue,
                 v,
-            ) => {}
+            ) =>
+        {
+            ensure_v26_tables(&connection)?;
+        }
         Some(other) => {
             return Err(format!(
                 "LiDAR catalogue schema version {other} is not supported (expected {CATALOGUE_VERSION})"
@@ -171,10 +173,33 @@ fn schema_version(connection: &Connection) -> Result<Option<i32>, UnreadCatalogu
         .transpose()
 }
 
+fn ensure_v26_tables(connection: &Connection) -> Result<(), String> {
+    connection
+        .execute_batch(canopi_library::repository::schema::V26_TABLES_DDL)
+        .map_err(|e| format!("Failed to ensure v26 library tables: {e}"))?;
+    connection
+        .execute_batch(canopi_library::repository::schema::V26_JOB_DETAIL_TABLES_DDL)
+        .map_err(|e| format!("Failed to ensure v26 job detail tables: {e}"))?;
+    connection
+        .execute_batch(
+            &SCHEMA
+                .replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ")
+                .replace("CREATE UNIQUE INDEX ", "CREATE UNIQUE INDEX IF NOT EXISTS ")
+                .replace("CREATE INDEX ", "CREATE INDEX IF NOT EXISTS "),
+        )
+        .map_err(|e| format!("Failed to ensure LiDAR catalogue tables: {e}"))
+}
+
 pub(crate) fn create_schema(connection: &Connection) -> Result<(), String> {
     let transaction = connection
         .unchecked_transaction()
         .map_err(|e| format!("Failed to start LiDAR catalogue creation: {e}"))?;
+    transaction
+        .execute_batch(canopi_library::repository::schema::V26_TABLES_DDL)
+        .map_err(|e| format!("Failed to create the v26 library tables: {e}"))?;
+    transaction
+        .execute_batch(canopi_library::repository::schema::V26_JOB_DETAIL_TABLES_DDL)
+        .map_err(|e| format!("Failed to create the v26 job detail tables: {e}"))?;
     transaction
         .execute_batch(SCHEMA)
         .map_err(|e| format!("Failed to create the LiDAR catalogue: {e}"))?;
@@ -190,11 +215,6 @@ pub(crate) fn create_schema(connection: &Connection) -> Result<(), String> {
 }
 
 const SCHEMA: &str = r#"
-CREATE TABLE lidar_catalogue_meta (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-);
-
 CREATE TABLE lidar_sources (
     sha256 TEXT PRIMARY KEY,
     original_filename TEXT NOT NULL,
@@ -227,19 +247,10 @@ CREATE TABLE lidar_interpretations (
 
 -- An imported library item. Its quantity is one of the importable raster
 -- quantities (`RasterQuantity::key`).
-CREATE TABLE lidar_source_layers (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    item_kind TEXT NOT NULL CHECK (item_kind IN ('raster')),
-    quantity TEXT NOT NULL,
-    units TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-
 -- A fixed library item publishes exactly one generation.
 CREATE TABLE lidar_layer_generations (
     id TEXT PRIMARY KEY,
-    layer_id TEXT NOT NULL REFERENCES lidar_source_layers(id),
+    layer_id TEXT NOT NULL REFERENCES library_items(id),
     created_at TEXT NOT NULL,
     manifest_json TEXT NOT NULL,
     coverage_cells INTEGER,
@@ -260,7 +271,7 @@ CREATE INDEX idx_layer_generations_layer
     ON lidar_layer_generations(layer_id);
 
 CREATE TABLE lidar_layer_heads (
-    layer_id TEXT PRIMARY KEY REFERENCES lidar_source_layers(id),
+    layer_id TEXT PRIMARY KEY REFERENCES library_items(id),
     generation_id TEXT NOT NULL REFERENCES lidar_layer_generations(id)
 );
 
@@ -278,7 +289,7 @@ CREATE UNIQUE INDEX lidar_collection_members_position_idx
     ON lidar_collection_members(generation_id, position);
 
 CREATE TABLE lidar_layer_lattices (
-    layer_id TEXT PRIMARY KEY REFERENCES lidar_source_layers(id) ON DELETE CASCADE,
+    layer_id TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
     origin_x REAL NOT NULL,
     origin_y REAL NOT NULL,
     pixel_x REAL NOT NULL,
@@ -287,33 +298,9 @@ CREATE TABLE lidar_layer_lattices (
     created_at TEXT NOT NULL
 );
 
-CREATE TABLE lidar_import_jobs (
-    id TEXT PRIMARY KEY,
-    layer_id TEXT NOT NULL REFERENCES lidar_source_layers(id),
-    state TEXT NOT NULL,
-    message TEXT,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL,
-    progress_phase TEXT,
-    progress_percent INTEGER
-        CHECK (progress_percent IS NULL OR progress_percent BETWEEN 0 AND 100),
-    -- The saved selection in priority order, so Retry resubmits exactly it.
-    request_json TEXT
-);
-
--- One registered analysis (`analysis_id`, see analysis-registry.json) with its
--- resolved parameters and selected outputs. Recipe versions live on jobs.
-CREATE TABLE lidar_analysis_definitions (
-    id TEXT PRIMARY KEY,
-    analysis_id TEXT NOT NULL,
-    parameters_json TEXT NOT NULL,
-    outputs_json TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-
 -- The library item bound to each input key; a source or a derived item.
 CREATE TABLE lidar_analysis_inputs (
-    definition_id TEXT NOT NULL REFERENCES lidar_analysis_definitions(id),
+    definition_id TEXT NOT NULL REFERENCES library_analysis_definitions(id),
     input_key TEXT NOT NULL,
     item_id TEXT NOT NULL,
     PRIMARY KEY (definition_id, input_key)
@@ -321,45 +308,12 @@ CREATE TABLE lidar_analysis_inputs (
 
 CREATE INDEX idx_analysis_inputs_item ON lidar_analysis_inputs(item_id);
 
--- One output of a definition as a library item. Refresh publishes a new
--- generation under the same item.
-CREATE TABLE lidar_derived_items (
-    id TEXT PRIMARY KEY,
-    definition_id TEXT NOT NULL REFERENCES lidar_analysis_definitions(id),
-    output_key TEXT NOT NULL,
-    item_kind TEXT NOT NULL CHECK (item_kind IN ('raster')),
-    quantity TEXT NOT NULL,
-    units TEXT NOT NULL,
-    name TEXT,
-    created_at TEXT NOT NULL,
-    UNIQUE (definition_id, output_key)
-);
-
--- One run of a definition: the recipe it ran, the input generations it was
--- pinned to and, once published, the tool that ran. Runs stay as the
--- processing history.
-CREATE TABLE lidar_analysis_jobs (
-    id TEXT PRIMARY KEY,
-    definition_id TEXT NOT NULL REFERENCES lidar_analysis_definitions(id),
-    state TEXT NOT NULL,
-    message TEXT,
-    recipe_version INTEGER NOT NULL,
-    input_generations_json TEXT NOT NULL,
-    tool_provenance TEXT,
-    created_at TEXT NOT NULL,
-    finished_at TEXT,
-    updated_at TEXT NOT NULL
-);
-
-CREATE INDEX idx_analysis_jobs_definition
-    ON lidar_analysis_jobs(definition_id, created_at);
-
 -- Results are sparse chunks (lidar_generation_chunks). A refresh deletes the
 -- superseded generation's chunk rows and keeps this row for the history.
 CREATE TABLE lidar_derived_generations (
     id TEXT PRIMARY KEY,
-    item_id TEXT NOT NULL REFERENCES lidar_derived_items(id),
-    job_id TEXT NOT NULL REFERENCES lidar_analysis_jobs(id),
+    item_id TEXT NOT NULL REFERENCES library_items(id),
+    job_id TEXT NOT NULL REFERENCES library_jobs(id),
     manifest_json TEXT NOT NULL,
     coverage_cells INTEGER,
     min_value REAL,
@@ -373,7 +327,7 @@ CREATE INDEX idx_derived_generations_item ON lidar_derived_generations(item_id);
 CREATE INDEX idx_derived_generations_job ON lidar_derived_generations(job_id);
 
 CREATE TABLE lidar_derived_heads (
-    item_id TEXT PRIMARY KEY REFERENCES lidar_derived_items(id),
+    item_id TEXT PRIMARY KEY REFERENCES library_items(id),
     generation_id TEXT NOT NULL REFERENCES lidar_derived_generations(id)
 );
 
@@ -434,12 +388,14 @@ fn map_layer(row: &rusqlite::Row<'_>) -> rusqlite::Result<LayerRow> {
     })
 }
 
-const LAYER_COLUMNS: &str = "id, name, quantity, units, created_at";
+const LAYER_COLUMNS: &str = "i.id, i.name, d.quantity, d.units, d.created_at";
 
 pub fn list_layers(connection: &Connection) -> Result<Vec<LayerRow>, String> {
     let mut statement = connection
         .prepare(&format!(
-            "SELECT {LAYER_COLUMNS} FROM lidar_source_layers ORDER BY created_at, id"
+            "SELECT {LAYER_COLUMNS} FROM library_items i
+             JOIN library_source_details d ON d.item_id = i.id
+             ORDER BY d.created_at, i.id"
         ))
         .map_err(|e| e.to_string())?;
     let rows = statement
@@ -453,7 +409,11 @@ pub fn list_layers(connection: &Connection) -> Result<Vec<LayerRow>, String> {
 pub fn get_layer(connection: &Connection, layer_id: &str) -> Result<Option<LayerRow>, String> {
     connection
         .query_row(
-            &format!("SELECT {LAYER_COLUMNS} FROM lidar_source_layers WHERE id = ?1"),
+            &format!(
+                "SELECT {LAYER_COLUMNS} FROM library_items i
+                 JOIN library_source_details d ON d.item_id = i.id
+                 WHERE i.id = ?1"
+            ),
             [layer_id],
             map_layer,
         )
@@ -533,7 +493,7 @@ pub fn get_definition(
     connection
         .query_row(
             "SELECT id, analysis_id, parameters_json, outputs_json
-             FROM lidar_analysis_definitions WHERE id = ?1",
+             FROM library_analysis_definitions WHERE id = ?1",
             [definition_id],
             map_definition_row,
         )
@@ -577,12 +537,14 @@ fn map_derived_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<DerivedItemRow>
 }
 
 const DERIVED_ITEM_COLUMNS: &str =
-    "id, definition_id, output_key, quantity, units, name, created_at";
+    "i.id, d.definition_id, d.output_key, d.quantity, d.units, d.custom_name, d.created_at";
 
 pub fn list_derived_items(connection: &Connection) -> Result<Vec<DerivedItemRow>, String> {
     let mut statement = connection
         .prepare(&format!(
-            "SELECT {DERIVED_ITEM_COLUMNS} FROM lidar_derived_items ORDER BY created_at, id"
+            "SELECT {DERIVED_ITEM_COLUMNS} FROM library_items i
+             JOIN library_analysis_details d ON d.item_id = i.id
+             ORDER BY d.created_at, i.id"
         ))
         .map_err(|e| e.to_string())?;
     statement
@@ -598,7 +560,11 @@ pub fn get_derived_item(
 ) -> Result<Option<DerivedItemRow>, String> {
     connection
         .query_row(
-            &format!("SELECT {DERIVED_ITEM_COLUMNS} FROM lidar_derived_items WHERE id = ?1"),
+            &format!(
+                "SELECT {DERIVED_ITEM_COLUMNS} FROM library_items i
+                 JOIN library_analysis_details d ON d.item_id = i.id
+                 WHERE i.id = ?1"
+            ),
             [item_id],
             map_derived_item,
         )
@@ -613,8 +579,9 @@ pub fn definition_items(
 ) -> Result<Vec<DerivedItemRow>, String> {
     let mut statement = connection
         .prepare(&format!(
-            "SELECT {DERIVED_ITEM_COLUMNS} FROM lidar_derived_items
-             WHERE definition_id = ?1 ORDER BY rowid"
+            "SELECT {DERIVED_ITEM_COLUMNS} FROM library_items i
+             JOIN library_analysis_details d ON d.item_id = i.id
+             WHERE d.definition_id = ?1 ORDER BY d.rowid"
         ))
         .map_err(|e| e.to_string())?;
     statement
@@ -709,7 +676,7 @@ fn map_job_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AnalysisJobRow> {
     })
 }
 
-const JOB_COLUMNS: &str = "id, definition_id, state, message, recipe_version, \
+const JOB_COLUMNS: &str = "job_id, definition_id, state, message, recipe_version, \
      input_generations_json, tool_provenance, created_at, finished_at";
 
 pub fn get_analysis_job(
@@ -718,7 +685,7 @@ pub fn get_analysis_job(
 ) -> Result<Option<AnalysisJobRow>, String> {
     connection
         .query_row(
-            &format!("SELECT {JOB_COLUMNS} FROM lidar_analysis_jobs WHERE id = ?1"),
+            &format!("SELECT {JOB_COLUMNS} FROM library_analysis_job_details WHERE job_id = ?1"),
             [job_id],
             map_job_row,
         )
@@ -734,8 +701,8 @@ pub fn latest_analysis_job(
     connection
         .query_row(
             &format!(
-                "SELECT {JOB_COLUMNS} FROM lidar_analysis_jobs WHERE definition_id = ?1
-                 ORDER BY created_at DESC, id DESC LIMIT 1"
+                "SELECT {JOB_COLUMNS} FROM library_analysis_job_details WHERE definition_id = ?1
+                 ORDER BY created_at DESC, job_id DESC LIMIT 1"
             ),
             [definition_id],
             map_job_row,
@@ -756,10 +723,10 @@ pub fn analysis_job_page(
     let limit = limit.clamp(1, canopi_types::library::PROCESSING_HISTORY_PAGE + 1);
     let mut statement = connection
         .prepare(&format!(
-            "SELECT {JOB_COLUMNS} FROM lidar_analysis_jobs
+            "SELECT {JOB_COLUMNS} FROM library_analysis_job_details
              WHERE definition_id = ?1
-               AND (?2 IS NULL OR created_at < ?2 OR (created_at = ?2 AND id < ?3))
-             ORDER BY created_at DESC, id DESC LIMIT ?4"
+               AND (?2 IS NULL OR created_at < ?2 OR (created_at = ?2 AND job_id < ?3))
+             ORDER BY created_at DESC, job_id DESC LIMIT ?4"
         ))
         .map_err(|e| e.to_string())?;
     let (created_at, id) = match before {
@@ -780,9 +747,9 @@ pub fn analysis_job_page(
 pub fn dependent_items(connection: &Connection, item_id: &str) -> Result<Vec<String>, String> {
     let mut statement = connection
         .prepare(
-            "SELECT d.id FROM lidar_analysis_inputs i
-             JOIN lidar_derived_items d ON d.definition_id = i.definition_id
-             WHERE i.item_id = ?1 ORDER BY d.created_at, d.id",
+            "SELECT d.item_id FROM lidar_analysis_inputs i
+             JOIN library_analysis_details d ON d.definition_id = i.definition_id
+             WHERE i.item_id = ?1 ORDER BY d.created_at, d.item_id",
         )
         .map_err(|e| e.to_string())?;
     statement
@@ -798,8 +765,8 @@ pub fn get_import_job(
 ) -> Result<Option<ImportJobRow>, String> {
     connection
         .query_row(
-            "SELECT id, layer_id, state, message, progress_phase, progress_percent
-             FROM lidar_import_jobs WHERE id = ?1",
+            "SELECT job_id, layer_id, state, message, progress_phase, progress_percent
+             FROM library_import_job_details WHERE job_id = ?1",
             [job_id],
             |row| {
                 Ok(ImportJobRow {
@@ -824,15 +791,20 @@ pub fn update_import_progress(
 ) -> Result<bool, String> {
     connection
         .execute(
-            "UPDATE lidar_import_jobs
+            "UPDATE library_import_job_details
              SET progress_phase = ?2, progress_percent = ?3, updated_at = ?4
-             WHERE id = ?1 AND state IN ('staging', 'applying')
+             WHERE job_id = ?1 AND state IN ('staging', 'applying')
                AND COALESCE(progress_percent, -1) < ?3",
             rusqlite::params![job_id, phase, percent, now_iso()],
         )
         .map(|changed| changed > 0)
         .map_err(|e| format!("Failed to record LiDAR import progress: {e}"))
 }
+
+pub(crate) use canopi_library::repository::v26_writes::{
+    NewDerivedItem, insert_derived_item, insert_job_row, insert_source_item, rename_item,
+    sync_job_lifecycle,
+};
 
 #[derive(Debug, Clone)]
 pub struct InterpretationRow {
@@ -1137,9 +1109,9 @@ pub fn jobs_in_flight(connection: &Connection) -> Result<bool, String> {
     connection
         .query_row(
             "SELECT EXISTS(
-                SELECT 1 FROM lidar_import_jobs WHERE state IN ('staging', 'applying')
+                SELECT 1 FROM library_import_job_details WHERE state IN ('staging', 'applying')
                 UNION ALL
-                SELECT 1 FROM lidar_analysis_jobs WHERE state = 'preparing')",
+                SELECT 1 FROM library_analysis_job_details WHERE state = 'preparing')",
             [],
             |row| row.get(0),
         )

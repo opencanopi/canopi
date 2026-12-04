@@ -191,22 +191,22 @@ fn a_cancelled_or_interrupted_job_keeps_no_status_text() {
     assert_eq!(
         count(
             &reopened,
-            "SELECT COUNT(*) FROM lidar_analysis_jobs WHERE state IN ('cancelled', 'failed')"
+            "SELECT COUNT(*) FROM library_analysis_job_details WHERE state IN ('cancelled', 'failed')"
         ),
         3
     );
     assert_eq!(
         count(
             &reopened,
-            "SELECT COUNT(*) FROM lidar_import_jobs WHERE state = 'failed'"
+            "SELECT COUNT(*) FROM library_import_job_details WHERE state = 'failed'"
         ),
         1
     );
     assert_eq!(
         count(
             &reopened,
-            "SELECT (SELECT COUNT(*) FROM lidar_analysis_jobs WHERE message IS NOT NULL)
-                  + (SELECT COUNT(*) FROM lidar_import_jobs WHERE message IS NOT NULL)"
+            "SELECT (SELECT COUNT(*) FROM library_analysis_job_details WHERE message IS NOT NULL)
+                  + (SELECT COUNT(*) FROM library_import_job_details WHERE message IS NOT NULL)"
         ),
         0
     );
@@ -294,7 +294,7 @@ fn rerun_refuses_settings_the_recipe_no_longer_accepts_and_missing_inputs() {
         .catalogue()
         .unwrap()
         .execute(
-            "UPDATE lidar_analysis_definitions
+            "UPDATE library_analysis_definitions
              SET parameters_json = '[{\"key\":\"unit\",\"value\":{\"Choice\":\"radians\"}}]'",
             [],
         )
@@ -305,7 +305,7 @@ fn rerun_refuses_settings_the_recipe_no_longer_accepts_and_missing_inputs() {
         .catalogue()
         .unwrap()
         .execute(
-            "UPDATE lidar_analysis_definitions
+            "UPDATE library_analysis_definitions
              SET parameters_json = '[{\"key\":\"unit\",\"value\":{\"Choice\":\"degrees\"}}]'",
             [],
         )
@@ -320,7 +320,10 @@ fn rerun_refuses_settings_the_recipe_no_longer_accepts_and_missing_inputs() {
     let error = library.rerun_analysis("adef-missing").unwrap_err();
     assert!(error.contains("does not exist"), "{error}");
     assert_eq!(
-        count(&library, "SELECT COUNT(*) FROM lidar_analysis_jobs"),
+        count(
+            &library,
+            "SELECT COUNT(*) FROM library_analysis_job_details"
+        ),
         1
     );
     drop(library);
@@ -348,16 +351,18 @@ fn an_unknown_recipe_version_fails_by_name_and_keeps_the_result() {
         "dgen-f",
         None,
     );
-    library
-        .catalogue()
-        .unwrap()
-        .execute(
-            "INSERT INTO lidar_analysis_jobs(id, definition_id, state, recipe_version,
-                 input_generations_json, created_at, updated_at)
-             VALUES('anl-future', 'adef-f', 'preparing', 7, '[]', '5', '5')",
-            [],
-        )
-        .unwrap();
+    {
+        let connection = library.catalogue().unwrap();
+        catalogue::insert_job_row(&connection, "anl-future", None, "preparing").unwrap();
+        connection
+            .execute(
+                "INSERT INTO library_analysis_job_details(job_id, definition_id, state, recipe_version,
+                     input_generations_json, created_at, updated_at)
+                 VALUES('anl-future', 'adef-f', 'preparing', 7, '[]', '5', '5')",
+                [],
+            )
+            .unwrap();
+    }
     let error = run_job(&library, "anl-future", &AtomicBool::new(false)).unwrap_err();
     assert!(error.contains("recipe version 7"), "{error}");
     assert_eq!(

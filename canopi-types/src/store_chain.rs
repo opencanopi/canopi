@@ -152,16 +152,27 @@ pub const USER_DB_CHAIN: Chain<'static, (), ()> = Chain {
 };
 const _: () = USER_DB_CHAIN.assert_valid();
 
+/// Frozen Data library catalogue migration steps (contracts §11, ADR 0026, 2.1-M21, 2.1-M474):
+/// step 25 -> 26 migrates onto unified `library_items` and `library_jobs` tables.
+const LIBRARY_CATALOGUE_STEPS: &[Step<(), ()>] = &[Step { from: 25, run: Ok }];
+
+/// Declarative store chain for `catalogue.sqlite` (floor 25, current 26, unbounded newer-readable per 2.1-M480).
+pub const LIBRARY_CATALOGUE_CHAIN: Chain<'static, (), ()> = Chain {
+    store: StoreId::LibraryCatalogue,
+    floor: 25,
+    steps: LIBRARY_CATALOGUE_STEPS,
+    reads_newer_up_to: None,
+};
+const _: () = LIBRARY_CATALOGUE_CHAIN.assert_valid();
+
 /// Version floor for `user.db`, derived from [`USER_DB_CHAIN`] (contracts §11, 2.1-M21, 2.1-M480).
 pub const USER_DB_FLOOR: StoreFloor = USER_DB_CHAIN.store_floor();
 
 /// Version floor for the settings record, derived from [`SETTINGS_CHAIN`] (contracts §11, 2.1-M157, 2.1-M480).
 pub const SETTINGS_FLOOR: StoreFloor = SETTINGS_CHAIN.store_floor();
 
-/// Version floor for the Data library catalogue (`catalogue.sqlite`, contracts §11).
-/// Bumping `current` requires adding a frozen step to the store's [`Chain`] (2.1-M157).
-pub const LIBRARY_CATALOGUE_FLOOR: StoreFloor =
-    StoreFloor::from_steps(StoreId::LibraryCatalogue, 25, 0, None);
+/// Version floor for the Data library catalogue, derived from [`LIBRARY_CATALOGUE_CHAIN`] (contracts §11, 2.1-M21).
+pub const LIBRARY_CATALOGUE_FLOOR: StoreFloor = LIBRARY_CATALOGUE_CHAIN.store_floor();
 
 /// Version floor for Web Drafts IndexedDB store (contracts §11, 2.1-M486).
 /// Bumping `current` requires adding a frozen step to the store's [`Chain`] (2.1-M157).
@@ -186,6 +197,7 @@ pub const STORE_FLOORS: &[StoreFloor] = &[
 const _: () = {
     let settings_expected = SETTINGS_CHAIN.store_floor();
     let user_db_expected = USER_DB_CHAIN.store_floor();
+    let library_expected = LIBRARY_CATALOGUE_CHAIN.store_floor();
     let mut i = 0;
     while i < STORE_FLOORS.len() {
         let row = STORE_FLOORS[i];
@@ -202,6 +214,13 @@ const _: () = {
                     row.min_readable == user_db_expected.min_readable
                         && row.current == user_db_expected.current,
                     "USER_DB_FLOOR must match USER_DB_CHAIN.store_floor()"
+                );
+            }
+            StoreId::LibraryCatalogue => {
+                assert!(
+                    row.min_readable == library_expected.min_readable
+                        && row.current == library_expected.current,
+                    "LIBRARY_CATALOGUE_FLOOR must match LIBRARY_CATALOGUE_CHAIN.store_floor()"
                 );
             }
             _ => {

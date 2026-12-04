@@ -69,7 +69,7 @@ pub(crate) fn seed_published_slope(
     let tool = r#"{"engine":"geolibre","version":"geolibre-cli 1.5.3","revision":"aac2b743978666f3c3119b5c93de1b30963b1493","tools":["slope"]}"#;
     connection
         .execute(
-            "INSERT INTO lidar_analysis_definitions(id, analysis_id, parameters_json, outputs_json, created_at)
+            "INSERT INTO library_analysis_definitions(id, analysis_id, parameters_json, outputs_json, created_at)
              VALUES(?1, 'terrain.slope', '[{\"key\":\"unit\",\"value\":{\"Choice\":\"degrees\"}}]', '[\"slope\"]', '1')",
             [definition_id],
         )
@@ -80,16 +80,24 @@ pub(crate) fn seed_published_slope(
             [definition_id, source_layer_id],
         )
         .unwrap();
-    connection
-        .execute(
-            "INSERT INTO lidar_derived_items(id, definition_id, output_key, item_kind, quantity, units, name, created_at)
-             VALUES(?1, ?2, 'slope', 'raster', 'slope', '°', ?3, '1')",
-            rusqlite::params![item_id, definition_id, name],
-        )
+    crate::services::lidar::catalogue::insert_derived_item(
+        connection,
+        &crate::services::lidar::catalogue::NewDerivedItem {
+            id: item_id,
+            definition_id,
+            output_key: "slope",
+            quantity: "slope",
+            units: "°",
+            custom_name: name,
+            created_at: "1",
+        },
+    )
+    .unwrap();
+    crate::services::lidar::catalogue::insert_job_row(connection, &job_id, None, "complete")
         .unwrap();
     connection
         .execute(
-            "INSERT INTO lidar_analysis_jobs(id, definition_id, state, recipe_version, input_generations_json, tool_provenance, created_at, finished_at, updated_at)
+            "INSERT INTO library_analysis_job_details(job_id, definition_id, state, recipe_version, input_generations_json, tool_provenance, created_at, finished_at, updated_at)
              VALUES(?1, ?2, 'complete', 1, ?3, ?4, '1', '2', '2')",
             rusqlite::params![job_id, definition_id, pinned, tool],
         )

@@ -300,10 +300,10 @@ fn invalid_requests_are_refused_by_name_and_create_nothing() {
     let error = library.create_analysis(&valid()).unwrap_err();
     assert!(error.contains("not installed"), "{error}");
     for table in [
-        "lidar_analysis_definitions",
+        "library_analysis_definitions",
         "lidar_analysis_inputs",
-        "lidar_derived_items",
-        "lidar_analysis_jobs",
+        "library_analysis_details",
+        "library_analysis_job_details",
     ] {
         assert_eq!(
             count(&library, &format!("SELECT COUNT(*) FROM {table}")),

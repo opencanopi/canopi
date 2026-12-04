@@ -374,7 +374,7 @@ pub(crate) fn record_definition(
         .map_err(|e| format!("Failed to start the analysis record: {e}"))?;
     transaction
         .execute(
-            "INSERT INTO lidar_analysis_definitions(id, analysis_id, parameters_json, outputs_json, created_at)
+            "INSERT INTO library_analysis_definitions(id, analysis_id, parameters_json, outputs_json, created_at)
              VALUES(?1, ?2, ?3, ?4, ?5)",
             rusqlite::params![
                 definition_id,
@@ -402,13 +402,19 @@ pub(crate) fn record_definition(
         let item_id = new_id("item");
         let LibraryItemType::Raster { quantity } = output.item;
         let units = canopi_types::analysis_registry::output_units(output, &parameters)?;
-        transaction
-            .execute(
-                "INSERT INTO lidar_derived_items(id, definition_id, output_key, item_kind, quantity, units, name, created_at)
-                 VALUES(?1, ?2, ?3, 'raster', ?4, ?5, ?6, ?7)",
-                rusqlite::params![item_id, definition_id, output.key, quantity.key(), units, name, now],
-            )
-            .map_err(|e| format!("Failed to record the analysis results: {e}"))?;
+        catalogue::insert_derived_item(
+            &transaction,
+            &catalogue::NewDerivedItem {
+                id: &item_id,
+                definition_id: &definition_id,
+                output_key: output.key,
+                quantity: quantity.key(),
+                units: &units,
+                custom_name: name,
+                created_at: &now,
+            },
+        )
+        .map_err(|e| format!("Failed to record the analysis results: {e}"))?;
         item_ids.push(item_id);
     }
     insert_job(
@@ -436,9 +442,11 @@ fn insert_job(
     pinned: &[ProvenanceInput],
 ) -> Result<(), String> {
     let now = now_iso();
+    catalogue::insert_job_row(connection, job_id, None, "preparing")
+        .map_err(|e| format!("Failed to enqueue the analysis: {e}"))?;
     connection
         .execute(
-            "INSERT INTO lidar_analysis_jobs(id, definition_id, state, recipe_version, input_generations_json, created_at, updated_at)
+            "INSERT INTO library_analysis_job_details(job_id, definition_id, state, recipe_version, input_generations_json, created_at, updated_at)
              VALUES(?1, ?2, 'preparing', ?3, ?4, ?5, ?5)",
             rusqlite::params![
                 job_id,
@@ -658,7 +666,7 @@ fn publish(
     let publish = (|| -> Result<(), String> {
         let state: String = connection
             .query_row(
-                "SELECT state FROM lidar_analysis_jobs WHERE id = ?1",
+                "SELECT state FROM library_analysis_job_details WHERE job_id = ?1",
                 [&job.id],
                 |row| row.get(0),
             )
@@ -689,7 +697,7 @@ fn publish(
         for output in &outcome.outputs {
             let item_id: String = connection
                 .query_row(
-                    "SELECT id FROM lidar_derived_items WHERE definition_id = ?1 AND output_key = ?2",
+                    "SELECT item_id FROM library_analysis_details WHERE definition_id = ?1 AND output_key = ?2",
                     rusqlite::params![job.definition_id, output.output_key],
                     |row| row.get(0),
                 )
@@ -744,16 +752,18 @@ fn publish(
         }
         connection
             .execute(
-                "UPDATE lidar_analysis_jobs
+                "UPDATE library_analysis_job_details
                  SET state = 'complete', message = NULL, tool_provenance = ?2,
                      finished_at = ?3, updated_at = ?3
-                 WHERE id = ?1",
+                 WHERE job_id = ?1",
                 rusqlite::params![
                     job.id,
                     serde_json::to_string(&outcome.tool).map_err(|e| e.to_string())?,
                     now,
                 ],
             )
+            .map_err(|e| e.to_string())?;
+        catalogue::sync_job_lifecycle(&connection, &job.id, "complete")
             .map_err(|e| e.to_string())?;
         Ok(())
     })();
@@ -780,11 +790,16 @@ pub(crate) fn settle_unpublished(connection: &Connection, job_id: &str, error: &
         ("failed", Some(error))
     };
     let now = now_iso();
-    let _ = connection.execute(
-        "UPDATE lidar_analysis_jobs SET state = ?2, message = ?3, finished_at = ?4, updated_at = ?4
-         WHERE id = ?1 AND state = 'preparing'",
-        rusqlite::params![job_id, state, message, now],
-    );
+    let changed = connection
+        .execute(
+            "UPDATE library_analysis_job_details SET state = ?2, message = ?3, finished_at = ?4, updated_at = ?4
+             WHERE job_id = ?1 AND state = 'preparing'",
+            rusqlite::params![job_id, state, message, now],
+        )
+        .unwrap_or(0);
+    if changed > 0 {
+        let _ = catalogue::sync_job_lifecycle(connection, job_id, state);
+    }
 }
 
 /// Startup recovery: jobs interrupted by a restart fail explicitly so the UI
@@ -795,18 +810,26 @@ pub(crate) fn recover_interrupted_jobs(connection: &Connection) -> Result<(), St
     let now = now_iso();
     connection
         .execute(
-            "UPDATE lidar_import_jobs SET state = 'failed', message = NULL,
+            "UPDATE library_import_job_details SET state = 'failed', message = NULL,
              updated_at = ?1 WHERE state IN ('staging', 'applying')",
             [&now],
         )
         .map_err(|e| format!("Failed to recover import jobs: {e}"))?;
     connection
         .execute(
-            "UPDATE lidar_analysis_jobs SET state = 'failed', message = NULL,
+            "UPDATE library_analysis_job_details SET state = 'failed', message = NULL,
              finished_at = ?1, updated_at = ?1 WHERE state = 'preparing'",
             [&now],
         )
         .map_err(|e| format!("Failed to recover analysis jobs: {e}"))?;
+    connection
+        .execute(
+            "UPDATE library_jobs
+             SET state = 'settled', outcome = 'failed', failure = '{\"kind\":\"internal\"}'
+             WHERE state IN ('queued', 'running')",
+            [],
+        )
+        .map_err(|e| format!("Failed to recover library jobs: {e}"))?;
     Ok(())
 }
 

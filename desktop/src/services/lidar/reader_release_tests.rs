@@ -16,6 +16,11 @@ use std::path::Path;
 // reads as, which the reader release and the rollback lane open.
 const CATALOGUE_26: &str = include_str!("../../test_fixtures/frozen/catalogue-26.sql");
 
+/// A catalogue newer than current (v27) with the v26 read-projection tables, for newer-read-only tests.
+fn catalogue_newer() -> String {
+    CATALOGUE_26.replace("'26'", "'27'")
+}
+
 /// Every directory (as `None`) and file (with its bytes) under `root`, except what SQLite may create on a read-only
 /// open: a `-shm` file or an empty `-wal` (contracts §11 Degraded stores: engine metadata, not a write). Directories
 /// count, so a created empty directory shows (2.1-M488: no directory created).
@@ -70,7 +75,7 @@ fn listed(library: &LidarLibrary) -> Vec<LibraryItemSummary> {
 
 #[test]
 fn r2_canopi_f47t_52_271_catalogue_26_lists_its_items_read_only_and_prunes_no_file() {
-    let root = data_folder("reader-release-catalogue-26", CATALOGUE_26);
+    let root = data_folder("reader-release-catalogue-26", &catalogue_newer());
     let before = files(&root);
 
     let library = LidarLibrary::open(&root).expect("the app starts");
@@ -136,7 +141,7 @@ fn r2_canopi_f47t_52_271_catalogue_26_lists_its_items_read_only_and_prunes_no_fi
 #[test]
 fn r2_canopi_f47t_52_271_listing_catalogue_26_never_probes_the_engine_in_its_engine_logs() {
     use std::os::unix::fs::PermissionsExt;
-    let root = data_folder("reader-release-catalogue-probe", CATALOGUE_26);
+    let root = data_folder("reader-release-catalogue-probe", &catalogue_newer());
     let stub_dir = crate::test_scratch::TestScratch::new("reader-release-geolibre-stub");
     let marker = stub_dir.join("probed");
     let stub = stub_dir.join("geolibre");
@@ -170,7 +175,7 @@ fn r2_canopi_f47t_52_271_listing_catalogue_26_never_probes_the_engine_in_its_eng
 fn r2_canopi_f47t_52_271_a_vector_row_and_an_unknown_literal_row_each_list_as_needing_a_newer_canopi()
  {
     // A later catalogue step may add literals; its rows still list, one each (2.1-M488).
-    let later = CATALOGUE_26
+    let later = catalogue_newer()
         .replace("CHECK (kind IN ('raster', 'vector'))", "")
         .replace("CHECK (lineage_tag IN ('source', 'analysis', 'external'))", "")
         + "INSERT INTO library_items(id, kind, lineage_tag, name, name_key)
@@ -202,7 +207,7 @@ fn r2_canopi_f47t_52_271_a_vector_row_and_an_unknown_literal_row_each_list_as_ne
 
 #[test]
 fn r2_canopi_f47t_52_271_a_queued_or_running_library_job_is_never_settled_interrupted() {
-    let root = data_folder("reader-release-catalogue-jobs", CATALOGUE_26);
+    let root = data_folder("reader-release-catalogue-jobs", &catalogue_newer());
     let catalogue = paths::library_root(&root).join(paths::CATALOGUE_FILE);
     let jobs = || -> Vec<(String, String, Option<String>)> {
         let connection =
@@ -240,7 +245,7 @@ fn r2_canopi_f47t_52_271_a_queued_or_running_library_job_is_never_settled_interr
 /// meta names an item, is neither listed nor written beside a newer catalogue.
 #[test]
 fn canopi_kc9q_an_unlisted_original_beside_catalogue_26_is_never_relisted_or_written() {
-    let root = data_folder("reader-release-catalogue-relist", CATALOGUE_26);
+    let root = data_folder("reader-release-catalogue-relist", &catalogue_newer());
     let lidar = paths::library_root(&root);
     std::fs::create_dir_all(lidar.join("sources/sha-r")).unwrap();
     std::fs::write(lidar.join("sources/sha-r/original"), b"tile").unwrap();
@@ -495,12 +500,12 @@ fn r2_canopi_f47t_52_271_v2_0_3_inspect_reads_frozen_catalogue_26_as_newer_never
     let path = root.join("lidar-library.sqlite");
     Connection::open(&path)
         .unwrap()
-        .execute_batch(CATALOGUE_26)
+        .execute_batch(&catalogue_newer())
         .unwrap();
     let before = std::fs::read(&path).unwrap();
     // v2.0.3's recovery::inspect reads this fixture the same way; R4's rollback lane runs it through the tag's own
     // binary.
-    assert_eq!(inspect(&path), CatalogueState::Newer(26));
+    assert_eq!(inspect(&path), CatalogueState::Newer(27));
     assert_eq!(
         std::fs::read(&path).unwrap(),
         before,
