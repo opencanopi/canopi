@@ -67,9 +67,17 @@ jobs:
       writer: ${{ steps.refs.outputs.writer }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.candidate || github.event.pull_request.head.sha || github.sha }}
+          path: candidate
+          sparse-checkout: Cargo.toml
       - uses: ./.github/actions/setup-frontend
         with:
           install: 'false'
+      - name: Read the candidate version
+        id: version
+        run: node -e "import('./policy/release-version.mjs').then(m => console.log('version=' + m.readCargoWorkspaceVersion('candidate')))" >> "$GITHUB_OUTPUT"
       # The tag names from the remote, which the shallow checkout lacks; a failed listing fails the step (pipefail).
       - name: Resolve the reader and writer refs
         id: refs
@@ -77,6 +85,7 @@ jobs:
           ROLLBACK_BRANCH: ${{ inputs.branch || github.base_ref || github.ref_name }}
           ROLLBACK_CANDIDATE: ${{ inputs.candidate || github.event.pull_request.head.sha || github.sha }}
           ROLLBACK_WRITER_REF: ${{ inputs.writer_ref }}
+          ROLLBACK_CANDIDATE_VERSION: ${{ steps.version.outputs.version }}
         run: git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's#^.*refs/tags/##' | node policy/gate/cli.mjs rollback-refs
 
   writer:
