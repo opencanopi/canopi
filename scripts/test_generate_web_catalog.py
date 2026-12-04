@@ -376,12 +376,23 @@ class GenerateWebCatalogTests(unittest.TestCase):
 
     def test_asset_size_check_fails_for_oversized_assets(self):
         with tempfile.TemporaryDirectory() as tmp:
-            output_dir = Path(tmp)
-            oversized = output_dir / "catalog-worker.wasm"
+            oversized = Path(tmp) / "catalog-worker.wasm"
             oversized.write_bytes(b"123456")
-
             with self.assertRaises(generator.AssetSizeError):
-                generator.assert_asset_sizes(output_dir, max_asset_bytes=5)
+                generator.assert_asset_sizes(Path(tmp), max_asset_bytes=5)
+
+    def test_write_simple_parquet_splits_into_multiple_row_groups(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rows = [{"id": f"sp-{i}", "name": f"Plant {i}"} for i in range(5)]
+            single, multi, empty = root / "single.parquet", root / "multi.parquet", root / "empty.parquet"
+            generator.write_simple_parquet(single, ["id", "name"], rows, row_group_size=10)
+            generator.write_simple_parquet(multi, ["id", "name"], rows, row_group_size=2)
+            generator.write_simple_parquet(empty, ["id", "name"], [], row_group_size=2)
+            groups = read_simple_parquet_row_groups(multi, ["id", "name"])
+            self.assertEqual([len(g) for g in groups], [2, 2, 1])
+            self.assertEqual([r for g in groups for r in g], read_simple_parquet_rows(single, ["id", "name"]))
+            self.assertEqual(read_simple_parquet_rows(empty, ["id", "name"]), [])
 
     def test_manifest_asset_limit_failure_preserves_existing_catalog(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -992,42 +1003,44 @@ def snapshot_directory(path: Path):
 
 
 def mark_owned_catalog(path: Path):
-    (path / "manifest.json").write_text(
-        json.dumps({"generated_by": "canopi-web-catalog-v1"}),
-        encoding="utf-8",
-    )
+    (path / "manifest.json").write_text(json.dumps({"generated_by": "canopi-web-catalog-v1"}), encoding="utf-8")
 
 
-def read_simple_parquet_rows(path: Path, fields):
+def read_simple_parquet_row_groups(path: Path, fields):
     data = path.read_bytes()
     if data[:4] != b"PAR1" or data[-4:] != b"PAR1":
         raise AssertionError(f"{path} is not framed as Parquet")
-    rows = None
-    offset = 4
-    columns = []
-    for field in fields:
-        header = parse_page_header(data, offset)
-        raw_page = data[header["end"]:header["end"] + header["compressed_size"]]
-        offset = header["end"] + header["compressed_size"]
-        page_bytes = zlib.decompress(raw_page, 31) if raw_page[:2] == b"\x1f\x8b" else raw_page
-        if len(page_bytes) != header["uncompressed_size"]:
-            raise AssertionError(f"{path} {field}: uncompressed_size {header['uncompressed_size']} != {len(page_bytes)}")
-        pos, values = 0, []
-        for _ in range(header["num_values"]):
-            size = int.from_bytes(page_bytes[pos:pos + 4], "little")
-            values.append(page_bytes[pos + 4:pos + 4 + size].decode("utf-8"))
-            pos += 4 + size
-        columns.append((field, values))
-        rows = header["num_values"] if rows is None else rows
-    result = [dict() for _ in range(rows or 0)]
-    for field, values in columns:
-        for index, value in enumerate(values):
-            if field in ("climate_zones", "life_cycles"): result[index][field] = json.loads(value or "[]")
-            elif field == "is_primary": result[index][field] = value == "true"
-            elif field == "display_order": result[index][field] = int(value or "0")
-            else: result[index][field] = value or None
-    return result
+    footer_start = len(data) - 8 - int.from_bytes(data[-8:-4], "little")
+    offset, groups = 4, []
+    while offset < footer_start:
+        rows, columns = None, []
+        for field in fields:
+            header = parse_page_header(data, offset)
+            raw_page = data[header["end"]:header["end"] + header["compressed_size"]]
+            offset = header["end"] + header["compressed_size"]
+            page_bytes = zlib.decompress(raw_page, 31) if raw_page[:2] == b"\x1f\x8b" else raw_page
+            if len(page_bytes) != header["uncompressed_size"]:
+                raise AssertionError(f"{path} {field}: uncompressed_size {header['uncompressed_size']} != {len(page_bytes)}")
+            pos, values = 0, []
+            for _ in range(header["num_values"]):
+                size = int.from_bytes(page_bytes[pos:pos + 4], "little")
+                values.append(page_bytes[pos + 4:pos + 4 + size].decode("utf-8"))
+                pos += 4 + size
+            columns.append((field, values))
+            rows = header["num_values"] if rows is None else rows
+        result = [dict() for _ in range(rows or 0)]
+        for field, values in columns:
+            for index, value in enumerate(values):
+                if field in ("climate_zones", "life_cycles"): result[index][field] = json.loads(value or "[]")
+                elif field == "is_primary": result[index][field] = value == "true"
+                elif field == "display_order": result[index][field] = int(value or "0")
+                else: result[index][field] = value or None
+        groups.append(result)
+    return groups
 
+
+def read_simple_parquet_rows(path: Path, fields):
+    return [r for g in read_simple_parquet_row_groups(path, fields) for r in g]
 
 def parse_page_header(data: bytes, offset: int):
     header_end, fields = parse_compact_struct(data, offset)
@@ -1035,29 +1048,19 @@ def parse_page_header(data: bytes, offset: int):
 
 
 def parse_compact_struct(data: bytes, offset: int):
-    fields = {}
-    field_id = 0
+    fields, field_id = {}, 0
     while True:
-        header = data[offset]
-        offset += 1
+        header, offset = data[offset], offset + 1
         field_type = header & 0x0F
-        if field_type == 0:
-            return offset, fields
+        if field_type == 0: return offset, fields
         delta = header >> 4
-        if delta == 0:
-            field_id, offset = read_compact_int(data, offset)
-        else:
-            field_id += delta
-        if field_type in (5, 6):
-            value, offset = read_compact_int(data, offset)
+        field_id, offset = read_compact_int(data, offset) if delta == 0 else (field_id + delta, offset)
+        if field_type in (5, 6): value, offset = read_compact_int(data, offset)
         elif field_type == 8:
             size, offset = read_varint(data, offset)
-            value = data[offset:offset + size].decode("utf-8")
-            offset += size
-        elif field_type == 12:
-            offset, value = parse_compact_struct(data, offset)
-        else:
-            raise AssertionError(f"Unsupported compact field type {field_type}")
+            value, offset = data[offset:offset + size].decode("utf-8"), offset + size
+        elif field_type == 12: offset, value = parse_compact_struct(data, offset)
+        else: raise AssertionError(f"Unsupported compact field type {field_type}")
         fields[field_id] = value
 
 
@@ -1067,14 +1070,11 @@ def read_compact_int(data: bytes, offset: int):
 
 
 def read_varint(data: bytes, offset: int):
-    shift = 0
-    value = 0
+    shift = value = 0
     while True:
-        byte = data[offset]
-        offset += 1
+        byte, offset = data[offset], offset + 1
         value |= (byte & 0x7F) << shift
-        if byte & 0x80 == 0:
-            return value, offset
+        if byte & 0x80 == 0: return value, offset
         shift += 7
 
 
