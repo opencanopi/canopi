@@ -1491,7 +1491,7 @@
     {
       "id": "guide-species-catalog-web-detail-shows-only-the",
       "doc": "docs/guides/species-catalog.md",
-      "quote": "Web detail shows only the hero image, names, climate zone, habit and life cycle",
+      "quote": "Web detail shows the hero image, names, family, genus, habit, stratum, height, width, hardiness, life cycle, climate zones, edibility and medicinal ratings",
       "state": {
         "exists": {
           "check": "desktop/web/src/__tests__/web-species-catalog-panel.test.tsx"

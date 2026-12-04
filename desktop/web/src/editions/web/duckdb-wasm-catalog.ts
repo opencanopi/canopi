@@ -3,12 +3,7 @@
 // worker-only-in-owner, ADR 0028; §18 F15, F16). Invariant: the catalog is fetched and its DuckDB worker started only here.
 
 import * as duckdb from '@duckdb/duckdb-wasm'
-import {
-  type ReducedSpeciesCatalogReader,
-  type ReducedSpeciesImageRow,
-  type ReducedSpeciesRow,
-  type WebSupportedFilterOptionsKey,
-} from './reduced-species-catalog'
+import { fullCatalogDetailFields, parseFullCatalogFields, type ReducedSpeciesCatalogReader, type ReducedSpeciesImageRow, type ReducedSpeciesRow, type WebSupportedFilterOptionsKey } from './reduced-species-catalog'
 import {
   admitWebCatalogManifest,
   type AdmittedWebCatalog as WebCatalogManifest,
@@ -828,7 +823,7 @@ function speciesProjectionSql({
   readonly searchText: NormalizedSearchText
   readonly sort?: SpeciesSearchRequest['sort']
 }): string {
-  const cols = 's.id, s.slug, s.canonical_name, s.common_name, s.climate_zones, s.habit, s.growth_form, s.life_cycles'
+  const cols = 's.id, s.slug, s.canonical_name, s.common_name, s.climate_zones, s.habit, s.growth_form, s.life_cycles, s.family, s.genus, s.height_max_m, s.width_max_m, s.hardiness_zone_min, s.hardiness_zone_max, s.growth_rate, s.stratum, s.edibility_rating, s.medicinal_rating'
   if (!searchText.text) {
     const hasFilter = whereSql.trim().length > 0
     const filteredCte = hasFilter ? `filtered_species AS (SELECT ${cols} FROM ${speciesTable} s ${whereSql}),` : ''
@@ -1082,6 +1077,7 @@ function parseSpeciesRow(row: Record<string, unknown>): ReducedSpeciesRow {
     habit: nullableString(row.habit),
     growth_form: nullableString(row.growth_form),
     life_cycles: stringArray(row.life_cycles),
+    ...parseFullCatalogFields(row),
   }
 }
 
@@ -1184,19 +1180,19 @@ function speciesProjectionToListItem(
     common_name_2: null,
     matched_common_name: projection.matchedCommonName,
     is_name_fallback: commonName === null,
-    family: null,
-    genus: null,
-    height_max_m: null,
-    hardiness_zone_min: null,
-    hardiness_zone_max: null,
-    growth_rate: null,
-    stratum: null,
+    family: row.family ?? null,
+    genus: row.genus ?? null,
+    height_max_m: row.height_max_m ?? null,
+    hardiness_zone_min: row.hardiness_zone_min ?? null,
+    hardiness_zone_max: row.hardiness_zone_max ?? null,
+    growth_rate: row.growth_rate ?? null,
+    stratum: row.stratum ?? null,
     habit: row.habit,
     climate_zones: [...row.climate_zones],
     life_cycles: [...row.life_cycles],
-    edibility_rating: null,
-    medicinal_rating: null,
-    width_max_m: null,
+    edibility_rating: row.edibility_rating ?? null,
+    medicinal_rating: row.medicinal_rating ?? null,
+    width_max_m: row.width_max_m ?? null,
     is_favorite: favoriteNames.has(row.canonical_name),
   }
 }
@@ -1219,6 +1215,7 @@ function speciesProjectionToDetail(
     habit: row.habit,
     growth_form: row.growth_form,
     life_cycles: [...row.life_cycles],
+    ...fullCatalogDetailFields(row),
     image: image === null
       ? null
       : {

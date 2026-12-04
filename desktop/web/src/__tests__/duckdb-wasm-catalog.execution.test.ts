@@ -55,9 +55,10 @@ describe('DuckDB-WASM Species Catalog executable SQL', () => {
 
     try {
       await expect(reader.getSpeciesDetail('Malus domestica', 'fr')).resolves.toMatchObject({
-        canonical_name: 'Malus domestica',
-        common_name: 'A',
-        common_names: ['A', 'a', 'Á', '𐀀', 'zz'],
+        canonical_name: 'Malus domestica', common_name: 'A', common_names: ['A', 'a', 'Á', '𐀀', 'zz'],
+        family: 'Rosaceae', genus: 'Malus', height_max_m: 12, width_max_m: 8,
+        hardiness_zone_min: 3, hardiness_zone_max: 8, growth_rate: 'Medium', stratum: 'high',
+        edibility_rating: 5, medicinal_rating: 2,
         image: {
           url: 'https://images.example.test/apple.jpg',
         },
@@ -492,7 +493,8 @@ const SPECIES_VALUES = `(
       '["Temperate"]'::VARCHAR,
       'Tree'::VARCHAR,
       'Tree'::VARCHAR,
-      '["Perennial"]'::VARCHAR
+      '["Perennial"]'::VARCHAR,
+      'Rosaceae'::VARCHAR, 'Malus'::VARCHAR, '12'::VARCHAR, '8'::VARCHAR, '3'::VARCHAR, '8'::VARCHAR, 'Medium'::VARCHAR, 'high'::VARCHAR, '5'::VARCHAR, '2'::VARCHAR
     ),
     (
       'species-apricot'::VARCHAR,
@@ -504,7 +506,8 @@ const SPECIES_VALUES = `(
       '["Temperate"]'::VARCHAR,
       'Tree'::VARCHAR,
       'Tree'::VARCHAR,
-      '["Perennial"]'::VARCHAR
+      '["Perennial"]'::VARCHAR,
+      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR
     ),
     (
       'species-pear'::VARCHAR,
@@ -516,7 +519,8 @@ const SPECIES_VALUES = `(
       '["Temperate"]'::VARCHAR,
       'Tree'::VARCHAR,
       'Tree'::VARCHAR,
-      '["Perennial"]'::VARCHAR
+      '["Perennial"]'::VARCHAR,
+      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR
     ),
     (
       'species-ar-alpha'::VARCHAR,
@@ -528,7 +532,8 @@ const SPECIES_VALUES = `(
       '[]'::VARCHAR,
       NULL::VARCHAR,
       NULL::VARCHAR,
-      '[]'::VARCHAR
+      '[]'::VARCHAR,
+      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR
     ),
     (
       'species-ar-beta'::VARCHAR,
@@ -540,19 +545,14 @@ const SPECIES_VALUES = `(
       '[]'::VARCHAR,
       NULL::VARCHAR,
       NULL::VARCHAR,
-      '[]'::VARCHAR
+      '[]'::VARCHAR,
+      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR
     )
   ) AS fixture(
-    id,
-    slug,
-    canonical_name,
-    common_name,
-    normalized_canonical_name,
-    normalized_common_name,
-    climate_zones,
-    habit,
-    growth_form,
-    life_cycles
+    id, slug, canonical_name, common_name, normalized_canonical_name, normalized_common_name,
+    climate_zones, habit, growth_form, life_cycles,
+    family, genus, height_max_m, width_max_m, hardiness_zone_min, hardiness_zone_max,
+    growth_rate, stratum, edibility_rating, medicinal_rating
   )
 )`
 

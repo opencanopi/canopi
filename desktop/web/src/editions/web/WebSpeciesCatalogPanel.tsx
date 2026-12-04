@@ -22,7 +22,15 @@ import { SurfaceSearch } from '../../components/shared/SurfaceSearch'
 import { FactsGrid, OtherNames } from '../../components/species-detail/FactsGrid'
 import type { SpeciesPhoto } from '../../components/species-detail/photo-attribution'
 import { PhotoViewer, usePhotoList } from '../../components/species-detail/PhotoViewer'
-import { formatList, joinRecorded, type SpeciesFact } from '../../components/species-detail/species-facts'
+import {
+  formatHardiness,
+  formatList,
+  formatMetreRange,
+  formatRating,
+  joinRecorded,
+  presentCatalogValue,
+  type SpeciesFact,
+} from '../../components/species-detail/species-facts'
 import { SpeciesDetailLayout } from '../../components/species-detail/SpeciesDetailLayout'
 import detailStyles from '../../components/species-detail/SpeciesDetail.module.css'
 import styles from './WebSpeciesCatalogPanel.module.css'
@@ -79,7 +87,12 @@ export function WebSpeciesCatalogPanel({ mode }: WebSpeciesCatalogPanelProps) {
       <div ref={mainRef} className={styles.main} hidden={showingDetail} inert={showingDetail} data-favorites-main={!isCatalog || undefined}>
       <DockPanelHeader title={title} />
       {isCatalog ? (
-        <CatalogBrowser searchScope={t('plantDb.searchScopeWeb', { language: interfaceLanguageName(locale.value) })} />
+        <>
+          <CatalogBrowser searchScope={t('plantDb.searchScopeWeb', { language: interfaceLanguageName(locale.value) })} />
+          <div className={styles.list} data-testid="web-catalog-recently-viewed">
+            <RecentlyViewedSection items={sidebar.recentlyViewed} englishNames={englishNames} failed={recentFailed} pending={listsLoading} />
+          </div>
+        </>
       ) : (
         <>
           <div className={styles.header}><SurfaceSearch value={favoriteSearch} onChange={setFavoriteSearch} label={t('favorites.search')} /></div>
@@ -94,14 +107,7 @@ export function WebSpeciesCatalogPanel({ mode }: WebSpeciesCatalogPanelProps) {
                 emptyLabel={t(favoriteSearch ? 'speciesKey.noResults' : 'plantDb.noFavorites')}
               />
             )}
-            <h3 className={styles.sectionTitle}>{t('plantDb.recentlyViewed')}</h3>
-            {recentFailed ? <LoadFailed pending={listsLoading} /> : <div className={styles.recentList} role="list">
-              {sidebar.recentlyViewed.length === 0 ? (
-                <div className={styles.empty}>{t('plantDb.noRecentlyViewed')}</div>
-              ) : (
-                sidebar.recentlyViewed.map((item) => <SpeciesRow key={item.canonical_name} item={item} englishName={englishNames.get(item.canonical_name)} />)
-              )}
-            </div>}
+            <RecentlyViewedSection items={sidebar.recentlyViewed} englishNames={englishNames} failed={recentFailed} pending={listsLoading} />
           </div>
         </>
       )}
@@ -110,6 +116,31 @@ export function WebSpeciesCatalogPanel({ mode }: WebSpeciesCatalogPanelProps) {
         <WebSpeciesDetail view={detailView} />
       </div>}
     </section>
+  )
+}
+
+function RecentlyViewedSection({
+  items,
+  englishNames,
+  failed,
+  pending,
+}: {
+  readonly items: readonly SpeciesListItem[]
+  readonly englishNames: ReadonlyMap<string, string>
+  readonly failed: boolean
+  readonly pending: boolean
+}) {
+  return (
+    <>
+      <h3 className={styles.sectionTitle}>{t('plantDb.recentlyViewed')}</h3>
+      {failed ? <LoadFailed pending={pending} /> : <div className={styles.recentList} role="list">
+        {items.length === 0 ? (
+          <div className={styles.empty}>{t('plantDb.noRecentlyViewed')}</div>
+        ) : (
+          items.map((item) => <SpeciesRow key={item.canonical_name} item={item} englishName={englishNames.get(item.canonical_name)} />)
+        )}
+      </div>}
+    </>
   )
 }
 
@@ -137,12 +168,12 @@ function WebSpeciesDetail({ view }: { readonly view: SpeciesCatalogDetailView })
 
   return (
     <SpeciesDetailLayout
-      identity={{ canonicalName, commonName, englishName, family: null, habitKey: detail?.habit ?? null }}
+      identity={{ canonicalName, commonName, englishName, family: detail?.family ?? null, habitKey: detail?.habit ?? null }}
       favorite={favorite}
       favoriteLockedReason={favoriteLockedReason()}
       onToggleFavorite={() => { void speciesCatalogWorkbench.toggleFavorite(canonicalName) }}
       onBack={() => speciesCatalogWorkbench.closeSpeciesDetail()}
-      place={detail ? { canonical_name: detail.canonical_name, common_name: detail.common_name, stratum: null, width_max_m: null } : null}
+      place={detail ? { canonical_name: detail.canonical_name, common_name: detail.common_name, stratum: detail.stratum ?? null, width_max_m: detail.width_max_m ?? null } : null}
     >
       {view.loading && <p className={detailStyles.status} aria-live="polite" aria-busy="true">{t('plantDetail.loading')}</p>}
       {view.error && (
@@ -168,15 +199,21 @@ function WebSpeciesDetail({ view }: { readonly view: SpeciesCatalogDetailView })
   )
 }
 
-/** The Web catalog carries only form, life cycle and climate zone (see the species catalog guide). */
 function webSpeciesFacts(detail: SpeciesCatalogDetail, currentLocale: string): SpeciesFact[] {
   const habit = detail.habit ? openSetText('filters.habit_', detail.habit) : null
   const lifeCycles = detail.life_cycles.map((value) => openSetText('filters.lifeCycle_', value))
   const zones = detail.climate_zones.map((value) => openSetText('filters.climateZone_', value))
   return [
+    { id: 'genus', label: t('plantDetail.genus'), value: detail.genus ?? null },
     { id: 'habit', label: t('plantDetail.habit'), value: joinRecorded([habit, detail.growth_form]) },
+    { id: 'stratum', label: t('plantDetail.stratum'), value: presentCatalogValue('stratum', detail.stratum ?? null) },
+    { id: 'height', label: t('plantDetail.height'), value: formatMetreRange(null, detail.height_max_m ?? null, currentLocale) },
+    { id: 'width', label: t('plantDetail.width'), value: formatMetreRange(null, detail.width_max_m ?? null, currentLocale) },
+    { id: 'hardiness', label: t('plantDetail.hardiness'), value: formatHardiness(detail.hardiness_zone_min ?? null, detail.hardiness_zone_max ?? null, currentLocale) },
     { id: 'lifeCycle', label: t('filters.lifecycle'), value: lifeCycles.length > 0 ? formatList(lifeCycles, currentLocale) : null },
     { id: 'climateZones', label: t('plantDetail.climateZones'), value: zones.length > 0 ? formatList(zones, currentLocale) : null },
+    { id: 'edibility', label: t('filters.edibility'), value: formatRating(detail.edibility_rating ?? null, currentLocale) },
+    { id: 'medicinal', label: t('plantDetail.medicinal'), value: formatRating(detail.medicinal_rating ?? null, currentLocale) },
   ]
 }
 

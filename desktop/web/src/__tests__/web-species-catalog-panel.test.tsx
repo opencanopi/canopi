@@ -508,9 +508,9 @@ describe('Web Edition Species Catalog panel', () => {
         common_name: 'Apple',
         common_names: ['Apple', 'Paradise apple'],
         climate_zones: ['Temperate'],
-        habit: 'Tree',
-        growth_form: 'Woody perennial',
-        life_cycles: ['Perennial'],
+        habit: 'Tree', growth_form: 'Woody perennial', life_cycles: ['Perennial'],
+        family: 'Rosaceae', genus: 'Malus', height_max_m: 12, width_max_m: 8,
+        hardiness_zone_min: 3, hardiness_zone_max: 8, stratum: 'high', edibility_rating: 5, medicinal_rating: 2,
         image: {
           url: 'https://images.example.test/apple.jpg',
           source: 'Wikimedia Commons',
@@ -539,9 +539,13 @@ describe('Web Edition Species Catalog panel', () => {
     expect(attribution.textContent).toBe('Photo: Jane Gardener · Wikimedia Commons · CC BY-SA 4.0')
     expect(attribution.querySelector('a')?.getAttribute('href')).toBe('https://commons.example.test/apple')
     expect(attribution.querySelector('a')?.getAttribute('rel')).toBe('noopener noreferrer')
-    // The Web catalog carries no heights or ratings: only its own facts show.
+    // 2.1-Q113: Web detail shows family in the identity line and full-catalog facts (height, hardiness, ratings).
+    expect(container.textContent).toContain('Rosaceae')
+    expect(container.textContent).toContain('Malus')
+    expect(container.textContent).toContain('12 m')
+    expect(container.textContent).toContain('USDA 3–8')
     expect(Array.from(container.querySelectorAll('[data-fact]')).map((cell) => (cell as HTMLElement).dataset.fact))
-      .toEqual(['habit', 'lifeCycle', 'climateZones'])
+      .toEqual(['genus', 'habit', 'stratum', 'height', 'width', 'hardiness', 'lifeCycle', 'climateZones', 'edibility', 'medicinal'])
   })
 
   it('marks an English fallback title and shows the scientific name under it', async () => {
@@ -570,7 +574,7 @@ describe('Web Edition Species Catalog panel', () => {
     expect(title.textContent).toContain('(angl.)')
     expect(container.querySelector('[data-testid="species-detail"] p i[lang="la"]')?.textContent).toBe('Ribes nigrum')
     expect(Array.from(container.querySelectorAll('[data-fact] dd')).map((cell) => cell.textContent))
-      .toEqual(['Non renseigné', 'Non renseigné', 'Non renseigné'])
+      .toEqual(Array(10).fill('Non renseigné'))
   })
 
   it('renders a clean fallback when image metadata is missing', async () => {
