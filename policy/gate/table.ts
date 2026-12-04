@@ -268,7 +268,7 @@ export const TABLE: Table = {
       // And the crates the Web build compiles into the format worker's module (`build:format-wasm`, Step 2.0.4), whose
       // size is a bundle budget.
       patterns: [String.raw`^desktop/web/(?!.*\.md$)`, String.raw`^policy/`, String.raw`^sgconfig\.yml$`, ...NOTICES_INPUTS,
-        String.raw`^canopi-(types|redact|format|format-wasm)/`],
+        String.raw`^canopi-(types|redact|format|format-wasm|library|library-wasm)/`],
       full: ['typecheck', 'coverage', ...POLICY_COMMIT, 'build', 'build-web', 'policy-bundle', 'notices', 'gate-coverage', 'oldest-engine'],
       affected: ['typecheck'],
       affectedWhen: { notices: NOTICES_INPUTS },

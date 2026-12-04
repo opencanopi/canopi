@@ -53,7 +53,7 @@ describe('Web DataLibraryPort browser adapter (2.1-M132, 2.1-Q114, 2.1-Q122)', (
     }
     expect(caught).toBeInstanceOf(Error)
     expect((caught as { kind?: string; store?: string }).kind).toBe('quota_refused')
-    expect((caught as { store?: string }).store).toBe('web_data_library')
+    expect((caught as { store?: string }).store).toBe('library')
     expect((await port.listLibrary()).items.map((item) => item.name)).toEqual(['First'])
   })
 })
