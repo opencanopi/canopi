@@ -243,14 +243,9 @@ pub(crate) fn input_unavailable(
             _ => {}
         }
     }
-    match (analysis.lane, engine) {
-        (AnalysisLane::GeolibreWindowed { .. }, Some(Err(detail))) => {
-            Some(AnalysisUnavailable::EngineMissing {
-                detail: detail.clone(),
-            })
-        }
-        _ => None,
-    }
+    let _ = engine;
+    let AnalysisLane::Windowed { .. } = analysis.lane;
+    None
 }
 
 /// Every registered analysis, with whether this item can feed its first input.

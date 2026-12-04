@@ -617,29 +617,6 @@ pub(super) fn lattice_offset(
     Ok((offset_x.round() as i64, offset_y.round() as i64))
 }
 
-pub(super) fn window_grid(
-    lattice: &RasterGrid,
-    window: LatticeWindow,
-) -> Result<RasterGrid, String> {
-    let origin_x = lattice.geotransform[0] + window.x as f64 * lattice.geotransform[1];
-    let origin_y = lattice.geotransform[3] + window.y as f64 * lattice.geotransform[5];
-    if !origin_x.is_finite() || !origin_y.is_finite() {
-        return Err("window origin is not representable".to_string());
-    }
-    Ok(RasterGrid {
-        width: window.width,
-        height: window.height,
-        geotransform: [
-            origin_x,
-            lattice.geotransform[1],
-            0.0,
-            origin_y,
-            0.0,
-            lattice.geotransform[5],
-        ],
-    })
-}
-
 fn validate_window(window: LatticeWindow) -> Result<usize, String> {
     if window.width == 0 || window.height == 0 {
         return Err("lattice window must not be empty".to_string());
@@ -751,6 +728,25 @@ pub(super) fn retained_cog(
 
 #[cfg(test)]
 mod tests {
+    fn window_grid(lattice: &RasterGrid, window: LatticeWindow) -> Result<RasterGrid, String> {
+        let origin_x = lattice.geotransform[0] + window.x as f64 * lattice.geotransform[1];
+        let origin_y = lattice.geotransform[3] + window.y as f64 * lattice.geotransform[5];
+        if !origin_x.is_finite() || !origin_y.is_finite() {
+            return Err("window origin is not representable".to_string());
+        }
+        Ok(RasterGrid {
+            width: window.width,
+            height: window.height,
+            geotransform: [
+                origin_x,
+                lattice.geotransform[1],
+                0.0,
+                origin_y,
+                0.0,
+                lattice.geotransform[5],
+            ],
+        })
+    }
     use super::*;
     use crate::services::lidar::engine::RasterEngine;
     use crate::services::lidar::paths::LidarPaths;

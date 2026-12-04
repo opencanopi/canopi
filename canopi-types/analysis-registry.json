@@ -5,7 +5,7 @@
       "id": "terrain.slope",
       "version": 1,
       "group": "terrain",
-      "lane": { "kind": "geolibre_windowed", "halo": 2 },
+      "lane": { "kind": "windowed", "halo": 2 },
       "inputs": [
         {
           "key": "dem",
@@ -37,7 +37,7 @@
       "id": "terrain.aspect",
       "version": 1,
       "group": "terrain",
-      "lane": { "kind": "geolibre_windowed", "halo": 1 },
+      "lane": { "kind": "windowed", "halo": 2 },
       "inputs": [
         {
           "key": "dem",
@@ -61,7 +61,7 @@
       "id": "terrain.frost-pockets",
       "version": 1,
       "group": "terrain",
-      "lane": { "kind": "geolibre_windowed", "halo": 2 },
+      "lane": { "kind": "windowed", "halo": 2 },
       "inputs": [
         {
           "key": "dem",

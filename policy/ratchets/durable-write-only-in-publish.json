@@ -3,7 +3,7 @@
   "family": "durable-write-only-in-publish",
   "entries": {
     "desktop/src/services/lidar/display_cog.rs": { "count": 1, "bead": "canopi-f47t.52.190" },
-    "desktop/src/services/lidar/import.rs": { "count": 6, "bead": "canopi-f47t.52.190" },
+    "desktop/src/services/lidar/import.rs": { "count": 5, "bead": "canopi-f47t.52.190" },
     "desktop/src/services/lidar/process.rs": { "count": 1, "bead": "canopi-f47t.52.190" },
     "desktop/src/services/lidar/raster_assets.rs": { "count": 1, "bead": "canopi-f47t.52.190" },
     "desktop/src/services/lidar/rust_engine/cog.rs": { "count": 1, "bead": "canopi-f47t.52.190" }

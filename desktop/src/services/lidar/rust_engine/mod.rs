@@ -180,9 +180,8 @@ impl Cells {
     }
 
     /// The samples, no longer counted as held by the conversion.
+    #[cfg(test)]
     pub(super) fn into_vec(mut self) -> Vec<f32> {
-        // Drop counts what is left, which is nothing once taken.
-        #[cfg(test)]
         high_water::remove(self.samples.len() as u64);
         std::mem::take(&mut self.samples)
     }
@@ -499,6 +498,7 @@ impl RasterEngine for RustRasterEngine {
         bounds_of(&placed).ok_or_else(|| "the raster has no geographic extent".to_string())
     }
 
+    #[cfg(test)]
     fn read_f32(
         &self,
         raster: &Path,
@@ -516,7 +516,7 @@ impl RasterEngine for RustRasterEngine {
         }
         opened.into_samples("raw raster extraction", cancel)
     }
-
+    #[cfg(test)]
     fn write_geotiff(
         &self,
         output: &Path,

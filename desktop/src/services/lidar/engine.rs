@@ -164,6 +164,7 @@ pub trait RasterEngine: Send + Sync + std::fmt::Debug {
 
     /// Band 1 of `raster` as row-major Float32, exactly `width * height`
     /// samples; integer and Float64 samples convert as a Float32 cast does.
+    #[cfg(test)]
     fn read_f32(
         &self,
         raster: &Path,
@@ -175,6 +176,7 @@ pub trait RasterEngine: Send + Sync + std::fmt::Debug {
     /// Write a georeferenced, tiled, Deflate-compressed Float32 GeoTIFF with
     /// a NoData tag: the exchange format handed to the GeoLibre CLI and the
     /// authored fixture format.
+    #[cfg(test)]
     fn write_geotiff(
         &self,
         output: &Path,

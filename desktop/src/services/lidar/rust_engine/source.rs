@@ -33,6 +33,7 @@ pub(super) enum Band {
 impl Opened {
     /// The whole band, row-major; a streamed band is read whole only after
     /// the capacity check named `operation`.
+    #[cfg(test)]
     pub fn into_samples(self, operation: &str, cancel: &AtomicBool) -> Result<Vec<f32>, String> {
         match self.band {
             Band::Whole(samples) => Ok(samples.into_vec()),

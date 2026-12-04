@@ -447,18 +447,6 @@ fn warnings_during(run: impl FnOnce()) -> String {
     String::from_utf8(log.0.lock().unwrap().clone()).unwrap()
 }
 
-/// Processes currently running one executable, read from `/proc`.
-#[cfg(target_os = "linux")]
-fn running(executable: &Path) -> usize {
-    let wanted = std::fs::canonicalize(executable).unwrap();
-    std::fs::read_dir("/proc")
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|entry| std::fs::read_link(entry.path().join("exe")).is_ok_and(|exe| exe == wanted))
-        .count()
-}
-
 fn files(path: &Path, output: &mut Vec<(PathBuf, Vec<u8>)>) {
     for entry in std::fs::read_dir(path).unwrap() {
         let path = entry.unwrap().path();

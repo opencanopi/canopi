@@ -107,7 +107,7 @@ export const ANALYSIS_REGISTRY: readonly AnalysisEntry[] = [
     group: "terrain",
     titleKey: "analyses.terrain.aspect.title",
     summaryKey: "analyses.terrain.aspect.summary",
-    lane: { kind: 'geolibre-windowed', halo: 1 },
+    lane: { kind: 'geolibre-windowed', halo: 2 },
     inputs: [
       { key: "dem", accepts: [{ kind: 'Raster', quantity: "GroundElevation" }], requires: ["projected-metre-grid", "metre-values"] },
     ],

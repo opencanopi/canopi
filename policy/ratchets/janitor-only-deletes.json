@@ -3,7 +3,6 @@
   "family": "janitor-only-deletes",
   "entries": {
     "desktop/src/services/lidar/analyses/mod.rs": { "count": 1, "bead": "canopi-f47t.52.190" },
-    "desktop/src/services/lidar/analyses/windowed.rs": { "count": 5, "bead": "canopi-f47t.52.190" },
     "desktop/src/services/lidar/display_cog.rs": { "count": 7, "bead": "canopi-f47t.52.190" },
     "desktop/src/services/lidar/import.rs": { "count": 6, "bead": "canopi-f47t.52.190" },
     "desktop/src/services/lidar/mod.rs": { "count": 4, "bead": "canopi-f47t.52.190" },

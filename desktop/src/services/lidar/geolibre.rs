@@ -9,6 +9,7 @@
 
 use super::process;
 use std::path::{Path, PathBuf};
+#[cfg(test)]
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
@@ -16,6 +17,7 @@ use std::sync::{Arc, Mutex};
 pub const GEOLIBRE_REVISION: &str = "aac2b743978666f3c3119b5c93de1b30963b1493";
 // upstream: W13
 /// Worker threads one windowed tool run may use.
+#[cfg(test)]
 const RAYON_THREADS: &str = "2";
 #[cfg(windows)]
 const EXECUTABLE: &str = "geolibre.exe";
@@ -24,6 +26,7 @@ const EXECUTABLE: &str = "geolibre";
 
 #[derive(Debug, Clone)]
 pub struct GeolibreTool {
+    #[cfg(test)]
     pub path: PathBuf,
     /// The runner's own version line, e.g. `geolibre-cli 1.5.3`.
     pub version: String,
@@ -106,7 +109,13 @@ impl GeolibreEngine {
         if version.is_empty() {
             return Err("the GeoLibre engine reported no version".to_string());
         }
-        Ok(GeolibreTool { path, version })
+        #[cfg(not(test))]
+        let _ = path;
+        Ok(GeolibreTool {
+            #[cfg(test)]
+            path,
+            version,
+        })
     }
 
     /// Run one tool of the pinned CLI: `<tool> --input=<input> --output=<output>
@@ -115,6 +124,7 @@ impl GeolibreEngine {
     /// The tool reads `input` (Float32, a round-trip-safe NoData tag) and writes
     /// `output`. Only a completed child with an output file counts as success;
     /// the caller owns both paths and their cleanup.
+    #[cfg(test)]
     pub fn run(
         &self,
         tool: &str,

@@ -34,7 +34,7 @@ struct AnalysisSchema {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum LaneSchema {
-    GeolibreWindowed { halo: u32 },
+    Windowed { halo: u32 },
 }
 
 #[derive(Debug, Deserialize)]
@@ -158,7 +158,7 @@ fn validate(schema: &RegistrySchema) -> Result<(), Box<dyn std::error::Error>> {
         }
         lookup(&GROUPS, &analysis.group)
             .ok_or_else(|| format!("{id}: unknown group '{}'", analysis.group))?;
-        let LaneSchema::GeolibreWindowed { halo } = analysis.lane;
+        let LaneSchema::Windowed { halo } = analysis.lane;
         if halo == 0 || halo > 8 {
             return Err(format!("{id}: a windowed halo must be 1 to 8 cells").into());
         }
@@ -538,7 +538,7 @@ export interface AnalysisEntry {
             "    summaryKey: {},",
             ts_string(&format!("{prefix}.summary"))
         )?;
-        let LaneSchema::GeolibreWindowed { halo } = analysis.lane;
+        let LaneSchema::Windowed { halo } = analysis.lane;
         writeln!(
             file,
             "    lane: {{ kind: 'geolibre-windowed', halo: {halo} }},"
@@ -701,15 +701,12 @@ fn render_rust(schema: &RegistrySchema) -> Result<String, Box<dyn std::error::Er
     file.push_str("pub(crate) static ANALYSIS_REGISTRY: &[r::AnalysisDefinition] = &[\n");
     for analysis in &schema.analyses {
         let group = lookup(&GROUPS, &analysis.group).ok_or("unknown group")?;
-        let LaneSchema::GeolibreWindowed { halo } = analysis.lane;
+        let LaneSchema::Windowed { halo } = analysis.lane;
         file.push_str("r::AnalysisDefinition {\n");
         writeln!(file, "id: {:?},", analysis.id)?;
         writeln!(file, "version: {},", analysis.version)?;
         writeln!(file, "group: r::AnalysisGroup::{group},")?;
-        writeln!(
-            file,
-            "lane: r::AnalysisLane::GeolibreWindowed {{ halo: {halo} }},"
-        )?;
+        writeln!(file, "lane: r::AnalysisLane::Windowed {{ halo: {halo} }},")?;
         file.push_str("inputs: &[\n");
         for input in &analysis.inputs {
             let accepts: Vec<String> = input
@@ -831,7 +828,7 @@ mod tests {
 
     const SLOPE: &str = r#"{
       "id": "terrain.slope", "version": 1, "group": "terrain",
-      "lane": { "kind": "geolibre_windowed", "halo": 2 },
+      "lane": { "kind": "windowed", "halo": 2 },
       "inputs": [{ "key": "dem", "accepts": [{ "kind": "raster", "quantity": "ground-elevation" }], "requires": ["projected-metre-grid"] }],
       "params": [
         { "key": "unit", "kind": { "type": "choice", "options": ["degrees", "percent"] }, "default": null, "advanced": false, "visible_when": null },

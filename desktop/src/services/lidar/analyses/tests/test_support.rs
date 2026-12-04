@@ -66,7 +66,7 @@ pub(crate) fn seed_published_slope(
     let manifest = format!(
         r#"{{"item_id":"{item_id}","output_key":"slope","grid":{{"width":1024,"height":1024,"geotransform":[0.0,1.0,0.0,0.0,0.0,-1.0]}},"crs_ref":"EPSG:32631","storage":"chunks"}}"#
     );
-    let tool = r#"{"engine":"geolibre","version":"geolibre-cli 1.5.3","revision":"aac2b743978666f3c3119b5c93de1b30963b1493","tools":["slope"]}"#;
+    let tool = r#"{"engine":"canopi-library-terrain","version":"1","revision":"windowed-v1","tools":["slope"]}"#;
     connection
         .execute(
             "INSERT INTO library_analysis_definitions(id, analysis_id, parameters_json, outputs_json, created_at)

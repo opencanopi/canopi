@@ -11,7 +11,9 @@ use super::LidarLibrary;
 use super::admission;
 use super::catalogue::{self, new_id, now_iso};
 use super::collection;
-use super::engine::{RasterEngine, RasterGeoref};
+use super::engine::RasterEngine;
+#[cfg(test)]
+use super::engine::RasterGeoref;
 use super::generation::{self};
 use super::grid::{self, GeoTransform, RasterGrid, union_grid};
 use super::paths::LidarPaths;
@@ -1550,26 +1552,6 @@ pub fn read_generation_manifest(json: &str) -> Result<GenerationManifest, String
     serde_json::from_str(json).map_err(|e| format!("Invalid generation manifest: {e}"))
 }
 
-pub fn raw_f32_bytes(
-    engine: &dyn RasterEngine,
-    raster: &Path,
-    width: u32,
-    height: u32,
-    cancel: &AtomicBool,
-) -> Result<Vec<u8>, String> {
-    let grid = RasterGrid {
-        width,
-        height,
-        geotransform: [0.0, 1.0, 0.0, 0.0, 0.0, -1.0],
-    };
-    validate_working_grid(&grid, "raw raster extraction")?;
-    let values = engine.read_f32(raster, width, height, cancel)?;
-    Ok(values
-        .iter()
-        .flat_map(|value| value.to_le_bytes())
-        .collect())
-}
-
 pub(crate) fn f32_sample(raw: &[u8], index: usize) -> f32 {
     let offset = index * 4;
     f32::from_le_bytes([
@@ -1580,6 +1562,7 @@ pub(crate) fn f32_sample(raw: &[u8], index: usize) -> f32 {
     ])
 }
 
+#[cfg(test)]
 pub fn write_f32_raw(path: &Path, values: &[f32]) -> Result<(), String> {
     let file =
         std::fs::File::create(path).map_err(|e| format!("Failed to create raw buffer: {e}"))?;
@@ -1596,6 +1579,7 @@ pub fn write_f32_raw(path: &Path, values: &[f32]) -> Result<(), String> {
 
 /// Convert a raw little-endian Float32 file into a georeferenced tiled
 /// GeoTIFF carrying `nodata`.
+#[cfg(test)]
 pub fn raw_to_tif(
     engine: &dyn RasterEngine,
     cancel: &AtomicBool,

@@ -86,7 +86,6 @@ fn acceptance_sampling_rejects_head_changes_during_value_and_nodata_reads() {
 /// A refresh that fails mid-write keeps the published result and its bytes;
 /// running the job again without the fault refreshes the same item in place.
 #[test]
-#[ignore = "requires the pinned GeoLibre CLI; generated two-block plane, no private fixtures"]
 fn acceptance_a_failed_refresh_keeps_the_published_result() {
     for fault in ["capacity", "write"] {
         let root = scratch_root(&format!("acceptance-midwrite-{fault}"));
@@ -111,8 +110,8 @@ fn acceptance_a_failed_refresh_keeps_the_published_result() {
             if fault == "capacity" {
                 paths::capacity_probe::set(Some(0));
             } else {
-                // A real filesystem create failure in the next window.
-                std::fs::create_dir(scratch.join("window-1-0.raw")).unwrap();
+                // A real filesystem create failure in the next window's staging write.
+                std::fs::remove_dir_all(scratch).unwrap();
             }
         }));
         let error = run_job(&library, &refresh.job_id, &AtomicBool::new(false))
@@ -121,7 +120,10 @@ fn acceptance_a_failed_refresh_keeps_the_published_result() {
         if fault == "capacity" {
             assert!(error.contains("free"), "{error}");
         } else {
-            assert!(error.contains("Failed to create raw buffer"), "{error}");
+            assert!(
+                error.contains("Cannot verify free space on the data library's disk"),
+                "{error}"
+            );
         }
         drop(guard);
         let after = catalogue::derived_head(&library.catalogue().unwrap(), &item_id)

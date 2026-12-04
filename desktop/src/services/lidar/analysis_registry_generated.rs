@@ -10,7 +10,7 @@ pub(crate) static ANALYSIS_REGISTRY: &[r::AnalysisDefinition] = &[
         id: "terrain.slope",
         version: 1,
         group: r::AnalysisGroup::Terrain,
-        lane: r::AnalysisLane::GeolibreWindowed { halo: 2 },
+        lane: r::AnalysisLane::Windowed { halo: 2 },
         inputs: &[r::AnalysisInputSpec {
             key: "dem",
             accepts: &[LibraryItemType::Raster {
@@ -48,7 +48,7 @@ pub(crate) static ANALYSIS_REGISTRY: &[r::AnalysisDefinition] = &[
         id: "terrain.aspect",
         version: 1,
         group: r::AnalysisGroup::Terrain,
-        lane: r::AnalysisLane::GeolibreWindowed { halo: 1 },
+        lane: r::AnalysisLane::Windowed { halo: 2 },
         inputs: &[r::AnalysisInputSpec {
             key: "dem",
             accepts: &[LibraryItemType::Raster {
@@ -75,7 +75,7 @@ pub(crate) static ANALYSIS_REGISTRY: &[r::AnalysisDefinition] = &[
         id: "terrain.frost-pockets",
         version: 1,
         group: r::AnalysisGroup::Terrain,
-        lane: r::AnalysisLane::GeolibreWindowed { halo: 2 },
+        lane: r::AnalysisLane::Windowed { halo: 2 },
         inputs: &[r::AnalysisInputSpec {
             key: "dem",
             accepts: &[LibraryItemType::Raster {
