@@ -7,6 +7,7 @@ import type { LibraryDeleteImpact, LibraryItemSummary, LibrarySnapshot, RasterQu
 import { createDisplayLeaseManager, type DisplayLeaseManager } from './library-display'
 import { createWebTerrainEngineRunner, probeWebLibraryLimit } from './library-engine'
 import { createOpfsLibraryStorage, type OpfsLibraryStorage } from './library-opfs'
+import { createWasmTerrainWorkerBackend } from './library-wasm-backend'
 
 /** Default Web import size limit (100 MiB, 2.1-Q122). */
 const DEFAULT_WEB_LIBRARY_MAX_IMPORT_BYTES = 100 * 1024 * 1024
@@ -52,6 +53,24 @@ function makeQuotaRefusedError(): Error {
   })
 }
 
+function resolveStorageAndRunner(
+  options: Parameters<typeof createBrowserDataLibraryPort>[0],
+  onJobStart: (itemId: string, jobId: string) => void,
+  onJobFinish: (itemId: string, jobId: string) => void,
+) {
+  const workerBackend = !options?.terrainBackend && options?.createTerrainWorker
+    ? createWasmTerrainWorkerBackend(options.createTerrainWorker)
+    : null
+  const resolvedTerrainBackend = options?.terrainBackend ?? workerBackend
+  const terrainRunner = resolvedTerrainBackend
+    ? createWebTerrainEngineRunner({ backend: resolvedTerrainBackend, onJobStart, onJobFinish })
+    : null
+  const storage = options?.storage ?? (options?.useOpfs
+    ? (terrainRunner ? createOpfsLibraryStorage({ onLockLost: terrainRunner.interruptAllRunning }) : createOpfsLibraryStorage())
+    : undefined)
+  return { workerBackend, terrainRunner, storage }
+}
+
 /** Creates the Web `DataLibraryPort` browser adapter with size-limit and quota enforcement. */
 export function createBrowserDataLibraryPort(options?: {
   readonly maxImportBytes?: number
@@ -61,6 +80,7 @@ export function createBrowserDataLibraryPort(options?: {
   readonly useOpfs?: boolean
   readonly displayLeases?: DisplayLeaseManager
   readonly terrainBackend?: Parameters<typeof createWebTerrainEngineRunner>[0]['backend']
+  readonly createTerrainWorker?: Parameters<typeof createWasmTerrainWorkerBackend>[0]
 }): BrowserDataLibraryPort {
   let effectiveMaxImportBytes = options?.maxImportBytes ?? DEFAULT_WEB_LIBRARY_MAX_IMPORT_BYTES
   const hasExplicitMaxImportBytes = options?.maxImportBytes !== undefined
@@ -88,17 +108,7 @@ export function createBrowserDataLibraryPort(options?: {
     if (set.size === 0) activeJobsByItem.delete(itemId)
   }
 
-  const terrainRunner = options?.terrainBackend
-    ? createWebTerrainEngineRunner({
-        backend: options.terrainBackend,
-        onJobStart: markJobActive,
-        onJobFinish: markJobFinished,
-      })
-    : null
-
-  const storage = options?.storage ?? (options?.useOpfs
-    ? (terrainRunner ? createOpfsLibraryStorage({ onLockLost: terrainRunner.interruptAllRunning }) : createOpfsLibraryStorage())
-    : undefined)
+  const { workerBackend, terrainRunner, storage } = resolveStorageAndRunner(options, markJobActive, markJobFinished)
 
   const persistIndex = async (): Promise<void> => {
     if (!storage) return
@@ -255,6 +265,7 @@ export function createBrowserDataLibraryPort(options?: {
 
     dispose(): void {
       terrainRunner?.interruptAllRunning()
+      workerBackend?.dispose()
       displayLeases.dispose()
       storage?.releaseLock()
     },
