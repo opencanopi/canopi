@@ -454,6 +454,11 @@
       "ceiling": 43439,
       "tolerance": 0.05
     },
+    "web chunk: library-terrain.worker": {
+      "ceiling": 4000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
     "web chunk: job": {
       "ceiling": 607757,
       "tolerance": 0.05
@@ -487,6 +492,11 @@
     "web wasm: canopi_format_wasm_bg": {
       "ceiling": 1122462,
       "tolerance": 0.05
+    },
+    "web wasm: canopi_library_wasm_bg": {
+      "ceiling": 125000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
     }
   }
 }

@@ -1,5 +1,6 @@
 /**
- * editions/web/boot.ts: L5 Web edition lifetime bootstrap (ADR 0022, ADR 0030, contracts §22, C4).
+ * Owner of Web edition lifetime bootstrap and terrain child-worker creation (worker-only-in-owner, ADR 0022, ADR 0028, ADR 0030, contracts §22, C4).
+ * Invariants: installs EditionPorts once per mount; spawns library-terrain.worker.ts only via createBrowserDataLibraryPort.
  *
  * Unload residual risk (2b-6, 2.1-M526): IndexedDB writes are asynchronous, so `beforeunload`
  * starts a best-effort `flushNow({ force: true })` and triggers the browser unload prompt while
@@ -149,7 +150,10 @@ export function bootWebEdition(): () => void {
       problemReport: problemReportWriter,
       geocoding: browserGeocodingTransport,
       fileDelivery: browserFileDelivery,
-      dataLibrary: createBrowserDataLibraryPort(),
+      dataLibrary: createBrowserDataLibraryPort({
+        useOpfs: true,
+        createTerrainWorker: () => new Worker(new URL('./library-terrain.worker.ts', import.meta.url), { type: 'module' }),
+      }),
       designHome: idbHomeStore,
       fileAccess: browserFileAccessPort,
       appLifecycle: browserAppLifecyclePort,

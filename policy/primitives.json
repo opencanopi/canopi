@@ -217,6 +217,9 @@
       "ledger": "2.1-M189",
       "adr": "0022",
       "owner_today": "desktop/web/src/platform/design-core.worker.ts",
+      "also_owners": [
+        "desktop/web/src/editions/web/library-terrain.worker.ts"
+      ],
       "owner_target": {
         "path": "desktop/web/src/platform/design-core.worker.ts",
         "phase": "2.0.4"
@@ -447,7 +450,8 @@
         "desktop/web/src/editions/web/duckdb-wasm-catalog.ts",
         "desktop/web/src/app/canvas-pdf/job.ts",
         "desktop/web/src/maplibre/loader.ts",
-        "desktop/web/src/platform/design-core.ts"
+        "desktop/web/src/platform/design-core.ts",
+        "desktop/web/src/editions/web/boot.ts"
       ],
       "owner_target": {
         "path": "desktop/web/src/maplibre/raster-display/pool.ts",

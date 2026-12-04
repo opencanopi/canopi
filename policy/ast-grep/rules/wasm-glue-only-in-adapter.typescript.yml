@@ -6,7 +6,7 @@
 id: wasm-glue-only-in-adapter.typescript
 language: typescript
 severity: error
-message: "wasm-glue-only-in-adapter (§18 F28): a -wasm crate's wasm-bindgen glue and .wasm only in the worker that runs it, the design-core port adapter's (lands with each -wasm crate, 2.1-M77). ADR 0022; owner desktop/web/src/platform/design-core.worker.ts; target desktop/web/src/platform/design-core.worker.ts (2.0.4); example desktop/web/src/platform/design-core.worker.ts"
+message: "wasm-glue-only-in-adapter (§18 F28): a -wasm crate's wasm-bindgen glue and .wasm only in the worker that runs it, the design-core port adapter's (lands with each -wasm crate, 2.1-M77). ADR 0022; owner desktop/web/src/platform/design-core.worker.ts (also desktop/web/src/editions/web/library-terrain.worker.ts); target desktop/web/src/platform/design-core.worker.ts (2.0.4); example desktop/web/src/platform/design-core.worker.ts"
 files:
   - "{desktop/web,policy/fixtures/rules/*}/src/**/*.ts"
 ignores:
@@ -17,6 +17,7 @@ ignores:
   - "{desktop/web,policy/fixtures/rules/*}/src/generated/**"
   - "{desktop/web,policy/fixtures/rules/*}/src/editions/gallery/**"
   - "{desktop/web,policy/fixtures/rules/*}/src/platform/design-core.worker.ts"
+  - "{desktop/web,policy/fixtures/rules/*}/src/editions/web/library-terrain.worker.ts"
 rule:
   kind: string_fragment
   regex: (^|/)canopi-[a-z0-9-]+-wasm/(glue(\.js)?|dist/.+)$

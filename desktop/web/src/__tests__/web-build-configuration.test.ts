@@ -227,8 +227,9 @@ describe('Web Edition build configuration', () => {
     ) as { scripts: Record<string, string> }
 
     expect(scripts['build:format-wasm']).toBe('node ../../canopi-format-wasm/build-wasm.mjs')
-    expect(scripts['build:web:bundle']).toMatch(/^npm run build:format-wasm && vite build --mode web && /)
-    expect(scripts['dev:web']).toBe('npm run build:format-wasm && vite --mode web')
+    expect(scripts['build:library-wasm']).toBe('node ../../canopi-library-wasm/build-wasm.mjs')
+    expect(scripts['build:web:bundle']).toMatch(/^npm run build:format-wasm && npm run build:library-wasm && vite build --mode web && /)
+    expect(scripts['dev:web']).toBe('npm run build:format-wasm && npm run build:library-wasm && vite --mode web')
     // Desktop reads .canopi natively and never loads the module (A8).
     expect(scripts['build:desktop:bundle']).not.toContain('build:format-wasm')
     expect(scripts['dev']).toBe('vite')

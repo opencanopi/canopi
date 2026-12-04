@@ -113,4 +113,46 @@ describe('Web Data library WASM child-worker terrain backend (2.1.3 N5c)', () =>
     expect(spawnCount).toBe(2)
     backend.dispose()
   })
+
+  it('rejects cleanly when postMessage throws and ignores malformed or unknown responses', async () => {
+    const throwingBackend = createWasmTerrainWorkerBackend(() => ({
+      addEventListener() {},
+      removeEventListener() {},
+      postMessage() {
+        throw new Error('DataCloneError')
+      },
+      terminate() {},
+    }))
+    await expect(throwingBackend.slopeWindow(new Float32Array(4), 2, 2, 1, 1)).rejects.toThrow('DataCloneError')
+    throwingBackend.dispose()
+
+    const listeners = new Map<string, Set<(event: MessageEvent | ErrorEvent) => void>>()
+    const fallbackBackend = createWasmTerrainWorkerBackend(() => ({
+      addEventListener(type, fn) {
+        let set = listeners.get(type)
+        if (!set) {
+          set = new Set()
+          listeners.set(type, set)
+        }
+        set.add(fn)
+      },
+      removeEventListener(type, fn) {
+        listeners.get(type)?.delete(fn)
+      },
+      postMessage(message) {
+        queueMicrotask(() => {
+          for (const fn of listeners.get('message') ?? []) {
+            fn({ data: null } as MessageEvent)
+            fn({ data: { id: 9999, ok: true, values: new Float32Array(1) } } as MessageEvent)
+            fn({ data: { id: message.id, ok: false } } as MessageEvent)
+          }
+        })
+      },
+      terminate() {},
+    }))
+    await expect(fallbackBackend.slopeWindow(new Float32Array(4), 2, 2, 1, 1)).rejects.toThrow(
+      'Terrain worker execution failed',
+    )
+    fallbackBackend.dispose()
+  })
 })
