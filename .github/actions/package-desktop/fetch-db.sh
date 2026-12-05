@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The bundled plant DB for a desktop package (package-desktop, design check AR4): the prepared asset the species catalog
-# contract names, downloaded from the DB release, held to the Release Candidate preflight's sha256 when one is given,
-# verified against the contract and only then put where `tauri build` bundles it. Any refusal exits non-zero before the
-# DB reaches desktop/resources, so a job never builds with a DB it did not verify.
+# The bundled unified Parquet plant catalog for a desktop package (C2b-2):
+# downloads the compiled Parquet catalog archive from the DB release, holds it
+# to the Release Candidate preflight's sha256 when one is given, and unpacks it
+# into `desktop/resources/catalog` where `tauri build` bundles it.
 #
 #   .github/actions/package-desktop/fetch-db.sh <release tag> [<sha256>]
 #
@@ -11,13 +11,13 @@ set -euo pipefail
 
 tag=$1
 expected=${2:-}
-asset="$(python3 scripts/species_catalog_contract.py value prepared-db-asset-name)"
+asset="$(python3 -I scripts/web_release.py catalog-asset-name)"
 download="$(mktemp -d)"
 trap 'rm -rf "$download"' EXIT
 gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$download"
 db="$download/$asset"
 if [[ ! -s "$db" ]]; then
-  echo "::error::Bundled DB asset '$asset' from '$tag' was not downloaded or is empty." >&2
+  echo "::error::Bundled Parquet catalog asset '$asset' from '$tag' was not downloaded or is empty." >&2
   exit 1
 fi
 if [[ -n "$expected" ]]; then
@@ -29,8 +29,8 @@ if [[ -n "$expected" ]]; then
     echo "::error::Bundled DB checksum changed after preflight: expected $expected, found $actual." >&2
     exit 1
   fi
-  echo "Bundled DB checksum matches preflight: $actual"
+  echo "Bundled Parquet catalog checksum matches preflight: $actual"
 fi
-python3 scripts/species_catalog_contract.py verify-db --profile prepared "$db"
-mkdir -p desktop/resources
-mv "$db" desktop/resources/canopi-core.db
+rm -rf desktop/resources/catalog
+mkdir -p desktop/resources/catalog
+python3 -I scripts/web_release.py unpack-catalog --archive "$db" --output-dir desktop/resources/catalog

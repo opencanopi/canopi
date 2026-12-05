@@ -8,7 +8,6 @@ pub(crate) mod folder_reveal;
 pub mod geocoding;
 pub mod health;
 pub mod lidar;
-#[cfg(test)]
 pub mod parquet_wire;
 pub mod plant_browser;
 pub mod problem_report;
@@ -20,5 +19,6 @@ mod settings_reader_release_tests;
 mod settings_record;
 pub mod species_catalog;
 pub(crate) mod species_catalog_read;
-#[cfg(test)]
+pub mod species_parquet_adapter;
 pub mod species_parquet_catalog;
+pub mod species_parquet_detail;

@@ -12,6 +12,9 @@ pub fn get_common_names(
     canonical_names: Vec<String>,
     locale: String,
 ) -> Result<HashMap<String, String>, String> {
+    if let Some(pq) = crate::services::species_parquet_adapter::parquet_handle(plant_db) {
+        return Ok(pq.common_names_for_canonical_names(&canonical_names, &locale));
+    }
     let conn = db::require_plant_db(plant_db)?;
     SpeciesCatalogRead::new(&conn).common_names_for_canonical_names(&canonical_names, &locale)
 }
@@ -20,6 +23,9 @@ pub fn get_species_habits(
     plant_db: &PlantDb,
     canonical_names: Vec<String>,
 ) -> Result<HashMap<String, String>, String> {
+    if let Some(pq) = crate::services::species_parquet_adapter::parquet_handle(plant_db) {
+        return Ok(pq.habits_for_canonical_names(&canonical_names));
+    }
     let conn = db::require_plant_db(plant_db)?;
     SpeciesCatalogRead::new(&conn).habits_for_canonical_names(&canonical_names)
 }
@@ -29,11 +35,17 @@ pub fn get_species_batch(
     canonical_names: Vec<String>,
     locale: String,
 ) -> Result<Vec<SpeciesDetail>, String> {
+    if let Some(pq) = crate::services::species_parquet_adapter::parquet_handle(plant_db) {
+        return pq.details_for_canonical_names(&canonical_names, &locale);
+    }
     let conn = db::require_plant_db(plant_db)?;
     SpeciesCatalogRead::new(&conn).details_for_canonical_names(&canonical_names, &locale)
 }
 
 pub fn get_filter_options(plant_db: &PlantDb) -> Result<FilterOptions, String> {
+    if let Some(pq) = crate::services::species_parquet_adapter::parquet_handle(plant_db) {
+        return Ok(pq.filter_options());
+    }
     let conn = db::require_plant_db(plant_db)?;
     SpeciesCatalogRead::new(&conn).filter_options()
 }
@@ -43,6 +55,9 @@ pub fn get_dynamic_filter_options(
     fields: Vec<String>,
     locale: String,
 ) -> Result<Vec<DynamicFilterOptions>, String> {
+    if let Some(pq) = crate::services::species_parquet_adapter::parquet_handle(plant_db) {
+        return Ok(pq.dynamic_filter_options(&fields, &locale));
+    }
     let conn = db::require_plant_db(plant_db)?;
     SpeciesCatalogRead::new(&conn).dynamic_filter_options(&fields, &locale)
 }
@@ -51,6 +66,9 @@ pub fn get_species_images(
     plant_db: &PlantDb,
     canonical_name: String,
 ) -> Result<Vec<SpeciesImage>, String> {
+    if let Some(pq) = crate::services::species_parquet_adapter::parquet_handle(plant_db) {
+        return Ok(pq.images_for_canonical_name(&canonical_name));
+    }
     let conn = db::require_plant_db(plant_db)?;
     SpeciesCatalogRead::new(&conn).images_for_canonical_name(&canonical_name)
 }
@@ -60,6 +78,9 @@ pub fn get_locale_common_names(
     canonical_name: String,
     locale: String,
 ) -> Result<Vec<CommonNameEntry>, String> {
+    if let Some(pq) = crate::services::species_parquet_adapter::parquet_handle(plant_db) {
+        return Ok(pq.locale_common_names_for_canonical_name(&canonical_name, &locale));
+    }
     let conn = db::require_plant_db(plant_db)?;
     SpeciesCatalogRead::new(&conn).locale_common_names_for_canonical_name(&canonical_name, &locale)
 }

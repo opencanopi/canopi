@@ -28,7 +28,7 @@ fn main() {
         bundle.insert(
             "resources".into(),
             serde_json::json!({
-                "resources/canopi-core.db": null,
+                "resources/catalog": null,
                 "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md"
             }),
         );

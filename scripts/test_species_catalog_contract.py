@@ -224,7 +224,7 @@ class SpeciesCatalogContractCliTests(unittest.TestCase):
                     source,
                 )
                 self.assertIn(
-                    "species_catalog_contract.py verify-db --profile prepared",
+                    "web_release.py unpack-catalog" if caller.name == "release-candidate.yml" else "species_catalog_contract.py verify-db --profile prepared",
                     source,
                 )
                 self.assertNotIn("schema_contract.rs", source)
@@ -238,15 +238,13 @@ class SpeciesCatalogContractCliTests(unittest.TestCase):
             SCRIPT_DIR.parent / ".github/workflows/release-candidate.yml"
         ).read_text(encoding="utf-8")
 
-        for source in (publish, build, release_candidate):
-            self.assertIn(
-                "species_catalog_contract.py value prepared-db-asset-name",
-                source,
-            )
+        for source in (publish, release_candidate):
+            self.assertIn("species_catalog_contract.py value prepared-db-asset-name", source)
+        self.assertIn("web_release.py catalog-asset-name", build)
         self.assertNotIn("--clobber", publish)
         self.assertNotIn("CANOPI_CORE_DB_ASSET_NAME", build)
         self.assertNotIn("db_asset_name:", release_candidate.split("jobs:", 1)[0])
-        self.assertIn("desktop/resources/canopi-core.db", build)
+        self.assertIn("desktop/resources/catalog", build)
         self.assertIn("github.event.pull_request.head.repo.full_name", build)
 
     def test_publisher_stages_exact_immutable_asset_basenames_for_custom_output(self):

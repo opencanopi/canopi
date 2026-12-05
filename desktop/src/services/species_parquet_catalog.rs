@@ -8,9 +8,9 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use super::parquet_wire::{
-    read_projected_parquet_row_groups, read_projected_parquet_row_groups_from_bytes,
-};
+use super::parquet_wire::read_projected_parquet_row_groups;
+#[cfg(test)]
+use super::parquet_wire::read_projected_parquet_row_groups_from_bytes;
 
 /// Projected columns read from `species-*.parquet` at startup.
 pub const SPECIES_INDEX_COLUMNS: &[&str] = &[
@@ -20,9 +20,29 @@ pub const SPECIES_INDEX_COLUMNS: &[&str] = &[
     "common_name",
     "normalized_canonical_name",
     "family",
+    "genus",
     "uses",
     "locale_count",
     "browse_score",
+    "height_max_m",
+    "width_max_m",
+    "hardiness_zone_min",
+    "hardiness_zone_max",
+    "growth_rate",
+    "stratum",
+    "habit",
+    "climate_zones",
+    "life_cycles",
+    "edibility_rating",
+    "medicinal_rating",
+    "nitrogen_fixer",
+    "woody",
+    "tolerates_full_sun",
+    "tolerates_semi_shade",
+    "tolerates_full_shade",
+    "tolerates_light_soil",
+    "tolerates_medium_soil",
+    "tolerates_heavy_soil",
 ];
 
 /// Projected columns read from `names-*.parquet` at startup.
@@ -44,8 +64,30 @@ pub struct LocaleNameEntry {
     pub display_order: i32,
 }
 
+/// Compact list-card and filter metadata projected at startup.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SpeciesCardMeta {
+    pub family: Option<String>,
+    pub genus: Option<String>,
+    pub height_max_m: Option<f32>,
+    pub width_max_m: Option<f32>,
+    pub hardiness_zone_min: Option<i32>,
+    pub hardiness_zone_max: Option<i32>,
+    pub growth_rate: Option<String>,
+    pub stratum: Option<String>,
+    pub habit: Option<String>,
+    pub climate_zones: Vec<String>,
+    pub life_cycles: Vec<String>,
+    pub edibility_rating: Option<i32>,
+    pub medicinal_rating: Option<i32>,
+    pub nitrogen_fixer: bool,
+    pub woody: bool,
+    pub sun_tolerances: Vec<String>,
+    pub soil_tolerances: Vec<String>,
+}
+
 /// One species row in the slim in-memory search index.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct IndexedSpecies {
     pub id: String,
     pub slug: String,
@@ -56,6 +98,7 @@ pub struct IndexedSpecies {
     pub uses_norm: String,
     pub locale_count: u32,
     pub browse_score: Option<i32>,
+    pub meta: SpeciesCardMeta,
     /// Localized display names: `locale -> Vec<LocaleNameEntry>` sorted by `(!is_primary, display_order)`.
     pub names_by_locale: HashMap<String, Vec<LocaleNameEntry>>,
 }
@@ -112,6 +155,7 @@ impl ParquetSpeciesCatalog {
     }
 
     /// Loads the slim search index from in-memory `species/*.parquet` and `names/*.parquet` buffers.
+    #[cfg(test)]
     pub fn load_from_parquet_bytes(
         species_buffers: &[&[u8]],
         name_buffers: &[&[u8]],
@@ -169,6 +213,7 @@ impl ParquetSpeciesCatalog {
                     .get("browse_score")
                     .filter(|s| !s.is_empty())
                     .and_then(|s| s.parse::<i32>().ok());
+                let meta = parse_card_meta(&row, &canonical_name);
                 by_id.insert(id.clone(), species.len());
                 species.push(IndexedSpecies {
                     id,
@@ -180,6 +225,7 @@ impl ParquetSpeciesCatalog {
                     uses_norm,
                     locale_count,
                     browse_score,
+                    meta,
                     names_by_locale: HashMap::new(),
                 });
             }
@@ -231,9 +277,16 @@ impl ParquetSpeciesCatalog {
     }
 
     /// Returns `true` when the index contains no species.
+    #[cfg(test)]
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.species.is_empty()
+    }
+
+    /// Returns all indexed species records.
+    #[must_use]
+    pub fn species(&self) -> &[IndexedSpecies] {
+        &self.species
     }
 
     /// Runs an N4 8-tier ranked search (`2.1-Q48`–`Q52`), or §15 3-phase browse when query is empty.
@@ -420,6 +473,59 @@ fn all_tokens_word_start(haystack: &str, tokens: &[&str]) -> bool {
         && tokens
             .iter()
             .all(|tok| haystack.split_whitespace().any(|w| w.starts_with(tok)))
+}
+
+fn parse_card_meta(row: &HashMap<String, String>, canonical_name: &str) -> SpeciesCardMeta {
+    let opt = |k: &str| row.get(k).filter(|s| !s.is_empty()).cloned();
+    let flag = |k: &str| {
+        row.get(k)
+            .is_some_and(|s| s.eq_ignore_ascii_case("true") || s == "1")
+    };
+    let json_list = |k: &str| -> Vec<String> {
+        row.get(k)
+            .filter(|s| !s.is_empty())
+            .and_then(|s| serde_json::from_str::<Vec<String>>(s).ok())
+            .unwrap_or_default()
+    };
+    let mut sun_tolerances = Vec::new();
+    if flag("tolerates_full_sun") {
+        sun_tolerances.push("full_sun".to_owned());
+    }
+    if flag("tolerates_semi_shade") {
+        sun_tolerances.push("semi_shade".to_owned());
+    }
+    if flag("tolerates_full_shade") {
+        sun_tolerances.push("full_shade".to_owned());
+    }
+    let mut soil_tolerances = Vec::new();
+    if flag("tolerates_light_soil") {
+        soil_tolerances.push("light".to_owned());
+    }
+    if flag("tolerates_medium_soil") {
+        soil_tolerances.push("medium".to_owned());
+    }
+    if flag("tolerates_heavy_soil") {
+        soil_tolerances.push("heavy".to_owned());
+    }
+    SpeciesCardMeta {
+        family: opt("family"),
+        genus: opt("genus").or_else(|| canonical_name.split_whitespace().next().map(str::to_owned)),
+        height_max_m: opt("height_max_m").and_then(|s| s.parse::<f32>().ok()),
+        width_max_m: opt("width_max_m").and_then(|s| s.parse::<f32>().ok()),
+        hardiness_zone_min: opt("hardiness_zone_min").and_then(|s| s.parse::<i32>().ok()),
+        hardiness_zone_max: opt("hardiness_zone_max").and_then(|s| s.parse::<i32>().ok()),
+        growth_rate: opt("growth_rate"),
+        stratum: opt("stratum"),
+        habit: opt("habit"),
+        climate_zones: json_list("climate_zones"),
+        life_cycles: json_list("life_cycles"),
+        edibility_rating: opt("edibility_rating").and_then(|s| s.parse::<i32>().ok()),
+        medicinal_rating: opt("medicinal_rating").and_then(|s| s.parse::<i32>().ok()),
+        nitrogen_fixer: flag("nitrogen_fixer"),
+        woody: flag("woody"),
+        sun_tolerances,
+        soil_tolerances,
+    }
 }
 
 #[cfg(test)]

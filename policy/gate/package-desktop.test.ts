@@ -222,13 +222,13 @@ describe('the package-desktop failure states', () => {
     }
     stub('gh', `while [ $# -gt 0 ]; do case "$1" in --dir) out=$2; shift;; --pattern) name=$2; shift;; esac; shift; done
 printf '%s' "$PLANTED_BYTES" > "$out/$name"`)
-    stub('python3', `echo "python3 $*" >> "$STUB_LOG"; [ "$2" = value ] && echo canopi-core-planted.db; exit 0`)
+    stub('python3', `echo "python3 $*" >> "$STUB_LOG"; [ "$3" = catalog-asset-name ] && echo canopi-web-catalog-planted.tar.gz; exit 0`)
     const result = spawnSync('bash', [join(REPO_ROOT, FETCH_DB), 'canopi-core-db', sha256], {
       cwd: dir, encoding: 'utf8',
       env: { ...cleanEnv(), PATH: `${bin}:${process.env['PATH'] ?? ''}`, PLANTED_BYTES: bytes, STUB_LOG: join(dir, 'log'), GITHUB_REPOSITORY: 'o/r' },
     })
     const log = existsSync(join(dir, 'log')) ? readFileSync(join(dir, 'log'), 'utf8') : ''
-    return { ...result, log, placed: existsSync(join(dir, 'desktop/resources/canopi-core.db')) }
+    return { ...result, log, placed: existsSync(join(dir, 'desktop/resources/catalog')) }
   }
 
   // A sha256 the planted DB does not have.
@@ -238,7 +238,7 @@ printf '%s' "$PLANTED_BYTES" > "$out/$name"`)
     const wrong = fetch('the prepared db', SHA)
     expect(wrong.status).toBe(1)
     expect(wrong.stderr).toContain(`Bundled DB checksum changed after preflight: expected ${SHA}, found `)
-    expect(wrong.log).not.toContain('verify-db')
+    expect(wrong.log).not.toContain('unpack-catalog')
     expect(wrong.placed).toBe(false)
     // The step runs before the bundling step, and a failed step stops the action: nothing continues on error.
     const names = [...actionSteps.keys()]
@@ -251,7 +251,7 @@ printf '%s' "$PLANTED_BYTES" > "$out/$name"`)
       { encoding: 'utf8' }).stdout
     const right = fetch('the prepared db', sha)
     expect([right.status, right.stderr]).toEqual([0, ''])
-    expect(right.log).toContain('python3 scripts/species_catalog_contract.py verify-db --profile prepared ')
+    expect(right.log).toContain('python3 -I scripts/web_release.py unpack-catalog --archive ')
     expect(right.placed).toBe(true)
     const empty = fetch('', '')
     expect(empty.status).toBe(1)

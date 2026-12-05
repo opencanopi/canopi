@@ -269,36 +269,35 @@ jobs:
             echo "web_catalog_asset_name=$web_catalog_asset_name"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Download bundled plant DB
+      - name: Download bundled plant catalog
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p preflight
-          echo "Downloading bundled DB '${{ steps.schema.outputs.db_asset_name }}' from release tag '$DB_RELEASE_TAG'"
+          echo "Downloading unified Parquet catalog '${{ steps.schema.outputs.web_catalog_asset_name }}' from release tag '$DB_RELEASE_TAG'"
           gh release download "$DB_RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
-            --pattern "${{ steps.schema.outputs.db_asset_name }}" \
+            --pattern "${{ steps.schema.outputs.web_catalog_asset_name }}" \
             --dir preflight
-          db_path="preflight/${{ steps.schema.outputs.db_asset_name }}"
-          if [[ ! -s "$db_path" ]]; then
-            echo "::error::Bundled DB asset '$db_path' was not downloaded or is empty."
+          catalog_path="preflight/${{ steps.schema.outputs.web_catalog_asset_name }}"
+          if [[ ! -s "$catalog_path" ]]; then
+            echo "::error::Bundled Parquet catalog asset '$catalog_path' was not downloaded or is empty."
             exit 1
           fi
-          echo "Downloaded bundled DB to $db_path"
+          echo "Downloaded bundled Parquet catalog to $catalog_path"
 
       - id: db
-        name: Verify bundled DB schema and checksum
+        name: Verify bundled plant catalog checksum
         shell: bash
         run: |
           set -euo pipefail
-          db_path="preflight/${{ steps.schema.outputs.db_asset_name }}"
-          expected_schema_version="${{ steps.schema.outputs.expected_schema_version }}"
-          python3 scripts/species_catalog_contract.py verify-db --profile prepared "$db_path"
-          echo "Bundled DB schema verified at version: $expected_schema_version"
-          db_sha256="$(sha256sum "$db_path" | awk '{print $1}')"
-          echo "Bundled DB sha256: $db_sha256"
+          catalog_path="preflight/${{ steps.schema.outputs.web_catalog_asset_name }}"
+          python3 -I release-tools/scripts/web_release.py unpack-catalog --root . \
+            --archive "$catalog_path" --output-dir preflight/catalog-check
+          db_sha256="$(sha256sum "$catalog_path" | awk '{print $1}')"
+          echo "Bundled Parquet catalog sha256: $db_sha256"
           echo "db_sha256=$db_sha256" >> "$GITHUB_OUTPUT"
 
       - name: Write preflight summary

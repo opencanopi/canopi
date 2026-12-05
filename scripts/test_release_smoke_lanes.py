@@ -32,7 +32,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         tracked = set(subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split())
         untracked_resources = {source for source in bundle.get("resources", {})
                                if (ROOT / "desktop" / source).resolve().relative_to(ROOT).as_posix() not in tracked}
-        self.assertIn("resources/canopi-core.db", untracked_resources)
+        self.assertIn("resources/catalog", untracked_resources)
         text = (ROOT / ".github/workflows/updater-e2e.yml").read_text()
         overlays = [ast.literal_eval(match) for match in re.findall(r'"bundle": (\{[^\n]*\}),\n', text)]
         self.assertEqual(len(overlays), 2)
