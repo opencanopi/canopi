@@ -349,6 +349,8 @@ class MacosProbeRunTests(unittest.TestCase):
         self.assertLess(renamed, change)
         self.assertLess(change, reopen)
         self.assertLess(reopen, install)
+        self.assertNotIn("Escape", smoke.CHANGE_A_SETTING)
+        self.assertNotIn("300", smoke.OPEN_ABOUT)
 
     def test_a_settings_change_that_finds_no_switch_stops_the_probe_before_the_install(self):
         clean, written, _, _, _ = self.run_probe(no_switch=True)

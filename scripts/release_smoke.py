@@ -398,14 +398,15 @@ OPEN_ABOUT = """if (document.querySelector('[data-about-updates]')) return true;
       await new Promise((settle) => setTimeout(settle, 500));
     }
     document.querySelector('[data-settings-section="about"]')?.click();
-    await new Promise((settle) => setTimeout(settle, 300));
+    await new Promise((settle) => setTimeout(settle, 50));
     [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'About Canopi…')?.click();
-    await new Promise((settle) => setTimeout(settle, 300));
+    await new Promise((settle) => setTimeout(settle, 50));
     return !!document.querySelector('[data-about-updates]')"""
 
 # A settings change the locked store cannot take, so the close has settings to flush: the first enabled device switch
 # in Settings that is not the launch check's own key row (nor its held place), looked for section by section, turned
-# over; its name goes in the report, null when no section has one. Settings opens only when it is not open (the shortcut toggles it).
+# over; its name goes in the report, null when no section has one. Settings stays open so OPEN_ABOUT opens About
+# immediately while the locked-store settings save is still pending for Install and restart.
 CHANGE_A_SETTING = """if (!document.querySelector('[data-settings-section]')) {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: ',', metaKey: true, bubbles: true }));
       await new Promise((settle) => setTimeout(settle, 500));
@@ -421,10 +422,7 @@ CHANGE_A_SETTING = """if (!document.querySelector('[data-settings-section]')) {
     }
     if (!toggle) return null;
     toggle.click();
-    const label = toggle.closest('label')?.textContent?.trim() ?? 'a switch';
-    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
-    (document.activeElement ?? document.body).dispatchEvent(escape);
-    return label"""
+    return toggle.closest('label')?.textContent?.trim() ?? 'a switch'"""
 
 
 def rename(bridge: Bridge, old: object, new: str) -> str:
