@@ -14,6 +14,9 @@ import { APP_ORIGIN, draftsKeptStub } from './storage-persistence'
  */
 const WEB_CATALOG = `${APP_ORIGIN}/assets/catalog/`
 
+/** WebKit's console line when page.reload() cancels an in-flight same-origin .wasm fetch. */
+const WEBKIT_RELOAD_ABORTED_WASM = /^Fetch API cannot load (\S+?\.wasm) due to access control checks\.$/
+
 /** Firefox's whole console line for a cross-origin request that never got an answer; group 1 is the request's URL. */
 const FIREFOX_ABORTED_CORS =
   /^\[JavaScript Error: "Cross-Origin Request Blocked: The Same Origin Policy disallows reading the remote resource at (\S+?)\. \(Reason: CORS request did not succeed\)\. Status code: \(null\)\."\]$/
@@ -47,6 +50,17 @@ function isAllowedConsoleError(
   // text, and only an aborted one passes.
   const blocked = FIREFOX_ABORTED_CORS.exec(text)
   if (blocked && aborted.has(blocked[1]!)) return true
+  // WebKit logs "Fetch API cannot load <url> due to access control checks." when page.reload() cancels an in-flight
+  // same-origin .wasm asset fetch; only same-origin /assets/*.wasm passes.
+  const webkitWasm = WEBKIT_RELOAD_ABORTED_WASM.exec(text)
+  if (webkitWasm) {
+    try {
+      const parsed = new URL(webkitWasm[1]!)
+      if (parsed.origin === APP_ORIGIN && parsed.pathname.startsWith('/assets/')) return true
+    } catch (invalidUrl) {
+      void invalidUrl
+    }
+  }
   // The Web plant catalog's manifest, answered 404 below (WEB_CATALOG). The Place plants card
   // asks for it; "In this Design" still lists the Design's species without it.
   if (

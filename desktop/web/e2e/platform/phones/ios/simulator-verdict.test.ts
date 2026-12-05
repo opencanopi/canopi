@@ -25,6 +25,14 @@ describe('pageFailureVerdict', () => {
     expect(verdict.reason).not.toMatch(/\bshow/)
   })
 
+  it('is ENV when both the direct MapLibre context-loss error and workspace-activation error are logged during a SimMetalHost crash', () => {
+    const direct = 'console.error: MapLibre WebGL context was lost while preparing the shared workspace. Error: MapLibre WebGL context was lost while preparing the shared workspace.'
+    const verdict = pageFailureVerdict([direct, CONTEXT_LOSS], PROBE_8_LOG, SHELL)
+    expect(verdict.kind).toBe('ENV')
+    expect(verdict.reason).toContain('SimMetalHost')
+    expect(pageFailureVerdict([direct, CONTEXT_LOSS], '', SHELL).kind).toBe('APP')
+  })
+
   it('takes the SimMetalHost line alone as the proof and quotes it in the reason', () => {
     const [, metal] = PROBE_8_LOG.split('\n')
     const verdict = pageFailureVerdict([CONTEXT_LOSS], metal ?? '', SHELL)
