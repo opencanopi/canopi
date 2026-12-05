@@ -5,9 +5,17 @@
 // the simulator's own log proves the crash and the app handled it the way a user sees it; anything else is APP.
 // Framework-free, so it is unit tested (simulator-verdict.test.ts, beside it).
 
-/** The only page error the ENV verdict accepts: workspace-activation.ts logging contextLossError's message. */
+/** The page errors the ENV verdict accepts for a single workspace WebGL context loss (MapLibre + workspace-activation). */
 export const CONTEXT_LOSS_ERROR =
   'console.error: Shared workspace map failed: Error: MapLibre WebGL context was lost while preparing the shared workspace.'
+
+const CONTEXT_LOSS_DIRECT_ERROR =
+  'console.error: MapLibre WebGL context was lost while preparing the shared workspace. Error: MapLibre WebGL context was lost while preparing the shared workspace.'
+
+/** True when a recorded page error is one of the two console.error lines emitted for workspace WebGL context loss. */
+export function isContextLossError(error: string): boolean {
+  return error === CONTEXT_LOSS_ERROR || error === CONTEXT_LOSS_DIRECT_ERROR
+}
 
 /**
  * The simulator log line that proves the simulator caused the GPU process crash: MTLSimDriver losing its Metal host.
@@ -90,7 +98,7 @@ const SHELL_PARTS: ReadonlyArray<readonly [keyof DesignShell, string]> = [
 export function pageFailureVerdict(errors: readonly string[], simulatorLog: string, shell: DesignShell): Verdict {
   const listed = `[${errors.join('; ')}]`
   if (errors.length === 0) return { kind: 'APP', reason: 'no page error to explain' }
-  const others = errors.filter((error) => error !== CONTEXT_LOSS_ERROR)
+  const others = errors.filter((error) => !isContextLossError(error))
   if (others.length > 0) return { kind: 'APP', reason: `the page raised errors other than the context loss: ${listed}` }
   const crash = simulatorLog.split('\n').find((line) => SIM_METAL_HOST_LOST.test(line))
   if (crash === undefined) {

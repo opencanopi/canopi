@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { $, browser, expect } from '@wdio/globals'
 import { pollThroughBusy } from './busy-poll'
-import { CONTEXT_LOSS_ERROR, logStart, pageFailureVerdict, simulatorLog, type DesignShell } from './simulator-verdict'
+import { isContextLossError, logStart, pageFailureVerdict, simulatorLog, type DesignShell } from './simulator-verdict'
 import { pollStartScreen } from './start-screen-wait'
 
 const APP_URL = process.env.CANOPI_E2E_APP_URL ?? 'http://localhost:4174/web.html'
@@ -152,7 +152,7 @@ async function waitForDesign(tappedAt: Date): Promise<void> {
   }
   if (outcome.kind === 'answered') throw new Error(`the start screen was still displayed 90 s after New Design: ${await revealState()}`)
   const { errors } = outcome.value
-  if (errors.some((error) => error !== CONTEXT_LOSS_ERROR)) {
+  if (errors.some((error) => !isContextLossError(error))) {
     throw new Error(`APP: New Design was clicked and the page raised errors (file an app bead with them): [${errors.join('; ')}]`)
   }
   if (errors.length > 0) await contextLossVerdict(tappedAt)
