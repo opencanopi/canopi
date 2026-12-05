@@ -165,7 +165,7 @@ class WebCatalogArtifactContractTests(unittest.TestCase):
             "id": "species-1", "slug": "species-1", "canonical_name": "Species one",
             "common_name": None, "normalized_canonical_name": "species one",
             "normalized_common_name": None, "climate_zones": ["Temperate"],
-            "habit": "Tree", "growth_form": None, "life_cycles": ["Perennial"], "browse_score": 100,
+            "habit": "Tree", "growth_form": None, "life_cycles": ["Perennial"], "browse_score": 100, "locale_count": 1,
         })
 
         self.assertIs(species.admit_row(row, path="species[0]"), row)

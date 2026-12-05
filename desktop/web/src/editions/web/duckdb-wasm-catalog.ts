@@ -292,7 +292,8 @@ class DuckDbParquetReducedSpeciesCatalogReader implements ReducedSpeciesCatalogR
     const limit = Math.max(0, request.limit)
     const speciesTable = readParquetSql(this.manifest.assets.species.map((asset) => asset.path))
     const namesTable = localeNamesSql(this.manifest, request.locale)
-    const searchText = admittedSpeciesSearchText(request.text)
+    const raw = admittedSpeciesSearchText(request.text)
+    const searchText: NormalizedSearchText = raw.text ? { text: foldJapaneseKana(raw.text), tokens: raw.tokens.map(foldJapaneseKana) } : raw
     const whereSql = speciesWhereSql({
       searchText,
       filters: request.filters,
@@ -846,7 +847,7 @@ function speciesProjectionSql({
       ${speciesOrderBySql(searchText, sort)}
     `
   }
-  const matchPredicate = nameMatchCondition('normalized_name', searchText)
+  const matchPredicate = `(${nameMatchCondition('normalized_name', searchText)} OR normalized_name LIKE ${quoteLikeContainsPattern(searchText.text)} ESCAPE '\\')`
   const matchedNameTier = activeSearchNameTierSql('normalized_name', searchText)
   return `
     WITH locale_names AS (
@@ -906,17 +907,8 @@ function speciesWhereSql({
 
 function searchPredicateSql(searchText: NormalizedSearchText): string {
   if (!searchText.text) return ''
-  return `
-    (
-       ${nameMatchCondition('s.normalized_canonical_name', searchText)}
-       OR EXISTS (
-         SELECT 1
-         FROM locale_names search_names
-         WHERE search_names.species_id = s.id
-           AND ${nameMatchCondition('search_names.normalized_name', searchText)}
-       )
-    )
-  `
+  const c = quoteSqlString(`%${escapeLikeLiteral(searchText.text)}%`)
+  return `(${nameMatchCondition('s.normalized_canonical_name', searchText)} OR s.normalized_canonical_name LIKE ${c} ESCAPE '\\' OR EXISTS (SELECT 1 FROM locale_names search_names WHERE search_names.species_id = s.id AND (${nameMatchCondition('search_names.normalized_name', searchText)} OR search_names.normalized_name LIKE ${c} ESCAPE '\\')) OR LOWER(COALESCE(s.family, '')) LIKE ${c} ESCAPE '\\' OR LOWER(COALESCE(s.uses, '')) LIKE ${c} ESCAPE '\\')`
 }
 
 function speciesOrderBySql(searchText: NormalizedSearchText, sort: SpeciesSearchRequest['sort']): string {
@@ -924,20 +916,14 @@ function speciesOrderBySql(searchText: NormalizedSearchText, sort: SpeciesSearch
     return 'ORDER BY TRY_CAST(s.browse_score AS INTEGER) IS NULL, TRY_CAST(s.browse_score AS INTEGER) DESC, primary_names.species_id IS NULL, COALESCE(primary_names.common_name, s.canonical_name), s.canonical_name, s.id'
   }
   if (!searchText.text) return 'ORDER BY s.canonical_name, s.id'
-  const pn = 'primary_names.normalized_name'
-  const cn = 's.normalized_canonical_name'
-  const q = quoteSqlString(searchText.text)
-  const wholeWords = searchText.tokens.length === 0 ? 'FALSE' : searchText.tokens.map((t) => `(' ' || COALESCE(${pn}, '') || ' ') LIKE ${quoteSqlString(`% ${t.replace(/[\\%_]/g, (ch) => `\\${ch}`)} %`)} ESCAPE '\\'`).join(' AND ')
-  return `ORDER BY CASE
-      WHEN ${pn} = ${q} THEN 1
-      WHEN ${cn} = ${q} OR ${cn} LIKE ${quoteLikePrefixPattern(searchText.text)} ESCAPE '\\' THEN 2
-      WHEN ${pn} LIKE ${quoteLikePrefixPattern(`${searchText.text} `)} ESCAPE '\\' THEN 3
-      WHEN ${wholeWords} THEN 4
-      WHEN ${allTokenWordStartCondition(pn, searchText)} THEN 5
-      WHEN matched_names.species_id IS NOT NULL THEN 6
-      ELSE 7
-    END, COALESCE(matched_names.match_tier, 2147483647), TRY_CAST(primary_names.display_order AS INTEGER), COALESCE(LENGTH(primary_names.common_name), 2147483647), s.canonical_name, s.id`
+  const pn = 'primary_names.normalized_name', cn = 's.normalized_canonical_name', q = quoteSqlString(searchText.text)
+  const c = quoteSqlString(`%${escapeLikeLiteral(searchText.text)}%`)
+  const wholeWords = searchText.tokens.length === 0 ? 'FALSE' : searchText.tokens.map((t) => `(' ' || COALESCE(${pn}, '') || ' ') LIKE ${quoteSqlString(`% ${escapeLikeLiteral(t)} %`)} ESCAPE '\\'`).join(' AND ')
+  return `ORDER BY CASE WHEN ${pn} = ${q} THEN 1 WHEN ${cn} = ${q} OR ${cn} LIKE ${quoteLikePrefixPattern(searchText.text)} ESCAPE '\\' THEN 2 WHEN ${pn} LIKE ${quoteLikePrefixPattern(`${searchText.text} `)} ESCAPE '\\' THEN 3 WHEN ${wholeWords} THEN 4 WHEN ${allTokenWordStartCondition(pn, searchText)} THEN 5 WHEN matched_names.species_id IS NOT NULL AND matched_names.match_tier <= 2 THEN 6 WHEN ${pn} LIKE ${c} ESCAPE '\\' OR ${cn} LIKE ${c} ESCAPE '\\' OR matched_names.species_id IS NOT NULL THEN 7 ELSE 8 END, COALESCE(TRY_CAST(s.locale_count AS INTEGER), 0) DESC, COALESCE(matched_names.match_tier, 2147483647), TRY_CAST(primary_names.display_order AS INTEGER), COALESCE(LENGTH(primary_names.common_name), 2147483647), s.canonical_name, s.id`
 }
+
+const foldJapaneseKana = (text: string): string => Array.from(text, (ch) => { const cp = ch.codePointAt(0)!; return cp >= 0x30a1 && cp <= 0x30f6 ? String.fromCodePoint(cp - 0x60) : ch }).join('')
+const quoteLikeContainsPattern = (value: string): string => quoteSqlString(`%${escapeLikeLiteral(value)}%`)
 
 function activeSearchNameTierSql(column: string, searchText: NormalizedSearchText): string {
   if (!searchText.text) return '2147483647'

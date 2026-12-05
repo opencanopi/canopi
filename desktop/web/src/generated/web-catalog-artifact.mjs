@@ -5,7 +5,7 @@ const CONTRACT = deepFreeze({
   "assetFormat": "parquet",
   "duckdbReader": "read_parquet",
   "excludedDetailFields": [],
-  "fingerprint": "4402bc98b22b3ea02b8e29304f273b3a714c3e9a728baae7e6f7827abe62e8b7",
+  "fingerprint": "a460509f205c7f865764ade6671cbe3a985f3c21466040e6d7823659bfd8a7e9",
   "generatedBy": "canopi-web-catalog-v1",
   "locales": [
     "en",
@@ -767,6 +767,10 @@ const CONTRACT = deepFreeze({
         {
           "logical_type": "nullable_integer_text",
           "name": "browse_score"
+        },
+        {
+          "logical_type": "integer_text",
+          "name": "locale_count"
         }
       ],
       "filenameIndexWidth": 4,
