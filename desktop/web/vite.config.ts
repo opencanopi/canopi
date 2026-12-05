@@ -115,9 +115,9 @@ export default defineConfig(({ command, mode }) => {
       fs: {
         allow: [
           fileURLToPath(new URL('.', import.meta.url)),
-          // The About dialog's notices view imports the root file `?raw`.
-          notices.NOTICES_PATH,
-          `${notices.NOTICES_PATH}?raw`,
+          // Root notices (`?raw`) and shared `canopi-library` v26 SQL DDL (`?raw`).
+          notices.NOTICES_PATH, `${notices.NOTICES_PATH}?raw`,
+          fileURLToPath(new URL('../../canopi-library', import.meta.url)),
           FORMAT_WASM_DIST,
         ],
       },
