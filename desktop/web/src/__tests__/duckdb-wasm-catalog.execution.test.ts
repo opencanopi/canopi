@@ -241,7 +241,7 @@ describe('DuckDB-WASM Species Catalog executable SQL', () => {
         limit: 10,
         include_total: false,
       }, new Set())
-      expect(midWord.items).toEqual([])
+      expect(midWord.items.map((item) => item.canonical_name)).toEqual(['Malus domestica'])
 
       const wordStart = await reader.searchSpecies({
         text: 'app',
@@ -494,7 +494,7 @@ const SPECIES_VALUES = `(
       'Tree'::VARCHAR,
       'Tree'::VARCHAR,
       '["Perennial"]'::VARCHAR,
-      'Rosaceae'::VARCHAR, 'Malus'::VARCHAR, '12'::VARCHAR, '8'::VARCHAR, '3'::VARCHAR, '8'::VARCHAR, 'Medium'::VARCHAR, 'high'::VARCHAR, '5'::VARCHAR, '2'::VARCHAR, '182'::VARCHAR
+      'Rosaceae'::VARCHAR, 'Malus'::VARCHAR, '12'::VARCHAR, '8'::VARCHAR, '3'::VARCHAR, '8'::VARCHAR, 'Medium'::VARCHAR, 'high'::VARCHAR, '5'::VARCHAR, '2'::VARCHAR, NULL::VARCHAR, '182'::VARCHAR, '2'::VARCHAR
     ),
     (
       'species-apricot'::VARCHAR,
@@ -507,7 +507,7 @@ const SPECIES_VALUES = `(
       'Tree'::VARCHAR,
       'Tree'::VARCHAR,
       '["Perennial"]'::VARCHAR,
-      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR
+      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, '1'::VARCHAR
     ),
     (
       'species-pear'::VARCHAR,
@@ -520,7 +520,7 @@ const SPECIES_VALUES = `(
       'Tree'::VARCHAR,
       'Tree'::VARCHAR,
       '["Perennial"]'::VARCHAR,
-      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR
+      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, '1'::VARCHAR
     ),
     (
       'species-ar-alpha'::VARCHAR,
@@ -533,7 +533,7 @@ const SPECIES_VALUES = `(
       NULL::VARCHAR,
       NULL::VARCHAR,
       '[]'::VARCHAR,
-      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR
+      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, '1'::VARCHAR
     ),
     (
       'species-ar-beta'::VARCHAR,
@@ -546,13 +546,13 @@ const SPECIES_VALUES = `(
       NULL::VARCHAR,
       NULL::VARCHAR,
       '[]'::VARCHAR,
-      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR
+      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, '1'::VARCHAR
     )
   ) AS fixture(
     id, slug, canonical_name, common_name, normalized_canonical_name, normalized_common_name,
     climate_zones, habit, growth_form, life_cycles,
     family, genus, height_max_m, width_max_m, hardiness_zone_min, hardiness_zone_max,
-    growth_rate, stratum, edibility_rating, medicinal_rating, browse_score
+    growth_rate, stratum, edibility_rating, medicinal_rating, uses, browse_score, locale_count
   )
 )`
 

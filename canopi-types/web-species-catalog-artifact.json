@@ -667,6 +667,10 @@
         {
           "name": "browse_score",
           "logical_type": "nullable_integer_text"
+        },
+        {
+          "name": "locale_count",
+          "logical_type": "integer_text"
         }
       ]
     },

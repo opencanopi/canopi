@@ -62,7 +62,7 @@ _SPECIES_BASE_FIELDS = {
     "common_name": "nullable_text", "normalized_canonical_name": "required_text",
     "normalized_common_name": "nullable_text", "climate_zones": "json_text_array",
     "habit": "nullable_text", "growth_form": "nullable_text", "life_cycles": "json_text_array",
-    "uses": "nullable_text", "browse_score": "nullable_integer_text",
+    "uses": "nullable_text", "browse_score": "nullable_integer_text", "locale_count": "integer_text",
 }
 
 PROJECTED_ROW_CAPABILITIES = {
@@ -436,6 +436,7 @@ def write_species_assets(
     for parent in {path.parent for path in output_paths}: parent.mkdir(parents=True, exist_ok=True)
     shards: list[list[dict[str, Any]]] = [[] for _ in range(shard_count)]
     species_columns = table_columns(conn, "species")
+    locale_counts = {str(r["species_id"]): int(r["cnt"]) for r in conn.execute("SELECT species_id, COUNT(DISTINCT language) AS cnt FROM species_common_names GROUP BY species_id")} if table_exists(conn, "species_common_names") else {}
     select_sql = ", ".join(select_expr(species_columns, c.name) for c in source_columns)
     detail_fields = [f for f in table_plan.fields if f.name not in _SPECIES_BASE_FIELDS]
     for row in conn.execute(f"SELECT {select_sql} FROM species ORDER BY canonical_name, id"):
@@ -452,6 +453,7 @@ def write_species_assets(
             "life_cycles": life_cycles_from_flags(row["is_annual"], row["is_biennial"], row["is_perennial"]),
             "uses": json.dumps(uses_list, ensure_ascii=False, separators=(",", ":")) if uses_list else None,
             "browse_score": compute_browse_score(row),
+            "locale_count": locale_counts.get(species_id, 0),
         }
         for field in detail_fields:
             raw_payload[field.name] = coerce_logical_value(row[field.name], field.logical_type)
@@ -494,20 +496,12 @@ def write_name_assets(
             )
             for row in rows:
                 normalized_name = normalize_search_name(row["common_name"] or "")
-                if not normalized_name:
-                    continue
-                payload = table_plan.admit_row(
-                    {
-                        "species_id": row["species_id"],
-                        "language": row["language"],
-                        "common_name": row["common_name"],
-                        "normalized_name": normalized_name,
-                        "is_primary": bool(row["is_primary"]),
-                        "display_order": int(row["display_order"] or 0),
-                    },
-                    path=f"names.{locale}[{len(locale_rows)}]",
-                )
-                locale_rows.append(payload)
+                if locale == "ja": normalized_name = "".join(chr(ord(c) - 0x60) if 0x30A1 <= ord(c) <= 0x30F6 else c for c in normalized_name)
+                if not normalized_name: continue
+                locale_rows.append(table_plan.admit_row({
+                    "species_id": row["species_id"], "language": row["language"], "common_name": row["common_name"],
+                    "normalized_name": normalized_name, "is_primary": bool(row["is_primary"]), "display_order": int(row["display_order"] or 0),
+                }, path=f"names.{locale}[{len(locale_rows)}]"))
         write_simple_parquet(path, list(table_plan.field_names), locale_rows)
         assets[locale] = asset_entry(output_dir, path)
     return assets

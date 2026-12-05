@@ -1096,7 +1096,7 @@ describe('DuckDB-WASM reduced Species Catalog reader', () => {
     expect(searchSql).toContain("WHEN primary_names.normalized_name LIKE 'pomme commune %' ESCAPE '\\' THEN 3")
     expect(searchSql).toContain("WHEN (primary_names.normalized_name LIKE 'pomme%' ESCAPE '\\' OR primary_names.normalized_name LIKE '% pomme%' ESCAPE '\\')")
     expect(searchSql).toContain("AND (primary_names.normalized_name LIKE 'commune%' ESCAPE '\\' OR primary_names.normalized_name LIKE '% commune%' ESCAPE '\\')")
-    expect(searchSql).toContain('WHEN matched_names.species_id IS NOT NULL THEN 6')
+    expect(searchSql).toContain('WHEN matched_names.species_id IS NOT NULL AND matched_names.match_tier <= 2 THEN 6')
     expect(searchSql).toContain('matched_names.match_tier')
     expect(searchSql).toContain('s.normalized_canonical_name')
     expect(searchSql).not.toContain('s.normalized_common_name')
