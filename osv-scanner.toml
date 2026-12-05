@@ -12,6 +12,11 @@ ignoreUntil = 2027-01-31T00:00:00Z
 reason = "W20: glob: Dev-only: an aborted async walk keeps reading directories; glob 9 to 14.0.1 comes through mocha, WebdriverIO (@wdio/config) and Appium (@appium/support pins 13.0.6) on the tools' own trusted patterns; fixed only in glob 14.0.2, which no parent accepts."
 
 [[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "W20: glob: Dev-only: absolute ignore pattern bypassed when root/cwd contains braces; glob 10.5.0 and 13.0.6 come through mocha, WebdriverIO (@wdio/config) and Appium (@appium/support pins 13.0.6) on the test runners' own trusted patterns; fixed only in glob 14.0.6, which no parent accepts."
+
+[[IgnoredVulns]]
 id = "GHSA-c859-jr93-m5j4"
 ignoreUntil = 2027-01-31T00:00:00Z
 reason = "W20: minimatch: Dev-only: minimatch 9.0.9 comes through WebdriverIO (@wdio/config -> glob@10.5.0) on the test runner's own trusted patterns; no patched 9.x version is accepted by @wdio/config."
