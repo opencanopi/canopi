@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
+import rustLibrarySchemaSource from '../../../../../canopi-library/src/repository/schema.rs?raw'
+import sharedV26TablesSql from '../../../../../canopi-library/sql/v26_tables.sql?raw'
+import sharedV26JobDetailTablesSql from '../../../../../canopi-library/sql/v26_job_detail_tables.sql?raw'
 import {
   initV26Catalogue,
   readV26ItemEntries,
@@ -401,6 +404,38 @@ describe('canopi-library v26 SQLite-over-WASM schema & OPFS chunked I/O (2.1.5 S
       vi.doUnmock('@sqlite.org/sqlite-wasm')
       vi.resetModules()
       vi.unstubAllGlobals()
+    }
+  })
+
+  it('loads and executes the exact shared canopi-library v26 SQL files used by Desktop Rust', async () => {
+    expect(rustLibrarySchemaSource).toContain('include_str!("../../sql/v26_tables.sql")')
+    expect(rustLibrarySchemaSource).toContain('include_str!("../../sql/v26_job_detail_tables.sql")')
+    expect(sharedV26TablesSql).toContain('CREATE TABLE IF NOT EXISTS library_items')
+    expect(sharedV26JobDetailTablesSql).toContain('CREATE INDEX IF NOT EXISTS idx_analysis_job_details_definition')
+
+    const sqlite3 = await sqlite3InitModule()
+    const db = new sqlite3.oo1.DB(':memory:', 'ct') as unknown as SqliteDbLike
+    try {
+      initV26Catalogue(db)
+      const objects = db.exec(
+        "SELECT type, name FROM sqlite_master WHERE type IN ('table', 'index') AND name NOT LIKE 'sqlite_%' ORDER BY type, name;",
+        { rowMode: 'array', returnValue: 'resultRows' },
+      ) as [string, string][]
+      expect(objects).toEqual([
+        ['index', 'idx_analysis_job_details_definition'],
+        ['table', 'library_analysis_definitions'],
+        ['table', 'library_analysis_details'],
+        ['table', 'library_analysis_job_details'],
+        ['table', 'library_external_details'],
+        ['table', 'library_import_job_details'],
+        ['table', 'library_items'],
+        ['table', 'library_jobs'],
+        ['table', 'library_source_details'],
+        ['table', 'lidar_catalogue_meta'],
+        ['table', 'web_library_item_summaries'],
+      ])
+    } finally {
+      db.close?.()
     }
   })
 })

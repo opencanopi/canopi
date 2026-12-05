@@ -18,104 +18,16 @@ pub const CATALOGUE_VERSION_V26: i32 = 26;
 /// On-disk catalogue filename kept across v25 -> v26 (`2.1-M474`).
 pub const CATALOGUE_FILENAME: &str = "lidar-library.sqlite";
 
-/// Static DDL for catalogue v26 tables.
+/// Static DDL for catalogue v26 tables (single-source SQL shared with Web Edition).
 ///
 /// The CHECK literals match `LibraryItemKind::ALL`, `Lineage::ALL`,
 /// `LibraryJobState::ALL`, and `LibraryJobOutcome::ALL`; unit tests hold every
 /// literal in this DDL equal to its enum's `ALL`.
-pub const V26_TABLES_DDL: &str = r#"
-CREATE TABLE IF NOT EXISTS lidar_catalogue_meta (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-);
+pub const V26_TABLES_DDL: &str = include_str!("../../sql/v26_tables.sql");
 
-CREATE TABLE IF NOT EXISTS library_items (
-    id TEXT PRIMARY KEY,
-    kind TEXT NOT NULL CHECK (kind IN ('raster', 'vector')),
-    lineage_tag TEXT NOT NULL CHECK (lineage_tag IN ('source', 'analysis', 'external')),
-    name TEXT NOT NULL,
-    name_key TEXT NOT NULL UNIQUE
-);
-
-CREATE TABLE IF NOT EXISTS library_jobs (
-    id TEXT PRIMARY KEY,
-    item_id TEXT REFERENCES library_items(id),
-    state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'settling', 'settled')),
-    outcome TEXT CHECK (outcome IN ('succeeded', 'failed', 'cancelled', 'interrupted')),
-    failure TEXT,
-    operation_id TEXT NOT NULL,
-    CHECK ((state = 'settled') = (outcome IS NOT NULL)),
-    CHECK ((outcome IS 'failed') = (failure IS NOT NULL)),
-    CHECK (failure IS NULL OR json_valid(failure))
-);
-
-CREATE TABLE IF NOT EXISTS library_source_details (
-    item_id TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
-    quantity TEXT NOT NULL,
-    units TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS library_analysis_definitions (
-    id TEXT PRIMARY KEY,
-    analysis_id TEXT NOT NULL,
-    parameters_json TEXT NOT NULL,
-    outputs_json TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS library_analysis_details (
-    item_id TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
-    definition_id TEXT NOT NULL REFERENCES library_analysis_definitions(id),
-    output_key TEXT NOT NULL,
-    quantity TEXT NOT NULL,
-    units TEXT NOT NULL,
-    custom_name TEXT,
-    created_at TEXT NOT NULL,
-    UNIQUE (definition_id, output_key)
-);
-
-CREATE TABLE IF NOT EXISTS library_external_details (
-    item_id TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
-    tool TEXT NOT NULL,
-    date TEXT,
-    notes TEXT,
-    links_json TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-"#;
-
-/// Detail tables for import and analysis jobs backing `library_jobs` in v26.
-pub const V26_JOB_DETAIL_TABLES_DDL: &str = r#"
-CREATE TABLE IF NOT EXISTS library_import_job_details (
-    job_id TEXT PRIMARY KEY REFERENCES library_jobs(id) ON DELETE CASCADE,
-    layer_id TEXT NOT NULL REFERENCES library_items(id),
-    state TEXT NOT NULL,
-    message TEXT,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL,
-    progress_phase TEXT,
-    progress_percent INTEGER
-        CHECK (progress_percent IS NULL OR progress_percent BETWEEN 0 AND 100),
-    request_json TEXT
-);
-
-CREATE TABLE IF NOT EXISTS library_analysis_job_details (
-    job_id TEXT PRIMARY KEY REFERENCES library_jobs(id) ON DELETE CASCADE,
-    definition_id TEXT NOT NULL REFERENCES library_analysis_definitions(id),
-    state TEXT NOT NULL,
-    message TEXT,
-    recipe_version INTEGER NOT NULL,
-    input_generations_json TEXT NOT NULL,
-    tool_provenance TEXT,
-    created_at TEXT NOT NULL,
-    finished_at TEXT,
-    updated_at TEXT NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_analysis_job_details_definition
-    ON library_analysis_job_details(definition_id, created_at);
-"#;
+/// Detail tables for import and analysis jobs backing `library_jobs` in v26
+/// (single-source SQL shared with Web Edition).
+pub const V26_JOB_DETAIL_TABLES_DDL: &str = include_str!("../../sql/v26_job_detail_tables.sql");
 
 /// Creates a fresh v26 catalogue schema and records `schema_version = '26'`.
 pub fn create_v26_schema(connection: &Connection) -> Result<(), LibraryFailure> {
@@ -188,6 +100,56 @@ mod tests {
         assert!(
             V26_TABLES_DDL.contains(&outcome_in),
             "missing outcome CHECK: {outcome_in}"
+        );
+    }
+
+    #[test]
+    fn shared_v26_sql_executes_and_creates_all_canonical_tables_and_indexes() {
+        let conn = Connection::open_in_memory().expect("open in-memory sqlite");
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("enable foreign keys");
+        conn.execute_batch(V26_TABLES_DDL)
+            .expect("execute shared v26_tables.sql");
+        conn.execute_batch(V26_JOB_DETAIL_TABLES_DDL)
+            .expect("execute shared v26_job_detail_tables.sql");
+
+        let mut stmt = conn
+            .prepare(
+                "SELECT type, name FROM sqlite_master WHERE type IN ('table', 'index') AND name NOT LIKE 'sqlite_%' ORDER BY type, name",
+            )
+            .expect("prepare sqlite_master query");
+        let objects: Vec<(String, String)> = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("query sqlite_master")
+            .map(|r| r.expect("row"))
+            .collect();
+
+        assert_eq!(
+            objects,
+            vec![
+                (
+                    "index".to_string(),
+                    "idx_analysis_job_details_definition".to_string()
+                ),
+                (
+                    "table".to_string(),
+                    "library_analysis_definitions".to_string()
+                ),
+                ("table".to_string(), "library_analysis_details".to_string()),
+                (
+                    "table".to_string(),
+                    "library_analysis_job_details".to_string()
+                ),
+                ("table".to_string(), "library_external_details".to_string()),
+                (
+                    "table".to_string(),
+                    "library_import_job_details".to_string()
+                ),
+                ("table".to_string(), "library_items".to_string()),
+                ("table".to_string(), "library_jobs".to_string()),
+                ("table".to_string(), "library_source_details".to_string()),
+                ("table".to_string(), "lidar_catalogue_meta".to_string()),
+            ]
         );
     }
 }
