@@ -112,11 +112,10 @@
     {
       "id": "adr-0025-to-be-created-by-phase",
       "doc": "docs/adr/0025-failure-model-and-native-scheduling.md",
-      "quote": "`native_call_contract` (to be created by Phase 3 N1, with its shared fixtures), a Rust suite on",
+      "quote": "`native_call_contract` (built in Phase N1, with its shared fixtures), a Rust suite on",
       "state": {
-        "planned": {
-          "phase": "N1",
-          "bead": "canopi-f47t.52.58"
+        "exists": {
+          "check": "canopi-support/tests/native_call_contract.rs"
         }
       }
     },

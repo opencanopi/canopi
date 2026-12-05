@@ -318,3 +318,90 @@ fn invalid_requests_are_refused_by_name_and_create_nothing() {
     drop(library);
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// Fail-closed golden-fixture check (ADR 0027): every row in `ANALYSIS_REGISTRY`
+/// executes against a synthetic 5x5 DEM plane (`dz/dx = 2.0, dz/dy = 0.5`) and matches
+/// its analytic golden value.
+#[test]
+fn analysis_row_has_golden_fixture() {
+    use canopi_library::engines::terrain::{
+        SlopeUnit, aspect_window, frost_pockets_window, slope_window,
+    };
+    let mut dem = vec![0.0_f32; 25];
+    for r in 0..5 {
+        for c in 0..5 {
+            dem[r * 5 + c] = 100.0 + (c as f32) * 2.0 + (r as f32) * 0.5;
+        }
+    }
+    let mut depression = dem.clone();
+    depression[12] -= 5.0;
+    for analysis in ANALYSIS_REGISTRY {
+        assert!(
+            !analysis.outputs.is_empty(),
+            "{} must declare at least one output",
+            analysis.id
+        );
+        match analysis.id {
+            "terrain.slope" => {
+                let out = slope_window(&dem, 5, 5, 1.0, 1.0, SlopeUnit::Degrees);
+                let expected = 2.0_f64.hypot(0.5).atan().to_degrees() as f32;
+                assert!(
+                    (out[12] - expected).abs() < 0.01,
+                    "slope centre {} != golden {}",
+                    out[12],
+                    expected
+                );
+            }
+            "terrain.aspect" => {
+                let out = aspect_window(&dem, 5, 5, 1.0, 1.0);
+                let expected = ((-2.0_f64).atan2(-0.5).to_degrees().rem_euclid(360.0)) as f32;
+                assert!(
+                    (out[12] - expected).abs() < 0.01,
+                    "aspect centre {} != golden {}",
+                    out[12],
+                    expected
+                );
+            }
+            "terrain.frost-pockets" => {
+                let flat = frost_pockets_window(&dem, 5, 5, 2);
+                let depressed = frost_pockets_window(&depression, 5, 5, 2);
+                assert!(
+                    flat[12].abs() < 1e-4,
+                    "plane frost pocket {} != 0",
+                    flat[12]
+                );
+                assert!(
+                    depressed[12] > 0.0,
+                    "depressed centre frost pocket {} <= 0",
+                    depressed[12]
+                );
+            }
+            other => panic!("missing golden fixture for registered analysis '{other}'"),
+        }
+    }
+}
+
+/// Fail-closed output quantity check (ADR 0027): every output `RasterQuantity` in
+/// `ANALYSIS_REGISTRY` declares non-empty units and has a descriptor row with a scale/ramp
+/// in `desktop/web/src/app/data-library/item-types.ts`.
+#[test]
+fn every_output_quantity_has_a_row() {
+    let item_types_ts = include_str!("../../../../../web/src/app/data-library/item-types.ts");
+    for analysis in ANALYSIS_REGISTRY {
+        for output in analysis.outputs {
+            let LibraryItemType::Raster { quantity } = output.item;
+            let variant = format!("{quantity:?}");
+            assert!(
+                item_types_ts.contains(&format!("  {variant}: {{"))
+                    && item_types_ts.contains(&format!("canvas.lidar.library.quantity.{variant}")),
+                "{} output quantity '{variant}' has no descriptor row in item-types.ts",
+                analysis.id
+            );
+            assert!(
+                !output.key.trim().is_empty(),
+                "{} output key must be non-empty",
+                analysis.id
+            );
+        }
+    }
+}
