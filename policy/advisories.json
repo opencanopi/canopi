@@ -85,6 +85,13 @@
       "reason": "Dev-only: ws 8.22.0 is a bundled dependency of appium-xcuitest-driver 12.22.7 in desktop/web/e2e/platform/phones/ios/appium/package-lock.json (iOS simulator test runner) and cannot be overridden by npm.",
       "until": "2027-01-31",
       "upstream": "W20"
+    },
+    {
+      "id": "GHSA-c6wh-w8c3-cv3g",
+      "package": "glob",
+      "reason": "Dev-only: absolute ignore pattern bypassed when root/cwd contains braces; glob 10.5.0 and 13.0.6 come through mocha, WebdriverIO (@wdio/config) and Appium (@appium/support pins 13.0.6) on the test runners' own trusted patterns; fixed only in glob 14.0.6, which no parent accepts.",
+      "until": "2027-01-31",
+      "upstream": "W20"
     }
   ]
 }
