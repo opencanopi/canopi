@@ -144,6 +144,7 @@ export function bootWebEdition(): () => void {
   const webDataLibrary = createBrowserDataLibraryPort({
     useOpfs: true,
     createTerrainWorker: () => new Worker(new URL('./library-terrain.worker.ts', import.meta.url), { type: 'module' }),
+    createOpfsWorker: () => new Worker(new URL('./library-opfs.worker.ts', import.meta.url), { type: 'module' }),
   });
   const disposeAppLifetime = installAppLifetime({
     failureStorage: "device",

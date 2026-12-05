@@ -59,17 +59,29 @@ export interface OpfsLibraryStorage {
   readIndex<T>(): Promise<T | null>
   writeIndex(value: unknown): Promise<void>
   writeItemBytes(itemId: string, bytes: Uint8Array): Promise<void>
+  writeItemStream(itemId: string, chunks: AsyncIterable<Uint8Array> | Iterable<Uint8Array>): Promise<number>
   readItemBytes(itemId: string): Promise<Uint8Array | null>
+  readItemRange(itemId: string, offset: number, length: number): Promise<Uint8Array | null>
   deleteItemBytes(itemId: string): Promise<void>
   sweepUnclaimed(claimedIds: ReadonlySet<string>): Promise<string[]>
   attachBfcacheHandlers(target?: Pick<Window, 'addEventListener' | 'removeEventListener'>): () => void
   readonly isLockHeld: boolean
 }
 
+interface WorkerRpcLike {
+  postMessage(message: unknown, transfer?: Transferable[]): void
+  addEventListener(type: 'message', listener: (event: MessageEvent) => void): void
+  addEventListener(type: 'error', listener: (event: Event) => void): void
+  removeEventListener(type: 'message', listener: (event: MessageEvent) => void): void
+  removeEventListener(type: 'error', listener: (event: Event) => void): void
+  terminate(): void
+}
+
 export function createOpfsLibraryStorage(options?: {
   readonly getRoot?: () => Promise<OpfsDirectoryHandleLike>
   readonly locks?: WebLocksLike | null
   readonly onLockLost?: () => void
+  readonly createOpfsWorker?: () => WorkerRpcLike
 }): OpfsLibraryStorage {
   const getRoot = options?.getRoot ?? (async () => {
     const storage = typeof navigator !== 'undefined' ? navigator.storage : undefined
@@ -98,6 +110,37 @@ export function createOpfsLibraryStorage(options?: {
 
   let releaseHeldLock: (() => void) | null = null
   let lockHeld = false
+  let opfsWorker: WorkerRpcLike | null = null
+  let nextRpcId = 1
+
+  function callWorker<T>(payload: Record<string, unknown>, transfer?: Transferable[]): Promise<T> {
+    if (!opfsWorker && options?.createOpfsWorker) {
+      opfsWorker = options.createOpfsWorker()
+    }
+    const worker = opfsWorker
+    if (!worker) throw makeWebLibraryError('library_storage_unavailable', 'OPFS SQLite worker is not configured.', { user_may_retry: false })
+    const id = nextRpcId++
+    return new Promise<T>((resolve, reject) => {
+      const cleanup = () => {
+        worker.removeEventListener('message', onMessage)
+        worker.removeEventListener('error', onError)
+      }
+      const onMessage = (event: MessageEvent<{ id?: number; ok?: boolean; result?: T; error?: string }>) => {
+        if (event.data?.id !== id) return
+        cleanup()
+        if (event.data.ok) resolve(event.data.result as T)
+        else reject(new Error(event.data.error ?? 'OPFS SQLite worker error'))
+      }
+      const onError = (event: Event) => {
+        cleanup()
+        const msg = (event as { message?: string }).message
+        reject(new Error(msg ? `OPFS SQLite worker crashed: ${msg}` : 'OPFS SQLite worker crashed.'))
+      }
+      worker.addEventListener('message', onMessage)
+      worker.addEventListener('error', onError)
+      worker.postMessage({ id, ...payload }, transfer)
+    })
+  }
 
   async function ensureDirs(): Promise<{ root: OpfsDirectoryHandleLike; items: OpfsDirectoryHandleLike }> {
     const opfs = await getRoot()
@@ -165,13 +208,22 @@ export function createOpfsLibraryStorage(options?: {
     })
   }
 
-  function releaseLock(): void {
+  function releaseWebLockOnly(): void {
     if (releaseHeldLock) {
       const fn = releaseHeldLock
       releaseHeldLock = null
       fn()
     } else {
       lockHeld = false
+    }
+  }
+
+  function releaseLock(): void {
+    releaseWebLockOnly()
+    if (opfsWorker) {
+      const worker = opfsWorker
+      opfsWorker = null
+      worker.terminate()
     }
   }
 
@@ -184,6 +236,9 @@ export function createOpfsLibraryStorage(options?: {
     releaseLock,
 
     async readIndex<T>(): Promise<T | null> {
+      if (options?.createOpfsWorker) {
+        return callWorker<T | null>({ op: 'readIndex' })
+      }
       const { root } = await ensureDirs()
       try {
         const handle = await root.getFileHandle(INDEX_FILE, { create: false })
@@ -197,6 +252,10 @@ export function createOpfsLibraryStorage(options?: {
 
     async writeIndex(value: unknown): Promise<void> {
       assertWriteLock()
+      if (options?.createOpfsWorker) {
+        await callWorker({ op: 'writeIndex', value })
+        return
+      }
       const { root } = await ensureDirs()
       try {
         const handle = await root.getFileHandle(INDEX_FILE, { create: true })
@@ -213,6 +272,11 @@ export function createOpfsLibraryStorage(options?: {
 
     async writeItemBytes(itemId: string, bytes: Uint8Array): Promise<void> {
       assertWriteLock()
+      if (options?.createOpfsWorker) {
+        const copy = new Uint8Array(bytes)
+        await callWorker({ op: 'writeItemChunk', itemId, offset: 0, chunk: copy, truncate: true }, [copy.buffer])
+        return
+      }
       const { items } = await ensureDirs()
       try {
         const handle = await items.getFileHandle(`${itemId}.bin`, { create: true })
@@ -227,7 +291,47 @@ export function createOpfsLibraryStorage(options?: {
       }
     },
 
+    async writeItemStream(
+      itemId: string,
+      chunks: AsyncIterable<Uint8Array> | Iterable<Uint8Array>,
+    ): Promise<number> {
+      assertWriteLock()
+      if (options?.createOpfsWorker) {
+        let offset = 0
+        for await (const chunk of chunks) {
+          const copy = new Uint8Array(chunk)
+          await callWorker(
+            { op: 'writeItemChunk', itemId, offset, chunk: copy, truncate: offset === 0 },
+            [copy.buffer],
+          )
+          offset += copy.byteLength
+        }
+        return offset
+      }
+      const parts: Uint8Array[] = []
+      let total = 0
+      for await (const chunk of chunks) {
+        parts.push(chunk)
+        total += chunk.byteLength
+      }
+      const merged = new Uint8Array(total)
+      let pos = 0
+      for (const part of parts) {
+        merged.set(part, pos)
+        pos += part.byteLength
+      }
+      const { items } = await ensureDirs()
+      const handle = await items.getFileHandle(`${itemId}.bin`, { create: true })
+      const writable = await handle.createWritable()
+      await writable.write(merged)
+      await writable.close()
+      return total
+    },
+
     async readItemBytes(itemId: string): Promise<Uint8Array | null> {
+      if (options?.createOpfsWorker) {
+        return callWorker<Uint8Array | null>({ op: 'readItemBytes', itemId })
+      }
       const { items } = await ensureDirs()
       try {
         const handle = await items.getFileHandle(`${itemId}.bin`, { create: false })
@@ -238,8 +342,29 @@ export function createOpfsLibraryStorage(options?: {
       }
     },
 
+    async readItemRange(itemId: string, offset: number, length: number): Promise<Uint8Array | null> {
+      if (options?.createOpfsWorker) {
+        return callWorker<Uint8Array | null>({ op: 'readItemRange', itemId, offset, length })
+      }
+      const { items } = await ensureDirs()
+      try {
+        const handle = await items.getFileHandle(`${itemId}.bin`, { create: false })
+        const file = await handle.getFile()
+        const end = Math.min(file.size, offset + length)
+        if (offset >= file.size) return new Uint8Array(0)
+        return new Uint8Array(await file.slice(offset, end).arrayBuffer())
+      } catch (missingItem) {
+        void missingItem
+        return null
+      }
+    },
+
     async deleteItemBytes(itemId: string): Promise<void> {
       assertWriteLock()
+      if (options?.createOpfsWorker) {
+        await callWorker({ op: 'deleteItemBytes', itemId })
+        return
+      }
       const { items } = await ensureDirs()
       try {
         await items.removeEntry(`${itemId}.bin`)
@@ -250,6 +375,9 @@ export function createOpfsLibraryStorage(options?: {
 
     async sweepUnclaimed(claimedIds: ReadonlySet<string>): Promise<string[]> {
       assertWriteLock()
+      if (options?.createOpfsWorker) {
+        return callWorker<string[]>({ op: 'sweepUnclaimed', claimedIds: [...claimedIds] })
+      }
       const { items } = await ensureDirs()
       const swept: string[] = []
       for await (const name of items.keys()) {
@@ -267,7 +395,10 @@ export function createOpfsLibraryStorage(options?: {
       const win = target ?? (typeof window !== 'undefined' ? window : undefined)
       if (!win) return () => {}
       const onPageHide = (): void => {
-        releaseLock()
+        if (opfsWorker) {
+          void callWorker({ op: 'close' }).catch(() => {})
+        }
+        releaseWebLockOnly()
       }
       const onPageShow = (event: Event): void => {
         if ((event as PageTransitionEvent).persisted) {

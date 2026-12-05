@@ -93,7 +93,10 @@ function resolveStorageAndRunner(
     ? createWebTerrainEngineRunner({ backend: resolvedTerrainBackend, onJobStart, onJobFinish })
     : null
   const storage = options?.storage ?? (options?.useOpfs
-    ? (terrainRunner ? createOpfsLibraryStorage({ onLockLost: terrainRunner.interruptAllRunning }) : createOpfsLibraryStorage())
+    ? createOpfsLibraryStorage({
+        ...(terrainRunner ? { onLockLost: terrainRunner.interruptAllRunning } : {}),
+        ...(options.createOpfsWorker ? { createOpfsWorker: options.createOpfsWorker } : {}),
+      })
     : undefined)
   return { workerBackend, terrainRunner, storage }
 }
@@ -108,6 +111,7 @@ export function createBrowserDataLibraryPort(options?: {
   readonly displayLeases?: DisplayLeaseManager
   readonly terrainBackend?: Parameters<typeof createWebTerrainEngineRunner>[0]['backend']
   readonly createTerrainWorker?: Parameters<typeof createWasmTerrainWorkerBackend>[0]
+  readonly createOpfsWorker?: () => Worker
 }): BrowserDataLibraryPort {
   let effectiveMaxImportBytes = options?.maxImportBytes ?? DEFAULT_WEB_LIBRARY_MAX_IMPORT_BYTES
   const hasExplicitMaxImportBytes = options?.maxImportBytes !== undefined

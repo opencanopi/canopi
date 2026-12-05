@@ -529,6 +529,11 @@
       "tolerance": 0.05,
       "bead": "canopi-capt2s2c"
     },
+    "web chunk: library-opfs.worker": {
+      "ceiling": 240000,
+      "tolerance": 0.05,
+      "bead": "canopi-215sqliteopfs"
+    },
     "web chunk: lzw": {
       "ceiling": 4000,
       "tolerance": 0.05,
@@ -554,6 +559,16 @@
       "tolerance": 0.05,
       "bead": "canopi-capt2s2c"
     },
+    "web chunk: sqlite3-opfs-async-proxy": {
+      "ceiling": 40000,
+      "tolerance": 0.05,
+      "bead": "canopi-215sqliteopfs"
+    },
+    "web chunk: sqlite3-worker1": {
+      "ceiling": 230000,
+      "tolerance": 0.05,
+      "bead": "canopi-215sqliteopfs"
+    },
     "web chunk: webimage": {
       "ceiling": 3000,
       "tolerance": 0.05,
@@ -578,6 +593,11 @@
       "ceiling": 150000,
       "tolerance": 0.05,
       "bead": "canopi-capt2s2c"
+    },
+    "web wasm: sqlite3": {
+      "ceiling": 920000,
+      "tolerance": 0.05,
+      "bead": "canopi-215sqliteopfs"
     },
     "web wasm: whitebox_wasm_bg": {
       "ceiling": 4700000,
