@@ -467,6 +467,7 @@ dependencies = [
  "canopi-support",
  "canopi-types",
  "ed25519-dalek",
+ "flate2",
  "libc",
  "proj4rs",
  "proptest",
