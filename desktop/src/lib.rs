@@ -45,8 +45,6 @@ const APP_RUN_OP: &str = canopi_types::failure::ops::APP_RUN;
 fn resolve_plant_db_path<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> Option<std::path::PathBuf> {
-    // Tauri resource resolution uses the same relative path as
-    // `tauri.conf.json > bundle > resources`, which keeps the `resources/` prefix.
     db::plant_catalog_connection::plant_db_path(
         app.path()
             .resolve(PLANT_DB_BUNDLED_PATH, tauri::path::BaseDirectory::Resource)
@@ -234,11 +232,14 @@ pub fn run() {
             app.manage(image_cache);
             tracing::info!("Image cache initialized");
 
-            // Plant DB (read-only, bundled resource)
-            let plant_db_path = resolve_plant_db_path(app.handle());
-
-            let plant_db = match plant_db_path {
-                Some(path) => {
+            let plant_db = if let Some(dir) = app
+                .path()
+                .resolve("resources/catalog", tauri::path::BaseDirectory::Resource)
+                .ok()
+                .filter(|p| p.join("species").is_dir())
+            {
+                services::species_parquet_adapter::open_parquet_plant_db(&dir)
+            } else if let Some(path) = resolve_plant_db_path(app.handle()) {
                     match Connection::open_with_flags(
                         &path,
                         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -265,14 +266,12 @@ pub fn run() {
                             db::PlantDb::corrupt()
                         }
                     }
-                }
-                None => {
+            } else {
                     db::log_plant_db_unavailable(
                         PlantCatalogCause::Missing,
                         "the plant DB was not found; run scripts/prepare-db.py first",
                     );
                     db::PlantDb::missing()
-                }
             };
             let plant_db_status = plant_db.status();
             app.manage(plant_db);

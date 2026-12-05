@@ -74,8 +74,8 @@ Linux deps: GTK/WebKitGTK, librsvg, patchelf (never `libappindicator3-dev`).
 
 ## Bundled plant DB
 
-- `CANOPI_SKIP_BUNDLED_DB=1` (read by `desktop/build.rs`) drops the DB from the bundle so the crate builds without `desktop/resources/canopi-core.db`. Only debug builds fall back to the repository DB (`lib.rs`).
-- Release builds derive an immutable asset name, download it from the `canopi-core-db` tag and verify the prepared profile before packaging.
+- `CANOPI_SKIP_BUNDLED_DB=1` (read by `desktop/build.rs`) drops `resources/catalog` from the bundle so the crate builds without the unpacked unified Parquet catalog (`desktop/resources/catalog/`). Only debug builds fall back to a local SQLite DB (`lib.rs`).
+- Release builds derive the immutable Parquet catalog archive name (`scripts/web_release.py catalog-asset-name`), download it from the `canopi-core-db` tag, verify its sha256, and unpack it into `desktop/resources/catalog/` before packaging.
 - Publish: `scripts/publish-db-release.sh` prepares the DB and the Web catalog from the pinned export and uploads each under its identity name with a `.sha256`, never over one. A catalog change publishes its asset before same-repository PR packaging can pass ([species catalog](species-catalog.md)).
 
 ## Release workflow

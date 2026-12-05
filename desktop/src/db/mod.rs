@@ -37,6 +37,7 @@ enum PlantDbState {
         connection: Arc<Mutex<Connection>>,
         interrupt: Arc<InterruptHandle>,
     },
+    Parquet(Arc<dyn std::any::Any + Send + Sync>),
     Missing,
     Corrupt,
 }
@@ -57,6 +58,17 @@ impl PlantDb {
         })
     }
 
+    pub fn available_parquet(handle: Arc<dyn std::any::Any + Send + Sync>) -> Self {
+        Self(PlantDbState::Parquet(handle))
+    }
+
+    pub fn parquet_any(&self) -> Option<&Arc<dyn std::any::Any + Send + Sync>> {
+        match &self.0 {
+            PlantDbState::Parquet(handle) => Some(handle),
+            _ => None,
+        }
+    }
+
     pub fn missing() -> Self {
         Self(PlantDbState::Missing)
     }
@@ -67,7 +79,7 @@ impl PlantDb {
 
     pub fn status(&self) -> PlantDbStatus {
         match &self.0 {
-            PlantDbState::Available { .. } => PlantDbStatus::Available,
+            PlantDbState::Available { .. } | PlantDbState::Parquet(_) => PlantDbStatus::Available,
             PlantDbState::Missing => PlantDbStatus::Missing,
             PlantDbState::Corrupt => PlantDbStatus::Corrupt,
         }
@@ -76,7 +88,7 @@ impl PlantDb {
     pub fn interrupt_handle(&self) -> Option<Arc<InterruptHandle>> {
         match &self.0 {
             PlantDbState::Available { interrupt, .. } => Some(Arc::clone(interrupt)),
-            PlantDbState::Missing | PlantDbState::Corrupt => None,
+            PlantDbState::Parquet(_) | PlantDbState::Missing | PlantDbState::Corrupt => None,
         }
     }
 }
@@ -251,6 +263,7 @@ pub(crate) fn require_plant_db(plant_db: &PlantDb) -> Result<PlantDbConnectionGu
         PlantDbState::Available { connection, .. } => {
             Ok(PlantDbConnectionGuard(acquire(connection, "PlantDb")))
         }
+        PlantDbState::Parquet(_) => Err("Plant database is backed by Parquet catalog".to_owned()),
         PlantDbState::Missing => Err(plant_db_unavailable_error(PlantDbStatus::Missing)),
         PlantDbState::Corrupt => Err(plant_db_unavailable_error(PlantDbStatus::Corrupt)),
     }

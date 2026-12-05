@@ -11,6 +11,7 @@ use std::sync::{
 
 use crate::db::{self, PlantDb, UserDb};
 use crate::services::species_catalog_read::SpeciesCatalogRead;
+use crate::services::species_parquet_adapter::parquet_handle;
 
 const SPECIES_SEARCH_CANCELLED: &str =
     "Species search cancelled because a newer query superseded it";
@@ -281,15 +282,13 @@ pub fn search_species(
     user_db: &UserDb,
     request: SpeciesSearchRequest,
 ) -> Result<PaginatedResult<SpeciesListItem>, String> {
-    let mut result = {
+    let mut result = if let Some(pq) = parquet_handle(plant_db) {
+        pq.search_species(&request, &std::collections::HashSet::new())
+    } else {
         let conn = db::require_plant_db(plant_db)?;
         SpeciesCatalogRead::new(&conn).search(request)?
     };
-
-    {
-        hydrate_favorite_flags(user_db, &mut result.items)?;
-    }
-
+    hydrate_favorite_flags(user_db, &mut result.items)?;
     Ok(result)
 }
 
@@ -395,10 +394,14 @@ pub fn get_species_detail(
     canonical_name: String,
     locale: String,
 ) -> Result<SpeciesDetail, String> {
-    let detail = {
-        let conn = db::require_plant_db(plant_db)?;
-        SpeciesCatalogRead::new(&conn).detail_for_canonical_name(&canonical_name, &locale)?
-    };
+    let detail =
+        if let Some(pq) = crate::services::species_parquet_adapter::parquet_handle(plant_db) {
+            pq.detail_by_canonical_name(&canonical_name, &locale)?
+                .ok_or_else(|| format!("Species not found: {canonical_name}"))?
+        } else {
+            let conn = db::require_plant_db(plant_db)?;
+            SpeciesCatalogRead::new(&conn).detail_for_canonical_name(&canonical_name, &locale)?
+        };
 
     record_recently_viewed(user_db, &canonical_name);
     Ok(detail)
@@ -445,6 +448,13 @@ pub(crate) fn project_personal_species_list_items(
         return Ok(Vec::new());
     }
 
+    if let Some(pq) = parquet_handle(plant_db) {
+        return Ok(pq.list_items_for_canonical_names(
+            &names,
+            &locale,
+            &std::collections::HashSet::new(),
+        ));
+    }
     let conn = db::require_plant_db(plant_db)?;
     SpeciesCatalogRead::new(&conn).list_items_for_canonical_names(&names, &locale)
 }

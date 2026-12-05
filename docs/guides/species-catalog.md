@@ -43,7 +43,7 @@ Boundaries of the plant catalog: storage contract, Desktop SQLite plant DB, sear
 - Do not hand-edit `schema_contract_generated.rs`, generated filter catalogs or Parquet shards, or add a parallel locale list (locale columns derive from the supporting-table shape).
 - Do not hard-code filter rows, chips or Web filters.
 - Do not revive Site Adaptation.
-- Do not commit `desktop/web/catalog-input/` or `desktop/resources/canopi-core.db`, regenerate the DB while the Tauri app runs, or suggest changing catalog data (the user decides; see Open decisions).
+- Do not commit `desktop/web/catalog-input/`, `desktop/resources/catalog/`, or `desktop/resources/canopi-core.db`, regenerate the catalog while the Tauri app runs, or suggest changing catalog data (the user decides; see Open decisions).
 
 ## Commands
 
