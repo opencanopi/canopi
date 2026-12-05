@@ -315,7 +315,7 @@ mod tests {
 
             let mut batch = Box::pin(get_species_batch_with_executor(
                 &executor,
-                crate::services::species_catalog_read::test_support::test_plant_db(),
+                crate::services::species_parquet_adapter::test_parquet_plant_db(),
                 vec!["Missing species".to_owned()],
                 "fr".to_owned(),
             ));

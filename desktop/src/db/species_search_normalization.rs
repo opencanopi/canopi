@@ -32,9 +32,5 @@ pub(super) fn register_sqlite_function(connection: &Connection) -> rusqlite::Res
     )
 }
 
-pub(crate) fn normalized_species_search_sql(expression: &str) -> String {
-    format!("{SQLITE_FUNCTION_NAME}({expression})")
-}
-
 #[cfg(test)]
 mod tests;

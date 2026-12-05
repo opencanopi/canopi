@@ -31,8 +31,6 @@
     "desktop/src/services/lidar/mod.rs <-> desktop/src/services/lidar/mod.rs": { "count": 1 },
     "desktop/src/services/lidar/rust_engine/warp.rs <-> desktop/src/services/lidar/rust_engine/warp.rs": { "count": 1 },
     "desktop/src/services/lidar/source_meta.rs <-> desktop/src/services/lidar/source_meta.rs": { "count": 1 },
-    "desktop/src/services/plant_browser.rs <-> desktop/src/services/species_catalog_read/search.rs": { "count": 4 },
-    "desktop/src/services/species_catalog_read/search.rs <-> desktop/src/services/species_catalog_read/search.rs": { "count": 2 },
     "desktop/web/e2e/canvas/base.spec.ts <-> desktop/web/e2e/canvas/saved-view-framing.spec.ts": { "count": 1 },
     "desktop/web/e2e/canvas/draft-persistence.spec.ts <-> desktop/web/e2e/canvas/draft-persistence.spec.ts": { "count": 1 },
     "desktop/web/e2e/canvas/draft-persistence.spec.ts <-> desktop/web/e2e/canvas/release-notice.spec.ts": { "count": 1 },

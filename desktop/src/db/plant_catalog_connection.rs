@@ -164,20 +164,6 @@ pub(crate) fn stamp_expected_prepared_identity(connection: &Connection) {
 /// the Rust target, which several worktrees may share, and tauri-build
 /// refreshes it only when the build script reruns, so it can be another
 /// worktree's catalog (canopi-f47t.52.264).
-#[cfg(debug_assertions)]
-pub(crate) fn plant_db_path(resource: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> {
-    debug_plant_db_path(
-        dev_plant_db_candidate(std::env::var_os("CARGO_MANIFEST_DIR")),
-        resource,
-        |path| path.exists(),
-    )
-}
-
-#[cfg(not(debug_assertions))]
-pub(crate) fn plant_db_path(resource: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> {
-    resource.filter(|path| path.exists())
-}
-
 #[cfg(any(debug_assertions, test))]
 fn debug_plant_db_path(
     dev: std::path::PathBuf,

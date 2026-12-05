@@ -29,12 +29,6 @@
     "bindings-gen/src/plant_filter.rs": {
       "count": 1356
     },
-    "desktop/src/db/query_builder.rs": {
-      "count": 1123
-    },
-    "desktop/src/db/query_builder/builder.rs": {
-      "count": 935
-    },
     "desktop/src/db/user_db.rs": {
       "count": 984
     },
@@ -109,9 +103,6 @@
     },
     "desktop/src/services/plant_browser.rs": {
       "count": 1102
-    },
-    "desktop/src/services/species_catalog_read/search.rs": {
-      "count": 2068
     },
     "desktop/web/e2e/canvas/phone-chrome.spec.ts": {
       "count": 1160

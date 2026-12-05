@@ -7,7 +7,6 @@
     "desktop/src/db/user_db.rs": { "count": 2 },
     "desktop/src/design/mod.rs": { "count": 1 },
     "desktop/src/services/lidar/rust_engine/comparison.rs": { "count": 1 },
-    "desktop/src/services/species_catalog_read/search.rs": { "count": 2 },
     "desktop/src/test_scratch.rs": { "count": 1 }
   }
 }

@@ -3,16 +3,18 @@
 id: user-db-sql-only-in-store
 language: rs
 severity: error
-message: "user-db-sql-only-in-store (§18 R6): user database SQL and rusqlite paths only in the store, db/ today; the library (sql-only-in-repository) and the catalog reader (no-formatted-sql, N4) hold their own SQL. ADR 0023; owner desktop/src/db (also desktop/src/services/lidar, desktop/src/services/species_catalog_read); target canopi-store/src (N2); example desktop/src/db/user_db.rs"
+message: "user-db-sql-only-in-store (§18 R6): user database SQL and rusqlite paths only in the store, db/ today; the library (sql-only-in-repository) and the catalog reader (no-formatted-sql, N4) hold their own SQL. ADR 0023; owner desktop/src/db (also desktop/src/services/lidar, desktop/src/services/species_parquet_adapter.rs); target canopi-store/src (N2); example desktop/src/db/user_db.rs"
 # rust-scope: desktop/src
 files:
   - "desktop/src/**/*.rs"
   - "policy/fixtures/rules/*/desktop/src/**/*.rs"
 ignores:
   - "desktop/src/commands/design/tests.rs"
+  - "desktop/src/db/plant_catalog_connection.rs"
+  - "desktop/src/db/schema_contract.rs"
+  - "desktop/src/db/species_search_normalization.rs"
+  - "desktop/src/db/species_search_normalization/**"
   - "desktop/src/db/test_support.rs"
-  - "desktop/src/db/plant_filter_fields.rs"
-  - "desktop/src/db/query_builder/translate_value.rs"
   - "desktop/src/db/schema_contract_generated.rs"
   - "desktop/src/db/species_search_normalization/tests.rs"
   - "desktop/src/db/user_db/error_tests.rs"
@@ -53,7 +55,6 @@ ignores:
   - "desktop/src/services/settings_reader_release_tests.rs"
   - "desktop/src/services/problem_report/tests.rs"
   - "desktop/src/services/settings_tests.rs"
-  - "desktop/src/services/species_catalog_read/test_support.rs"
   - "desktop/src/services/species_parquet_catalog_tests.rs"
   - "canopi-types/src/design/tests.rs"
   - "canopi-types/src/failure/tests.rs"
@@ -73,8 +74,8 @@ ignores:
   - "policy/fixtures/rules/*/desktop/src/db/**"
   - "desktop/src/services/lidar/**"
   - "policy/fixtures/rules/*/desktop/src/services/lidar/**"
-  - "desktop/src/services/species_catalog_read/**"
-  - "policy/fixtures/rules/*/desktop/src/services/species_catalog_read/**"
+  - "desktop/src/services/species_parquet_adapter.rs"
+  - "policy/fixtures/rules/*/desktop/src/services/species_parquet_adapter.rs"
 rule:
   all:
     - any:

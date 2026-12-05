@@ -166,7 +166,8 @@ mod tests {
         tauri::async_runtime::block_on(async {
             let executor = test_executor();
             let user_db = test_user_db();
-            crate::services::plant_browser::toggle_favorite(&user_db, "Apple".to_owned()).unwrap();
+            crate::services::plant_browser::toggle_favorite(&user_db, "Malus domestica".to_owned())
+                .unwrap();
 
             let (started_tx, started_rx) = mpsc::sync_channel(1);
             let (release_tx, release_rx) = mpsc::sync_channel(1);
@@ -186,7 +187,7 @@ mod tests {
             });
             started_rx.recv_timeout(WAIT_TIMEOUT).unwrap();
 
-            let plant_db = crate::services::species_catalog_read::test_support::test_plant_db();
+            let plant_db = crate::services::species_parquet_adapter::test_parquet_plant_db();
             let error = get_favorites_with_executor(
                 &executor,
                 user_db.clone(),
@@ -205,7 +206,7 @@ mod tests {
                     .await
                     .unwrap();
             assert_eq!(favorites.len(), 1);
-            assert_eq!(favorites[0].canonical_name, "Apple");
+            assert_eq!(favorites[0].canonical_name, "Malus domestica");
             assert!(favorites[0].is_favorite);
         });
     }

@@ -825,7 +825,7 @@
       "tool": "ast-grep",
       "ledger": "2.1-M189",
       "adr": "0027",
-      "owner_today": "desktop/src/db/query_builder",
+      "owner_today": "desktop/src/db/user_db",
       "also_owners": [
         "canopi-types/src/locale.rs",
         "bindings-gen/src/locale_registry.rs"
@@ -835,7 +835,7 @@
         "phase": "N4",
         "bead": "canopi-f47t.52.190"
       },
-      "example": "desktop/src/db/query_builder",
+      "example": "desktop/src/db/user_db",
       "note": "no SQL built by format!, write! or format_args! and no locale value_* column in any crate: queries come from the generated query builder",
       "scope": [
         "desktop/src/**",
@@ -1028,7 +1028,7 @@
       "owner_today": "desktop/src/db",
       "also_owners": [
         "desktop/src/services/lidar",
-        "desktop/src/services/species_catalog_read"
+        "desktop/src/services/species_parquet_adapter.rs"
       ],
       "owner_target": {
         "path": "canopi-store/src",

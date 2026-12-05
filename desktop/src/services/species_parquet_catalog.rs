@@ -531,3 +531,6 @@ fn parse_card_meta(row: &HashMap<String, String>, canonical_name: &str) -> Speci
 #[cfg(test)]
 #[path = "species_parquet_catalog_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+pub(crate) use tests::test_parquet_plant_db;

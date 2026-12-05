@@ -36,13 +36,11 @@ const KNOWN_KEYS_TS: &str = "desktop/web/src/generated/known-canopi-keys.ts";
 const LOCALE_KEYS_TS: &str = "desktop/web/src/generated/locale-keys.ts";
 const LOCALE_REGISTRY_TS: &str = "desktop/web/src/generated/locale-registry.ts";
 const QUANTITY_TABLE_TS: &str = "desktop/web/src/generated/quantity-table.ts";
-const TRANSLATE_VALUE_RUST: &str = "desktop/src/db/query_builder/translate_value.rs";
 const DESIGN_FORMAT_TS: &str = "desktop/web/src/generated/canopi-design-format.ts";
 const SETTINGS_TS: &str = "desktop/web/src/generated/settings.ts";
 const STORE_CHAIN_TS: &str = "desktop/web/src/generated/store-chain.ts";
 const NEW_DESIGN_DEFAULTS_TS: &str = "desktop/web/src/generated/new-design-defaults.ts";
 const PLANT_FILTER_TS: &str = "desktop/web/src/generated/plant-filter-fields.ts";
-const PLANT_FILTER_RUST: &str = "desktop/src/db/plant_filter_fields.rs";
 const REDACTION_TS: &str = "desktop/web/src/generated/redaction.ts";
 const REDACTION_RUST: &str = "canopi-redact/src/table_generated.rs";
 const TYPE_MANIFEST_JSON: &str = "desktop/web/src/generated/type-manifest.json";
@@ -216,13 +214,10 @@ fn emit_new_design_defaults(source_root: &Path) -> Result<Vec<EmittedArtifact>, 
 }
 
 fn emit_plant_filter(source_root: &Path) -> Result<Vec<EmittedArtifact>, Box<dyn Error>> {
-    let (ts, rust) = plant_filter::render_plant_filter_adapters(
+    let (ts, _rust) = plant_filter::render_plant_filter_adapters(
         &source_root.join("canopi-types/plant-filter-fields.json"),
     )?;
-    Ok(vec![
-        EmittedArtifact::text(PLANT_FILTER_TS, ts),
-        EmittedArtifact::rust(PLANT_FILTER_RUST, &rust, source_root)?,
-    ])
+    Ok(vec![EmittedArtifact::text(PLANT_FILTER_TS, ts)])
 }
 
 fn emit_species_search_normalization(
@@ -262,18 +257,11 @@ fn emit_locale_keys(source_root: &Path) -> Result<Vec<EmittedArtifact>, Box<dyn 
     )])
 }
 
-fn emit_locale_registry(source_root: &Path) -> Result<Vec<EmittedArtifact>, Box<dyn Error>> {
-    Ok(vec![
-        EmittedArtifact::text(
-            LOCALE_REGISTRY_TS,
-            locale_registry::render_locale_registry_ts()?,
-        ),
-        EmittedArtifact::rust(
-            TRANSLATE_VALUE_RUST,
-            &locale_registry::render_translate_value_rust()?,
-            source_root,
-        )?,
-    ])
+fn emit_locale_registry(_source_root: &Path) -> Result<Vec<EmittedArtifact>, Box<dyn Error>> {
+    Ok(vec![EmittedArtifact::text(
+        LOCALE_REGISTRY_TS,
+        locale_registry::render_locale_registry_ts()?,
+    )])
 }
 
 fn emit_quantity_table(_source_root: &Path) -> Result<Vec<EmittedArtifact>, Box<dyn Error>> {

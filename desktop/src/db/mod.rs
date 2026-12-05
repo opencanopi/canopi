@@ -1,12 +1,12 @@
 pub mod design_notebook;
 mod migrate;
+#[cfg(test)]
 pub(crate) mod plant_catalog_connection;
-mod plant_db_connection_guard;
-pub(crate) mod plant_filter_fields;
-pub mod query_builder;
 pub mod recent_files;
+#[cfg(test)]
 pub(crate) mod schema_contract;
 mod set_aside_reason;
+#[cfg(test)]
 pub(crate) mod species_search_normalization;
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -19,7 +19,6 @@ use rusqlite::{Connection, InterruptHandle};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-pub(crate) use plant_db_connection_guard::PlantDbConnectionGuard;
 pub use set_aside_reason::SetAsideReason;
 pub use user_db::UserDbInitError;
 
@@ -33,31 +32,12 @@ pub struct PlantDb(PlantDbState);
 
 #[derive(Clone)]
 enum PlantDbState {
-    Available {
-        connection: Arc<Mutex<Connection>>,
-        interrupt: Arc<InterruptHandle>,
-    },
     Parquet(Arc<dyn std::any::Any + Send + Sync>),
     Missing,
     Corrupt,
 }
 
 impl PlantDb {
-    pub fn available(connection: Connection) -> Self {
-        if let Err(error) = plant_catalog_connection::admit_prepared_catalog(&connection) {
-            log_plant_db_unavailable(
-                PlantCatalogCause::OpenFailed,
-                &format!("the bundled plant database was rejected: {error}"),
-            );
-            return Self(PlantDbState::Corrupt);
-        }
-        let interrupt = Arc::new(connection.get_interrupt_handle());
-        Self(PlantDbState::Available {
-            connection: Arc::new(Mutex::new(connection)),
-            interrupt,
-        })
-    }
-
     pub fn available_parquet(handle: Arc<dyn std::any::Any + Send + Sync>) -> Self {
         Self(PlantDbState::Parquet(handle))
     }
@@ -79,17 +59,14 @@ impl PlantDb {
 
     pub fn status(&self) -> PlantDbStatus {
         match &self.0 {
-            PlantDbState::Available { .. } | PlantDbState::Parquet(_) => PlantDbStatus::Available,
+            PlantDbState::Parquet(_) => PlantDbStatus::Available,
             PlantDbState::Missing => PlantDbStatus::Missing,
             PlantDbState::Corrupt => PlantDbStatus::Corrupt,
         }
     }
 
     pub fn interrupt_handle(&self) -> Option<Arc<InterruptHandle>> {
-        match &self.0 {
-            PlantDbState::Available { interrupt, .. } => Some(Arc::clone(interrupt)),
-            PlantDbState::Parquet(_) | PlantDbState::Missing | PlantDbState::Corrupt => None,
-        }
+        None
     }
 }
 
@@ -258,17 +235,6 @@ pub fn plant_db_unavailable_error(status: PlantDbStatus) -> String {
     }
 }
 
-pub(crate) fn require_plant_db(plant_db: &PlantDb) -> Result<PlantDbConnectionGuard<'_>, String> {
-    match &plant_db.0 {
-        PlantDbState::Available { connection, .. } => {
-            Ok(PlantDbConnectionGuard(acquire(connection, "PlantDb")))
-        }
-        PlantDbState::Parquet(_) => Err("Plant database is backed by Parquet catalog".to_owned()),
-        PlantDbState::Missing => Err(plant_db_unavailable_error(PlantDbStatus::Missing)),
-        PlantDbState::Corrupt => Err(plant_db_unavailable_error(PlantDbStatus::Corrupt)),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -428,7 +394,9 @@ mod tests {
     #[test]
     fn canopi_f47t_52_35_a_rejected_plant_db_and_a_poisoned_lock_settle_once_through_the_logger() {
         let rejected = crate::logging::lines_of(|| {
-            let _ = PlantDb::available(Connection::open_in_memory().unwrap());
+            let _ = crate::services::species_parquet_adapter::open_parquet_plant_db(Path::new(
+                "/nonexistent/parquet/catalog",
+            ));
         });
         assert!(
             rejected.iter().any(|line| line["level"] == "WARN"
@@ -467,10 +435,7 @@ mod tests {
         let connection = Connection::open_in_memory().unwrap();
         connection.pragma_update(None, "user_version", 12).unwrap();
 
-        assert_eq!(
-            PlantDb::available(connection).status(),
-            PlantDbStatus::Corrupt
-        );
+        assert!(plant_catalog_connection::admit_prepared_catalog(&connection).is_err());
     }
 
     #[test]
@@ -483,10 +448,7 @@ mod tests {
                 schema_contract::EXPECTED_PLANT_SCHEMA_VERSION,
             )
             .unwrap();
-        assert_eq!(
-            PlantDb::available(missing_table).status(),
-            PlantDbStatus::Corrupt
-        );
+        assert!(plant_catalog_connection::admit_prepared_catalog(&missing_table).is_err());
 
         let missing_key = connection_with_identity(
             schema_contract::EXPECTED_PLANT_SCHEMA_VERSION,
@@ -498,10 +460,7 @@ mod tests {
                 [],
             )
             .unwrap();
-        assert_eq!(
-            PlantDb::available(missing_key).status(),
-            PlantDbStatus::Corrupt
-        );
+        assert!(plant_catalog_connection::admit_prepared_catalog(&missing_key).is_err());
     }
 
     #[test]
@@ -523,9 +482,8 @@ mod tests {
                 )
                 .unwrap();
 
-            assert_eq!(
-                PlantDb::available(connection).status(),
-                PlantDbStatus::Corrupt,
+            assert!(
+                plant_catalog_connection::admit_prepared_catalog(&connection).is_err(),
                 "wrong {key} was admitted",
             );
         }
@@ -538,10 +496,7 @@ mod tests {
             schema_contract::SPECIES_SEARCH_NORMALIZATION_FINGERPRINT,
         );
 
-        assert_eq!(
-            PlantDb::available(connection).status(),
-            PlantDbStatus::Available
-        );
+        assert!(plant_catalog_connection::admit_prepared_catalog(&connection).is_ok());
     }
 
     #[test]
@@ -558,10 +513,7 @@ mod tests {
                     WHERE key = 'normalization_fingerprint';",
             )
             .unwrap();
-        assert_eq!(
-            PlantDb::available(duplicate).status(),
-            PlantDbStatus::Corrupt
-        );
+        assert!(plant_catalog_connection::admit_prepared_catalog(&duplicate).is_err());
 
         let extra = Connection::open_in_memory().unwrap();
         plant_catalog_connection::stamp_expected_prepared_identity(&extra);
@@ -571,6 +523,6 @@ mod tests {
                 [],
             )
             .unwrap();
-        assert_eq!(PlantDb::available(extra).status(), PlantDbStatus::Corrupt);
+        assert!(plant_catalog_connection::admit_prepared_catalog(&extra).is_err());
     }
 }

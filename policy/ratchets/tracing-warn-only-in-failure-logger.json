@@ -17,10 +17,6 @@
     "desktop/src/services/lidar/mod.rs": { "count": 21, "bead": "canopi-f47t.52.35" },
     "desktop/src/services/plant_browser.rs": { "count": 7, "bead": "canopi-f47t.52.35" },
     "desktop/src/services/recent_design_previews.rs": { "count": 1, "bead": "canopi-f47t.52.35" },
-    "desktop/src/services/settings.rs": { "count": 1, "bead": "canopi-f47t.52.35" },
-    "desktop/src/services/species_catalog_read/common_names.rs": { "count": 1, "bead": "canopi-f47t.52.35" },
-    "desktop/src/services/species_catalog_read/detail.rs": { "count": 3, "bead": "canopi-f47t.52.35" },
-    "desktop/src/services/species_catalog_read/filters.rs": { "count": 3, "bead": "canopi-f47t.52.35" },
-    "desktop/src/services/species_catalog_read/search.rs": { "count": 1, "bead": "canopi-f47t.52.35" }
+    "desktop/src/services/settings.rs": { "count": 1, "bead": "canopi-f47t.52.35" }
   }
 }
