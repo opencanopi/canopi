@@ -450,10 +450,6 @@
       "tolerance": 0.05,
       "bead": "canopi-capt2s2c"
     },
-    "web chunk: i18n": {
-      "ceiling": 43439,
-      "tolerance": 0.05
-    },
     "web chunk: library-terrain.worker": {
       "ceiling": 4000,
       "tolerance": 0.05,
@@ -498,18 +494,8 @@
       "tolerance": 0.05,
       "bead": "canopi-capt2s2c"
     },
-    "web chunk: DataDialogs": {
-      "ceiling": 40000,
-      "tolerance": 0.05,
-      "bead": "canopi-capt2s2c"
-    },
     "web chunk: LercDecode": {
       "ceiling": 26000,
-      "tolerance": 0.05,
-      "bead": "canopi-capt2s2c"
-    },
-    "web chunk: SiteDataPanel": {
-      "ceiling": 37000,
       "tolerance": 0.05,
       "bead": "canopi-capt2s2c"
     },
@@ -525,11 +511,6 @@
     },
     "web chunk: display": {
       "ceiling": 1750000,
-      "tolerance": 0.05,
-      "bead": "canopi-capt2s2c"
-    },
-    "web chunk: item-text": {
-      "ceiling": 12000,
       "tolerance": 0.05,
       "bead": "canopi-capt2s2c"
     },
@@ -565,6 +546,11 @@
     },
     "web chunk: raw": {
       "ceiling": 1000,
+      "tolerance": 0.05,
+      "bead": "canopi-capt2s2c"
+    },
+    "web chunk: site-data-surfaces": {
+      "ceiling": 85000,
       "tolerance": 0.05,
       "bead": "canopi-capt2s2c"
     },

@@ -13,8 +13,8 @@ import { retryableLazy } from '../../failures/lazy'
 import { SurfaceBoundary } from '../../components/shared/SurfaceBoundary'
 import { closeDataDialog, closeDataLibrary, dataDialog, libraryView } from '../../app/data-library/library-navigation'
 
-const LazySiteDataPanel = retryableLazy(async () => ({ default: (await import('../../components/panels/lidar/SiteDataPanel')).SiteDataPanel }))
-const LazyDataDialogs = retryableLazy(async () => ({ default: (await import('../../components/panels/lidar/DataDialogs')).DataDialogs }))
+const LazySiteDataPanel = retryableLazy(async () => ({ default: (await import('./site-data-surfaces')).SiteDataPanel }))
+const LazyDataDialogs = retryableLazy(async () => ({ default: (await import('./site-data-surfaces')).DataDialogs }))
 import {
   WorkspaceComposition,
   type WorkspacePanelProjection,

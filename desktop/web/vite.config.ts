@@ -134,7 +134,7 @@ export default defineConfig(({ command, mode }) => {
           ...(isWebEdition ? WEB_HASHED_NAMES : {}),
           // global.css alone, so initialStylesheetOrderPlugin can link it before every CSS Module (scripts/check-css-cascade.mjs);
           // then the four named vendor chunks, whose Desktop packages scripts/check-build-identifiers.mjs pins.
-          codeSplitting: { groups: [{ name: GLOBAL_STYLES_CHUNK, test: GLOBAL_STYLESHEET }, { name: vendorChunk }] },
+          codeSplitting: { groups: [{ name: GLOBAL_STYLES_CHUNK, test: GLOBAL_STYLESHEET }, ...(isWebEdition ? [{ name: "display", test: /\/src\/app\/data-library\/(display|store-read)\.ts$|canopi-raster-display/ }] : []), { name: vendorChunk }] },
         },
       },
     },

@@ -31,12 +31,11 @@ async function thumbX(slider: Locator, value: number): Promise<{ x: number, y: n
 }
 
 test.describe('Layers on the Web Edition', () => {
-  test('w1: the Site data row says what Desktop shows, and the Zones opacity slider drags from 100 % to 20 % with the row open and focused', async ({ page }) => {
+  test('w1: the Site data row is live on Web, and the Zones opacity slider drags from 100 % to 20 % with the row open and focused', async ({ page }) => {
     const panel = await openLayersFixture(page)
     const siteData = panel.getByRole('region', { name: 'Site data' })
-    await expect(siteData).toHaveText('Site data3 terrain or height layers in this Design · Needs Canopi Desktop')
-    await expect(siteData.getByRole('button')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /Site data/ })).toHaveCount(0)
+    await expect(siteData).toContainText('Site data')
+    await expect(siteData).not.toContainText('Needs Canopi Desktop')
 
     const zones = panel.getByRole('button', { name: /^Zones/ })
     await expect(zones).toHaveAttribute('aria-expanded', 'false')
