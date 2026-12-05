@@ -93,7 +93,10 @@ function resolveStorageAndRunner(
     ? createWebTerrainEngineRunner({ backend: resolvedTerrainBackend, onJobStart, onJobFinish })
     : null
   const storage = options?.storage ?? (options?.useOpfs
-    ? (terrainRunner ? createOpfsLibraryStorage({ onLockLost: terrainRunner.interruptAllRunning }) : createOpfsLibraryStorage())
+    ? createOpfsLibraryStorage({
+        ...(terrainRunner ? { onLockLost: terrainRunner.interruptAllRunning } : {}),
+        ...(options.createOpfsWorker ? { createOpfsWorker: options.createOpfsWorker } : {}),
+      })
     : undefined)
   return { workerBackend, terrainRunner, storage }
 }
@@ -108,6 +111,7 @@ export function createBrowserDataLibraryPort(options?: {
   readonly displayLeases?: DisplayLeaseManager
   readonly terrainBackend?: Parameters<typeof createWebTerrainEngineRunner>[0]['backend']
   readonly createTerrainWorker?: Parameters<typeof createWasmTerrainWorkerBackend>[0]
+  readonly createOpfsWorker?: () => Worker
 }): BrowserDataLibraryPort {
   let effectiveMaxImportBytes = options?.maxImportBytes ?? DEFAULT_WEB_LIBRARY_MAX_IMPORT_BYTES
   const hasExplicitMaxImportBytes = options?.maxImportBytes !== undefined
@@ -175,31 +179,30 @@ export function createBrowserDataLibraryPort(options?: {
     return sum
   }
 
+  let opened = false
+  const openLibrary = async (openOpts?: { readonly steal?: boolean }): Promise<string[]> => {
+    opened = true
+    if (!hasExplicitMaxImportBytes) {
+      const probe = await probeWebLibraryLimit()
+      if (probe.maxImportBytes > 0) effectiveMaxImportBytes = probe.maxImportBytes
+    }
+    if (!storage) return []
+    await storage.acquireLock(openOpts)
+    const persisted = await storage.readIndex<Array<{ item: LibraryItemSummary; byteLength: number }>>()
+    items.clear()
+    if (Array.isArray(persisted)) {
+      for (const entry of persisted) {
+        if (entry?.item?.id) items.set(entry.item.id, entry)
+      }
+    }
+    return storage.sweepUnclaimed(new Set(items.keys()))
+  }
+
   return {
     ...base,
-
-    async open(openOpts?: { readonly steal?: boolean }): Promise<string[]> {
-      if (!hasExplicitMaxImportBytes) {
-        const probe = await probeWebLibraryLimit()
-        if (probe.maxImportBytes > 0) {
-          effectiveMaxImportBytes = probe.maxImportBytes
-        }
-      }
-      if (!storage) return []
-      await storage.acquireLock(openOpts)
-      const persisted = await storage.readIndex<Array<{ item: LibraryItemSummary; byteLength: number }>>()
-      items.clear()
-      if (Array.isArray(persisted)) {
-        for (const entry of persisted) {
-          if (entry?.item?.id) {
-            items.set(entry.item.id, entry)
-          }
-        }
-      }
-      return storage.sweepUnclaimed(new Set(items.keys()))
-    },
-
+    open: openLibrary,
     async listLibrary(): Promise<LibrarySnapshot> {
+      if (storage && !opened) try { await openLibrary() } catch (openErr) { void openErr }
       return {
         items: [...items.values()].map((entry) => entry.item),
         engines: {
