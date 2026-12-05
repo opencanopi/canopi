@@ -546,3 +546,44 @@ fn assert_open_dir_cards_filters_sorts_and_images(
     assert_eq!(filtered.items.len(), 1);
     assert_eq!(filtered.items[0].slug, "alnus-glutinosa");
 }
+
+pub(crate) fn test_parquet_plant_db() -> crate::db::PlantDb {
+    let sp_m = sp(Spec {
+        slug: "malus-domestica",
+        canonical: "Malus domestica",
+        en: Some("Apple"),
+        syns: &[],
+        other: &[("fr", "Pommier")],
+        family: "Rosaceae",
+        uses: "fruit",
+        locales: 11,
+        score: Some(98),
+    });
+    let mut sp_m = sp_m;
+    sp_m.meta.family = Some("Rosaceae".to_owned());
+    sp_m.meta.habit = Some("tree".to_owned());
+    sp_m.names_by_locale
+        .entry("fr".to_owned())
+        .or_default()
+        .push(make_entry("Pomme", false, 1));
+    let mut lav = sp(Spec {
+        slug: "lavandula-angustifolia",
+        canonical: "Lavandula angustifolia",
+        en: Some("English lavender"),
+        syns: &[],
+        other: &[],
+        family: "Lamiaceae",
+        uses: "herb",
+        locales: 10,
+        score: Some(80),
+    });
+    lav.meta.family = Some("Lamiaceae".to_owned());
+    lav.meta.habit = Some("shrub".to_owned());
+    let handle =
+        super::super::species_parquet_adapter::ParquetCatalogHandle::from_parts_with_images(
+            ParquetSpeciesCatalog::from_species(vec![sp_m, lav]),
+            Vec::new(),
+            HashMap::new(),
+        );
+    crate::db::PlantDb::available_parquet(std::sync::Arc::new(handle))
+}

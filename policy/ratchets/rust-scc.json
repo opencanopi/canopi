@@ -10,107 +10,31 @@
   "lane": "push",
   "keys": "name",
   "entries": {
-    "commands::health": {
-      "count": 4
-    },
-    "commands::problem_report": {
-      "count": 4
-    },
-    "crate": {
-      "count": 4
-    },
-    "db::query_builder": {
-      "count": 5
-    },
-    "db::query_builder::builder": {
-      "count": 5
-    },
-    "db::query_builder::filters": {
-      "count": 5
-    },
-    "db::query_builder::predicates": {
-      "count": 5
-    },
-    "db::query_builder::species_catalog_filters": {
-      "count": 5
-    },
-    "services::health": {
-      "count": 4
-    },
-    "services::lidar": {
-      "count": 19
-    },
-    "services::lidar::admission": {
-      "count": 19
-    },
-    "services::lidar::analyses": {
-      "count": 19
-    },
-    "services::lidar::analyses::terrain": {
-      "count": 19
-    },
-    "services::lidar::analyses::windowed": {
-      "count": 19
-    },
-    "services::lidar::collection": {
-      "count": 19
-    },
-    "services::lidar::coverage": {
-      "count": 19
-    },
-    "services::lidar::display_cog": {
-      "count": 19
-    },
-    "services::lidar::generation": {
-      "count": 19
-    },
-    "services::lidar::import": {
-      "count": 19
-    },
-    "services::lidar::inspection": {
-      "count": 19
-    },
-    "services::lidar::presentation": {
-      "count": 19
-    },
-    "services::lidar::raster_assets": {
-      "count": 19
-    },
-    "services::lidar::recovery": {
-      "count": 19
-    },
-    "services::lidar::rust_engine": {
-      "count": 19
-    },
-    "services::lidar::rust_engine::cog": {
-      "count": 19
-    },
-    "services::lidar::rust_engine::relief": {
-      "count": 19
-    },
-    "services::lidar::rust_engine::source": {
-      "count": 19
-    },
-    "services::lidar::rust_engine::warp": {
-      "count": 19
-    },
-    "services::problem_report": {
-      "count": 3
-    },
-    "services::problem_report::bundle": {
-      "count": 3
-    },
-    "services::problem_report::folder_reveal": {
-      "count": 3
-    },
-    "services::species_catalog_read::common_names": {
-      "count": 3
-    },
-    "services::species_catalog_read::detail": {
-      "count": 3
-    },
-    "services::species_catalog_read::detail_projection": {
-      "count": 3
-    }
+    "commands::health": { "count": 4 },
+    "commands::problem_report": { "count": 4 },
+    "crate": { "count": 4 },
+    "services::health": { "count": 4 },
+    "services::lidar": { "count": 19 },
+    "services::lidar::admission": { "count": 19 },
+    "services::lidar::analyses": { "count": 19 },
+    "services::lidar::analyses::terrain": { "count": 19 },
+    "services::lidar::analyses::windowed": { "count": 19 },
+    "services::lidar::collection": { "count": 19 },
+    "services::lidar::coverage": { "count": 19 },
+    "services::lidar::display_cog": { "count": 19 },
+    "services::lidar::generation": { "count": 19 },
+    "services::lidar::import": { "count": 19 },
+    "services::lidar::inspection": { "count": 19 },
+    "services::lidar::presentation": { "count": 19 },
+    "services::lidar::raster_assets": { "count": 19 },
+    "services::lidar::recovery": { "count": 19 },
+    "services::lidar::rust_engine": { "count": 19 },
+    "services::lidar::rust_engine::cog": { "count": 19 },
+    "services::lidar::rust_engine::relief": { "count": 19 },
+    "services::lidar::rust_engine::source": { "count": 19 },
+    "services::lidar::rust_engine::warp": { "count": 19 },
+    "services::problem_report": { "count": 3 },
+    "services::problem_report::bundle": { "count": 3 },
+    "services::problem_report::folder_reveal": { "count": 3 }
   }
 }

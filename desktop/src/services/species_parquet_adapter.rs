@@ -1,9 +1,4 @@
 //! Desktop runtime adapter over [`ParquetSpeciesCatalog`] (`C2b-2`).
-//!
-//! Serves all Desktop plant catalog queries (`search_species`, `get_species_detail`,
-//! `get_species_batch`, `get_common_names`, `get_species_habits`, `get_filter_options`,
-//! `get_dynamic_filter_options`, `get_species_images`, `get_locale_common_names`)
-//! from the unified 28 MB Parquet catalog in `resources/catalog/`.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -75,7 +70,6 @@ impl ParquetCatalogHandle {
     fn shard_refs(&self) -> Vec<&Path> {
         self.species_shards.iter().map(PathBuf::as_path).collect()
     }
-
     fn lookup_index(&self, canonical_or_slug: &str) -> Option<&IndexedSpecies> {
         let idx = self
             .by_canonical
@@ -108,11 +102,16 @@ impl ParquetCatalogHandle {
         favorites: &HashSet<String>,
     ) -> SpeciesListItem {
         let (common_name, is_name_fallback) = self.primary_display_name(sp, locale);
+        let common_name_2 = sp
+            .names_by_locale
+            .get(locale)
+            .and_then(|v| v.get(1))
+            .map(|e| e.common_name.clone());
         SpeciesListItem {
             canonical_name: sp.canonical_name.clone(),
             slug: sp.slug.clone(),
             common_name,
-            common_name_2: None,
+            common_name_2,
             matched_common_name: None,
             is_name_fallback,
             family: sp.meta.family.clone(),
@@ -158,7 +157,11 @@ impl ParquetCatalogHandle {
                 .is_some_and(|sp| matches_filter(sp, &request.filters))
         });
         apply_sort(&mut hits, &request.sort, &request.text, self);
-        let total_estimate = u32::try_from(hits.len()).unwrap_or(u32::MAX);
+        let total_estimate = if request.include_total {
+            u32::try_from(hits.len()).unwrap_or(u32::MAX)
+        } else {
+            0
+        };
         let page_hits: Vec<_> = hits.into_iter().skip(offset).take(limit + 1).collect();
         let has_more = page_hits.len() > limit;
         let items: Vec<SpeciesListItem> = page_hits
@@ -296,7 +299,7 @@ impl ParquetCatalogHandle {
         fields
             .iter()
             .map(|f| {
-                let list: Vec<String> = match f.as_str() {
+                let list = match f.as_str() {
                     "family" => opts.families.clone(),
                     "growth_rate" => opts.growth_rates.clone(),
                     "climate_zones" => opts.climate_zones.clone(),
@@ -314,17 +317,17 @@ impl ParquetCatalogHandle {
                         .collect(),
                     _ => Vec::new(),
                 };
+                let values = list
+                    .into_iter()
+                    .map(|v| FilterValue {
+                        label: v.clone(),
+                        value: v,
+                    })
+                    .collect();
                 DynamicFilterOptions {
                     field: f.clone(),
                     field_type: "text".to_owned(),
-                    values: Some(
-                        list.into_iter()
-                            .map(|v| FilterValue {
-                                label: v.clone(),
-                                value: v,
-                            })
-                            .collect(),
-                    ),
+                    values: Some(values),
                     range: None,
                 }
             })
@@ -557,6 +560,25 @@ pub fn parquet_handle(plant_db: &crate::db::PlantDb) -> Option<&ParquetCatalogHa
     plant_db
         .parquet_any()
         .and_then(|any| any.downcast_ref::<ParquetCatalogHandle>())
+}
+
+pub fn require_parquet_handle(
+    plant_db: &crate::db::PlantDb,
+) -> Result<&ParquetCatalogHandle, String> {
+    parquet_handle(plant_db).ok_or_else(|| {
+        let s = match plant_db.status() {
+            canopi_types::health::PlantDbStatus::Missing => {
+                canopi_types::health::PlantDbStatus::Missing
+            }
+            _ => canopi_types::health::PlantDbStatus::Corrupt,
+        };
+        crate::db::plant_db_unavailable_error(s)
+    })
+}
+
+#[cfg(test)]
+pub fn test_parquet_plant_db() -> crate::db::PlantDb {
+    super::species_parquet_catalog::test_parquet_plant_db()
 }
 
 fn collect_parquet_shards(dir: &Path) -> Result<Vec<PathBuf>, String> {

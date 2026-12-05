@@ -30,27 +30,13 @@ pub(crate) mod target_locks;
 mod test_scratch;
 use canopi_types::failure::{Failure, FailureCode, IoFailureKind, PlantCatalogCause};
 use canopi_types::health::{StoreHealth, StoreId, SubsystemHealth};
-use canopi_types::sensitive::UserPath;
-use rusqlite::{Connection, OpenFlags};
 use tauri::Manager;
 
 pub struct AppHealth(SubsystemHealth, services::health::DismissedNotices);
 
-const PLANT_DB_BUNDLED_PATH: &str = "resources/canopi-core.db";
-
 /// The ops of startup work outside a command: the image cache's open and the app's run.
 const IMAGE_CACHE_OPEN_OP: &str = canopi_types::failure::ops::IMAGE_CACHE_OPEN;
 const APP_RUN_OP: &str = canopi_types::failure::ops::APP_RUN;
-
-fn resolve_plant_db_path<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-) -> Option<std::path::PathBuf> {
-    db::plant_catalog_connection::plant_db_path(
-        app.path()
-            .resolve(PLANT_DB_BUNDLED_PATH, tauri::path::BaseDirectory::Resource)
-            .ok(),
-    )
-}
 
 #[expect(
     clippy::too_many_lines,
@@ -239,39 +225,12 @@ pub fn run() {
                 .filter(|p| p.join("species").is_dir())
             {
                 services::species_parquet_adapter::open_parquet_plant_db(&dir)
-            } else if let Some(path) = resolve_plant_db_path(app.handle()) {
-                    match Connection::open_with_flags(
-                        &path,
-                        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-                    ) {
-                        Ok(plant_conn) => {
-                            // Info, not warn: a tuning pragma only, and the catalog reads without it.
-                            if let Err(e) = plant_conn.pragma_update(None, "mmap_size", 268435456_i64) {
-                                tracing::info!("Plant DB mmap_size left at its default: {e}");
-                            }
-                            if let Err(e) = plant_conn.pragma_update(None, "cache_size", -64000_i64) {
-                                tracing::info!("Plant DB cache_size left at its default: {e}");
-                            }
-                            let plant_db = db::PlantDb::available(plant_conn);
-                            if plant_db.status() == canopi_types::health::PlantDbStatus::Available {
-                                tracing::info!("Plant DB admitted at {}", UserPath::from(path.as_path()));
-                            }
-                            plant_db
-                        }
-                        Err(e) => {
-                            db::log_plant_db_unavailable(
-                                PlantCatalogCause::OpenFailed,
-                                &format!("the plant DB at {} could not be opened: {e}", UserPath::from(path.as_path())),
-                            );
-                            db::PlantDb::corrupt()
-                        }
-                    }
             } else {
-                    db::log_plant_db_unavailable(
-                        PlantCatalogCause::Missing,
-                        "the plant DB was not found; run scripts/prepare-db.py first",
-                    );
-                    db::PlantDb::missing()
+                db::log_plant_db_unavailable(
+                    PlantCatalogCause::Missing,
+                    "the bundled Parquet plant catalog was not found in resources/catalog",
+                );
+                db::PlantDb::missing()
             };
             let plant_db_status = plant_db.status();
             app.manage(plant_db);

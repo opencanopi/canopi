@@ -26,7 +26,7 @@
         "i18n/index.ts",
         "components/shared/SettingsDialog.tsx",
         "app/timeline/civil-date.ts",
-        "desktop/src/services/species_catalog_read/common_names.rs",
+        "desktop/src/services/species_parquet_adapter.rs",
         "scripts/schema-contract.json",
         "desktop/src/db/schema_contract_generated.rs",
         "canopi-types/web-species-catalog-artifact.json",

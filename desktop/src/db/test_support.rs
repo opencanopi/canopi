@@ -12,9 +12,7 @@ pub(crate) struct SchemaContractFixture {
 }
 
 #[derive(Deserialize)]
-pub(crate) struct SchemaColumnFixture {
-    pub(crate) name: String,
-}
+pub(crate) struct SchemaColumnFixture {}
 
 #[derive(Deserialize)]
 pub(crate) struct SchemaIndexFixture {

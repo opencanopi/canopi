@@ -1,6 +1,6 @@
 # Species catalog
 
-Covers: `desktop/src/db/`, `desktop/src/services/species_catalog.rs`, `desktop/src/services/species_catalog_read/`, `desktop/src/services/plant_browser.rs`, `desktop/web/src/app/plant-browser/`, `desktop/web/src/app/plant-detail/`, `desktop/web/src/app/plant-finder/`, `scripts/species_catalog_contract.py`, `scripts/generate-web-catalog.py`, `scripts/prepare-db.py`
+Covers: `desktop/src/db/`, `desktop/src/services/species_catalog.rs`, `desktop/src/services/species_parquet_catalog.rs`, `desktop/src/services/species_parquet_adapter.rs`, `desktop/src/services/plant_browser.rs`, `desktop/web/src/app/plant-browser/`, `desktop/web/src/app/plant-detail/`, `desktop/web/src/app/plant-finder/`, `scripts/species_catalog_contract.py`, `scripts/generate-web-catalog.py`, `scripts/prepare-db.py`
 
 ## Purpose
 
@@ -14,7 +14,7 @@ Boundaries of the plant catalog: storage contract, Desktop SQLite plant DB, sear
 - `canopi-types/plant-filter-fields.json` owns filterable fields; `npm run gen:types` generates the Rust and TypeScript filter catalogs. Web gets a filter only when the artifact contract adds it.
 - Shared UI consumes the Species Catalog Workbench (`app/plant-browser/workbench.ts`, IPC-free); `#species-catalog-live` selects `live.desktop.ts` (SQLite over IPC) or `live.browser.ts` (DuckDB-WASM).
 - Lists, canvas labels, detail titles and the PDF key read one projection, `resolveDisplayNames(names, locale)`: the language's names, English marked "(en)" for the rest, cached per species and language over `resolveCommonNames`; `resolveHabits(names)` sits beside it. `live.desktop.ts` batches 500 names per native call and, with the plant DB missing or corrupt, lets nothing cross IPC (`species-catalog-view-lifecycle.test.ts`, `species-catalog-live-desktop.test.ts`).
-- Rust seams: `desktop/src/db/plant_catalog_connection.rs` admits the prepared identity; readers get only the sealed `PlantDbConnectionGuard` (`db/mod.rs`); `db/query_builder/` builds SQL; `services/species_catalog_read/` owns caller projections, which other services call.
+- Rust seams: `services/parquet_wire.rs` reads footer-projected GZIP Parquet shards; `services/species_parquet_catalog.rs` owns the in-memory N4 8-tier search index; `services/species_parquet_adapter.rs` owns Desktop caller projections, which other services call.
 - The Desktop user DB (`desktop/src/db/user_db.rs`, `user_db_schema.sql`) is separate from the plant DB: settings, favorites, recently viewed, Recent Designs, Design Notebook, Saved Object Stamps. Its work runs in the executor's `UserData` class, catalog reads in `Catalog`; never hold both locks at once.
 
 ## Rules
@@ -22,7 +22,7 @@ Boundaries of the plant catalog: storage contract, Desktop SQLite plant DB, sear
 - A prepared DB is admitted only when `PRAGMA user_version` and the four identity values in `species_search_metadata` match exactly; otherwise `PlantDb` is `Corrupt` and species services are unavailable, with no warning-only path (`db/mod.rs` tests).
 - FTS column order, tokenizer options and full B-tree indexes are semantic facts checked by shape, never by name only. Keep `idx_species_id`: search hydration joins ranked ids back through it (`species_catalog_contract.py check`).
 - Normalization semantics change only by bumping the authority version and the storage and Web pins; all three runtimes pass the corpus (tests in the Where to look table).
-- Search admission counts normalized characters: none browses, fewer than 2 stays local as too short, except one Han or kana character (scripts from `scripts/species-search-scripts-15.txt`, 2.1-Q369), which is admitted alone or as a token; otherwise an active search runs with `include_total=false`; only browse asks for counts. Paginate with `next_cursor`, never `total_estimate` (`app/plant-browser/search-session.ts`, `services/species_catalog_read/search.rs`).
+- Search admission counts normalized characters: none browses, fewer than 2 stays local as too short, except one Han or kana character (scripts from `scripts/species-search-scripts-15.txt`, 2.1-Q369), which is admitted alone or as a token; otherwise an active search runs with `include_total=false`; only browse asks for counts. Paginate with `next_cursor`, never `total_estimate` (`app/plant-browser/search-session.ts`, `services/species_parquet_adapter.rs`).
 - Ranking with search text: exact displayed Common Name, prefix, contains all tokens, selected-language alternate names, then `bm25(species_search_fts, 8, 10, 5, 1, 1)`; English never stands in for another selected language; clearing the text returns the chosen browse order (`db/query_builder.rs` tests).
 - Browse orders (`Sort` in `canopi-types/src/species.rs`: Recommended, Name, Height, Edibility; `Relevance` only with search text) page as keyset phases, each with an indexed predicate and a numeric key or the Canonical Name, unioned one `LIMIT`ed subquery per phase in a `MATERIALIZED` CTE, so every page is an index walk. A cursor that does not fit the order restarts the browse (`browse_sorts_build_one_index_ordered_subquery_per_phase`, `cursors_that_do_not_fit_the_sort_restart_the_browse` in `db/query_builder.rs`).
 - Never order a browse by an expression over the whole table or page with `OR … IS NULL` cursors: both fall back to a full sort. The guard tests check the SQL text; nothing inspects the query plan (advice).
@@ -68,8 +68,8 @@ Schema change (exports at `~/projects/canopi-data/data/exports/`): `schema-contr
 | Preparation | `scripts/prepare-db.py` | `scripts/test_prepare_db.py` |
 | Normalization | `canopi-types/species-search-normalization.json`, `canopi-search-text` | `canopi-search-text/tests/search_text.rs`, `test_species_search_normalization.py`, `species_search_normalization.rs`, `species-search-normalization.test.ts` |
 | Admission | `desktop/src/db/plant_catalog_connection.rs`, `db/mod.rs` | `db/mod.rs` tests |
-| Query builder | `desktop/src/db/query_builder/` | `db/query_builder.rs` tests |
-| Read projections | `desktop/src/services/species_catalog_read/` | module tests, latency harness |
+| Search index & ranking | `desktop/src/services/species_parquet_catalog.rs` | `species_parquet_catalog_tests.rs` |
+| Read projections | `desktop/src/services/species_parquet_adapter.rs` | module tests |
 | Workbench | `desktop/web/src/app/plant-browser/` | `species-catalog-*.test.ts`, `plant-catalog-browser.test.tsx` |
 | Web artifact | `scripts/generate-web-catalog.py`, `desktop/web/src/web/duckdb-wasm-catalog.ts` | `web-catalog-artifact-contract.test.ts`, `duckdb-wasm-*.test.ts`, `web-species-catalog-*.test.ts(x)` |
 | User DB | `desktop/src/db/user_db.rs`, `db/mod.rs` | module tests |

@@ -141,7 +141,7 @@ describe('affected selection (canopi-f47t.52.228.10)', () => {
     // contract edited) or a hand-edited settings.ts selected no lane that compares them with what bindings-gen writes.
     const lib = readFileSync(join(REPO_ROOT, 'bindings-gen/src/lib.rs'), 'utf8')
     const outputs = [...lib.matchAll(/^const [A-Z_]+: &str =\s*"(desktop\/[^"]+)";/gm)].map((match) => match[1] ?? '')
-    expect(outputs).toEqual(expect.arrayContaining(['desktop/web/src/generated/settings.ts', 'desktop/src/db/plant_filter_fields.rs']))
+    expect(outputs).toEqual(expect.arrayContaining(['desktop/web/src/generated/settings.ts', 'desktop/web/src/generated/plant-filter-fields.ts']))
     for (const path of [...outputs, 'scripts/web_catalog_artifact_contract.py', 'scripts/species_catalog_contract.py',
       'scripts/species_search_normalization.py', 'scripts/schema-contract.json', 'rust-toolchain.toml']) {
       repo.reset()

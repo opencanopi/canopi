@@ -18,7 +18,6 @@ pub mod settings;
 mod settings_reader_release_tests;
 mod settings_record;
 pub mod species_catalog;
-pub(crate) mod species_catalog_read;
 pub mod species_parquet_adapter;
 pub mod species_parquet_catalog;
 pub mod species_parquet_detail;
