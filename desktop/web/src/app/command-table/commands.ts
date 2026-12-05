@@ -4,7 +4,6 @@
 // edition capabilities (contracts §21, 2.1-M163, 2.1-Q358).
 
 import type { EditionCapabilityId } from '../../generated/edition-capabilities'
-import type { LocaleKey } from '../../generated/locale-keys'
 
 export type ShellCommandId =
   | 'file.new'
@@ -57,12 +56,4 @@ export const SHELL_COMMAND_REQUIRES: Readonly<Partial<Record<ShellCommandId, rea
   'file.save': ['file-home'],
   'file.saveAs': ['save-as-path'],
   'file.exit': ['quit-app'],
-  'file.addData': ['site-data-below-limit'],
-  'file.dataLibrary': ['site-data-below-limit'],
-  'siteData.profile': ['site-data-below-limit'],
-}
-
-/** Localised Instead note key for a lacking capability set (2.1-M163, 2.1-Q358). */
-export function insteadNoteKeyFor(lacking: readonly EditionCapabilityId[]): LocaleKey | undefined {
-  return lacking.length > 0 ? 'editionCapability.needsDesktop' : undefined
 }

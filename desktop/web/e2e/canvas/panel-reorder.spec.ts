@@ -24,7 +24,8 @@ async function openStories(page: Page): Promise<Locator> {
   await chooseFixtureFromStart(page, FIXTURE)
   await expect(designMap(page)).toBeVisible()
   await expectCanvasDrawn(page)
-  await page.getByRole('navigation', { name: 'Web Edition panels' }).getByRole('button', { name: 'Stories' }).click()
+  await page.getByRole('menuitem', { name: 'View' }).click()
+  await page.getByRole('menuitem', { name: /Stories/ }).click()
   const steps = page.getByRole('list', { name: 'Steps of Tour' })
   for (let added = 0; added < ADDED_STEPS; added += 1) {
     await page.getByRole('button', { name: 'Add the current view as a step' }).click()

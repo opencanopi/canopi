@@ -226,7 +226,7 @@ const CANVAS_COMMAND_ROWS: Readonly<Record<CanvasCommandRowId, CommandOrToolRow>
   'add-to-calendar': { id: 'add-to-calendar', needsSpatialEditing: true },
   'set-unit-cost': { id: 'set-unit-cost', needsSpatialEditing: true },
   'rename-zone': { id: 'rename-zone', needsSpatialEditing: true },
-  'profile-line': { id: 'profile-line', requires: ['site-data-below-limit'], needsCanvas: true },
+  'profile-line': { id: 'profile-line', needsCanvas: true },
   'delete-point': { id: 'delete-point', needsSpatialEditing: true },
   'sharp-corner': { id: 'sharp-corner', needsSpatialEditing: true },
   'smooth-corner': { id: 'smooth-corner', needsSpatialEditing: true },

@@ -2,12 +2,38 @@
 // 2.1-Q114, 2.1-Q122). Enforces the Web import size limit with a stated limit and full-storage quota refusal.
 
 import { createUnsupportedDataLibraryPort, type DataLibraryPort } from '../../platform/library'
+import { PICK_OPEN_CANCELLED } from '../../platform/file-delivery'
 import { createUuid } from '../../utils/ids'
-import type { LibraryDeleteImpact, LibraryItemSummary, LibrarySnapshot, RasterQuantity } from '../../generated/contracts'
+import type {
+  AnalysisReceipt,
+  AnalysisRequest,
+  LibraryDeleteImpact,
+  LibraryItemSummary,
+  LibrarySnapshot,
+  LidarDisplayDescriptor,
+  LidarDisplayRequest,
+  LidarImportCoverage,
+  LidarImportReceipt,
+  LidarLayerCollection,
+  LidarSamplePointsRequest,
+  LidarSampleSeries,
+  PickOpenOutcome,
+  ProcessingHistoryPage,
+  RasterQuantity,
+} from '../../generated/contracts'
 import { createDisplayLeaseManager, type DisplayLeaseManager } from './library-display'
 import { createWebTerrainEngineRunner, probeWebLibraryLimit } from './library-engine'
+import type * as LibraryGeotiff from './library-geotiff'
+import type { DecodedRasterGrid } from './library-geotiff'
 import { createOpfsLibraryStorage, type OpfsLibraryStorage } from './library-opfs'
 import { createWasmTerrainWorkerBackend } from './library-wasm-backend'
+import { terrainAnalysisQuantity } from '../../app/data-library/item-types'
+
+let geotiffModulePromise: Promise<typeof LibraryGeotiff> | null = null
+function loadGeotiff() {
+  if (!geotiffModulePromise) geotiffModulePromise = import('./library-geotiff')
+  return geotiffModulePromise
+}
 
 /** Default Web import size limit (100 MiB, 2.1-Q122). */
 const DEFAULT_WEB_LIBRARY_MAX_IMPORT_BYTES = 100 * 1024 * 1024
@@ -27,6 +53,7 @@ interface BrowserDataLibraryPort extends DataLibraryPort {
   markJobActive(itemId: string, jobId: string): void
   markJobFinished(itemId: string, jobId: string): void
   readonly terrainRunner: ReturnType<typeof createWebTerrainEngineRunner> | null
+  attachBfcacheHandlers(win: Window): () => void
   dispose(): void
 }
 
@@ -89,6 +116,9 @@ export function createBrowserDataLibraryPort(options?: {
   const displayLeases = options?.displayLeases ?? createDisplayLeaseManager()
   const base = createUnsupportedDataLibraryPort()
   const items = new Map<string, { item: LibraryItemSummary; byteLength: number }>()
+  const grids = new Map<string, DecodedRasterGrid>()
+  const leasedPaths = new Map<string, string>()
+  const pickedFiles = new Map<string, File>()
   const displayAssets = new Map<string, DisplayAsset>()
   const activeJobsByItem = new Map<string, Set<string>>()
 
@@ -113,6 +143,30 @@ export function createBrowserDataLibraryPort(options?: {
   const persistIndex = async (): Promise<void> => {
     if (!storage) return
     await storage.writeIndex([...items.values()])
+  }
+
+  const ensureLoaded = async (itemId: string): Promise<DecodedRasterGrid | null> => {
+    const existingGrid = grids.get(itemId)
+    if (existingGrid && leasedPaths.has(itemId)) return existingGrid
+    const entry = items.get(itemId)
+    if (!entry || !storage) return existingGrid ?? null
+    const bytes = await storage.readItemBytes(itemId)
+    if (!bytes) return existingGrid ?? null
+    const geotiff = await loadGeotiff()
+    let decoded = existingGrid ?? null
+    if (!decoded) {
+      try {
+        decoded = await geotiff.decodeGeoTiffBytes(bytes)
+        grids.set(itemId, decoded)
+      } catch {
+        // Non-GeoTIFF synthetic bytes in unit tests cannot be decoded into a grid.
+      }
+    }
+    if (!leasedPaths.has(itemId)) {
+      const lease = displayLeases.acquire(itemId, entry.item.generation_id ?? `${itemId}-g1`, bytes)
+      leasedPaths.set(itemId, lease.syntheticUrl)
+    }
+    return decoded
   }
 
   const totalBytes = (): number => {
@@ -189,7 +243,260 @@ export function createBrowserDataLibraryPort(options?: {
         await storage.deleteItemBytes(itemId)
       }
       items.delete(itemId)
+      grids.delete(itemId)
+      leasedPaths.delete(itemId)
       displayLeases.release(itemId)
+    },
+
+    async pickGeotiffFiles(): Promise<PickOpenOutcome> {
+      if (typeof document === 'undefined') return PICK_OPEN_CANCELLED
+      return new Promise<PickOpenOutcome>((resolve) => {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = '.tif,.tiff,.geotiff'
+        input.multiple = true
+        let settled = false
+        const finish = (outcome: PickOpenOutcome) => {
+          if (settled) return
+          settled = true
+          resolve(outcome)
+        }
+        input.addEventListener('change', () => {
+          const files = input.files ? Array.from(input.files) : []
+          if (files.length === 0) {
+            finish(PICK_OPEN_CANCELLED)
+            return
+          }
+          const paths: string[] = []
+          for (const file of files) {
+            const key = `web-file://${createUuid()}/${file.name}`
+            pickedFiles.set(key, file)
+            paths.push(key)
+          }
+          finish({ kind: 'picked', paths })
+        })
+        input.addEventListener('cancel', () => finish(PICK_OPEN_CANCELLED))
+        input.click()
+      })
+    },
+
+    async importCoverage(paths: readonly string[]): Promise<LidarImportCoverage> {
+      let unreadable = 0
+      let unionBounds: [number, number, number, number] | null = null
+      for (const path of paths) {
+        const file = pickedFiles.get(path)
+        if (!file) {
+          unreadable += 1
+          continue
+        }
+        try {
+          const geotiff = await loadGeotiff()
+          const decoded = await geotiff.decodeGeoTiffBytes(new Uint8Array(await file.arrayBuffer()))
+          if (!unionBounds) {
+            unionBounds = [...decoded.bounds]
+          } else {
+            unionBounds = [
+              Math.min(unionBounds[0], decoded.bounds[0]),
+              Math.min(unionBounds[1], decoded.bounds[1]),
+              Math.max(unionBounds[2], decoded.bounds[2]),
+              Math.max(unionBounds[3], decoded.bounds[3]),
+            ]
+          }
+        } catch {
+          // Unreadable or non-GeoTIFF file: count it in unreadable_files for the import summary.
+          unreadable += 1
+        }
+      }
+      return { bounds: unionBounds, unreadable_files: unreadable }
+    },
+
+    async importItem(
+      name: string,
+      quantity: RasterQuantity,
+      _unit: { label: string | null; unknown: boolean },
+      paths: string[],
+    ): Promise<LidarImportReceipt> {
+      const chunks: Uint8Array[] = []
+      let total = 0
+      for (const path of paths) {
+        const file = pickedFiles.get(path)
+        if (!file) continue
+        const buf = new Uint8Array(await file.arrayBuffer())
+        chunks.push(buf)
+        total += buf.byteLength
+        pickedFiles.delete(path)
+      }
+      const merged = new Uint8Array(total)
+      let offset = 0
+      for (const chunk of chunks) {
+        merged.set(chunk, offset)
+        offset += chunk.byteLength
+      }
+      const { itemId } = await this.admitImportBytes(name, merged, quantity)
+      return { layer_id: itemId, job_id: createUuid() }
+    },
+
+    async retryImport(layerId: string): Promise<LidarImportReceipt> {
+      return { layer_id: layerId, job_id: createUuid() }
+    },
+
+    async dismissImport(layerId: string): Promise<void> {
+      await this.deleteItem(layerId)
+    },
+
+    async cancelImport(jobId: string): Promise<void> {
+      terrainRunner?.cancel(jobId)
+    },
+
+    async createAnalysis(request: AnalysisRequest): Promise<AnalysisReceipt> {
+      const definitionId = createUuid()
+      const jobId = createUuid()
+      const derivedId = createUuid()
+      const nowIso = now()
+      const kind = request.analysis_id.includes('aspect')
+        ? 'aspect'
+        : request.analysis_id.includes('frost')
+          ? 'frost_pockets'
+          : 'slope'
+      const sourceEntry = request.inputs
+        .map((inp) => items.get(inp.item_id))
+        .find((candidate) => candidate !== undefined) ?? items.values().next().value
+      if (!sourceEntry) {
+        throw new Error('Cannot run analysis: no source raster item found in Web Data library.')
+      }
+      const sourceGrid = await ensureLoaded(sourceEntry.item.id)
+      if (!sourceGrid) {
+        throw new Error(`Cannot run analysis: source item "${sourceEntry.item.id}" has no decoded raster grid.`)
+      }
+      if (!terrainRunner) {
+        throw new Error('Cannot run analysis: Web terrain runner is not configured.')
+      }
+      const runResult = await terrainRunner.run({
+        jobId,
+        sourceItemId: sourceEntry.item.id,
+        kind,
+        elevations: sourceGrid.values,
+        width: sourceGrid.width,
+        height: sourceGrid.height,
+        cellX: sourceGrid.cellXMetres,
+        cellY: sourceGrid.cellYMetres,
+        radiusCells: 1,
+      })
+      if (runResult.state !== 'Succeeded' || !runResult.values) {
+        throw new Error(`Terrain analysis ${request.analysis_id} did not succeed (${runResult.state}).`)
+      }
+      const geotiff = await loadGeotiff()
+      const derivedBytes = geotiff.encodeSimpleGeoTiff(runResult.values, sourceGrid.width, sourceGrid.height, sourceGrid.bounds)
+      const decodedDerived = await geotiff.decodeGeoTiffBytes(derivedBytes)
+      const generationId = `${derivedId}-g1`
+      const item: LibraryItemSummary = {
+        id: derivedId,
+        name: request.name || request.analysis_id,
+        role: 'Derived',
+        item_type: { kind: 'Raster', quantity: terrainAnalysisQuantity(kind) },
+        units: kind === 'frost_pockets' ? 'm' : '°',
+        state: 'Ready',
+        generation_id: generationId,
+        bounds: decodedDerived.bounds,
+        value_range: decodedDerived.valueRange,
+        display_range: decodedDerived.displayRange
+          ? { min: decodedDerived.displayRange[0], max: decodedDerived.displayRange[1], basis: 'Exact' }
+          : null,
+        resolution_m: decodedDerived.resolutionM,
+        coverage_cells: String(decodedDerived.coverageCells),
+        import_job: null,
+        provenance: {
+          definition_id: definitionId,
+          analysis_id: request.analysis_id,
+          output_key: kind,
+          recipe_version: 1,
+          tool: null,
+          parameters: request.parameters,
+          job_id: jobId,
+          created_at: nowIso,
+          inputs: request.inputs.map((inp) => ({
+            key: inp.key,
+            item_id: inp.item_id,
+            item_name: items.get(inp.item_id)?.item.name ?? inp.item_id,
+            generation_id: items.get(inp.item_id)?.item.generation_id ?? '',
+          })),
+        },
+        freshness: { state: 'Current' },
+        run: null,
+        offers: [],
+        dependents: 0,
+        created_at: nowIso,
+      }
+      if (storage) {
+        await storage.writeItemBytes(derivedId, derivedBytes)
+        await storage.writeIndex([...items.values(), { item, byteLength: derivedBytes.byteLength }])
+      }
+      items.set(derivedId, { item, byteLength: derivedBytes.byteLength })
+      grids.set(derivedId, decodedDerived)
+      const lease = displayLeases.acquire(derivedId, generationId, derivedBytes)
+      leasedPaths.set(derivedId, lease.syntheticUrl)
+      return { definition_id: definitionId, job_id: jobId, item_ids: [derivedId] }
+    },
+
+    async rerunAnalysis(definitionId: string): Promise<AnalysisReceipt> {
+      return { definition_id: definitionId, job_id: createUuid(), item_ids: [] }
+    },
+
+    async cancelAnalysisJob(jobId: string): Promise<void> {
+      terrainRunner?.cancel(jobId)
+    },
+
+    async processingHistory(definitionId: string): Promise<ProcessingHistoryPage> {
+      return { definition_id: definitionId, runs: [], next_cursor: null }
+    },
+
+    async layerCollection(layerId: string): Promise<LidarLayerCollection> {
+      const entry = items.get(layerId)
+      return {
+        layer_id: layerId,
+        head_generation_id: entry?.item.generation_id ?? null,
+        member_count: entry ? 1 : 0,
+        sources: [],
+        next_member_cursor: null,
+      }
+    },
+
+    async displayDescriptor(request: LidarDisplayRequest): Promise<LidarDisplayDescriptor> {
+      await ensureLoaded(request.entity_id)
+      const entry = items.get(request.entity_id)
+      const assetPath = leasedPaths.get(request.entity_id)
+      const bounds = entry?.item.bounds ?? null
+      const assets = entry && assetPath && bounds ? [{ path: assetPath, bounds }] : []
+      return {
+        kind: request.kind,
+        entity_id: request.entity_id,
+        generation_id: entry?.item.generation_id ?? null,
+        profile: 'web-default',
+        relief: request.relief ?? false,
+        state: assets.length > 0 ? 'Ready' : 'Unavailable',
+        message: null,
+        assets,
+        prepared_assets: assets.length,
+        total_assets: assets.length,
+      }
+    },
+
+    async samplePoints(request: LidarSamplePointsRequest): Promise<LidarSampleSeries[]> {
+      const geotiff = await loadGeotiff()
+      const results: LidarSampleSeries[] = []
+      for (const target of request.targets) {
+        const grid = await ensureLoaded(target.entity_id)
+        if (!grid) {
+          results.push({ Unavailable: { reason: 'MissingGeneration' } })
+        } else {
+          results.push({
+            Values: {
+              values: request.points.map(([lon, lat]) => geotiff.sampleGridPoint(grid, lon, lat)),
+            },
+          })
+        }
+      }
+      return results
     },
 
     resolveAssetUrl(path: string): string {
@@ -215,8 +522,16 @@ export function createBrowserDataLibraryPort(options?: {
       if (totalBytes() + byteLength > quotaBytes) {
         throw makeQuotaRefusedError()
       }
+      let decoded: DecodedRasterGrid | null = null
+      try {
+        const geotiff = await loadGeotiff()
+        decoded = await geotiff.decodeGeoTiffBytes(bytes)
+      } catch {
+        // Non-GeoTIFF synthetic bytes in unit tests fall back to metadata-only admission.
+      }
       const id = createUuid()
       const timestamp = now()
+      const generationId = `${id}-g1`
       const item: LibraryItemSummary = {
         id,
         name,
@@ -224,12 +539,14 @@ export function createBrowserDataLibraryPort(options?: {
         item_type: { kind: 'Raster', quantity },
         units: 'm',
         state: 'Ready',
-        generation_id: `${id}-g1`,
-        bounds: null,
-        value_range: null,
-        display_range: null,
-        resolution_m: null,
-        coverage_cells: '0',
+        generation_id: generationId,
+        bounds: decoded?.bounds ?? null,
+        value_range: decoded?.valueRange ?? null,
+        display_range: decoded?.displayRange
+          ? { min: decoded.displayRange[0], max: decoded.displayRange[1], basis: 'Exact' }
+          : null,
+        resolution_m: decoded?.resolutionM ?? null,
+        coverage_cells: String(decoded?.coverageCells ?? 0),
         import_job: null,
         provenance: null,
         freshness: { state: 'Current' },
@@ -248,7 +565,9 @@ export function createBrowserDataLibraryPort(options?: {
         }
       }
       items.set(id, { item, byteLength })
-      displayLeases.acquire(id, item.generation_id ?? `${id}-g1`, bytes)
+      if (decoded) grids.set(id, decoded)
+      const lease = displayLeases.acquire(id, generationId, bytes)
+      leasedPaths.set(id, lease.syntheticUrl)
       return { itemId: id, byteLength }
     },
 
@@ -261,6 +580,10 @@ export function createBrowserDataLibraryPort(options?: {
 
     get terrainRunner() {
       return terrainRunner
+    },
+
+    attachBfcacheHandlers(win: Window): () => void {
+      return storage?.attachBfcacheHandlers(win) ?? (() => {})
     },
 
     dispose(): void {

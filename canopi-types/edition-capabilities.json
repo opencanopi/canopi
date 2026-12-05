@@ -136,15 +136,6 @@
       "reason": "browsers have no native host log file",
       "instead": "host log section omitted from Web problem report",
       "decided": "2.1-M412"
-    },
-    {
-      "id": "site-data-below-limit",
-      "kind": "gate",
-      "lacks": ["web"],
-      "reason": "not built yet",
-      "instead": "Needs Canopi Desktop",
-      "decided": "2.1-Q122",
-      "pending": "N5"
     }
   ]
 }

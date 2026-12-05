@@ -153,7 +153,7 @@ describe('edition-root-parity (design check A33, ADR 0022, ADR 0030, 2.1-M211)',
     expect(desktopPanelIds).toContain('favorites')
     expect(desktopPanelIds).toContain('site-data')
     expect(webPanelIds).toContain('favorites')
-    expect(webPanelIds).not.toContain('site-data')
+    expect(webPanelIds).toContain('site-data')
 
     for (const os of ALL_RUNTIME_OS) {
       const desktopCaps = capabilitiesForEdition('desktop', os)

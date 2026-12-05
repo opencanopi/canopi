@@ -33,7 +33,6 @@ In 2.0 Desktop and Web differ in 43 places; 9 have a platform reason, the rest g
 | Ctrl+N, Ctrl+W, Ctrl+1-9, Ctrl+Shift+P (keymap rows) | gate | Web | browsers reserve them | the chords both editions share: Alt+Shift+N, Alt+Shift+W, Alt+Shift+1-9, Alt+Shift+P | 2.1-Q117, 2.1-Q132, 2.1-Q343 |
 | Saved stamp larger than the per-stamp cap | adapter | both | payload admission in `canopi-format` | `stamp_too_large{limit}`; Export stamp offered | 2.1-Q173 |
 | Problem-report folder names | adapter | Web | no named app folders | `<path>` instead of `<home-dir>` and the other named folders | 2.1-M113 |
-| Site data below the limit: import, display, pin, Profile, terrain analyses (pending: plan N5) | gate | Web | not built yet | "Needs Canopi Desktop" | 2.1-Q114, 2.1-Q65, 2.1-Q122 |
 
 - **Decided alignments.** The full catalog on both (2.1-Q113, one artifact if 2.1-E1 holds); Site data on Web up to a measured limit in the browser's private file storage, with display, pin, Profile and the terrain analyses in the library worker, in 2.1 (2.1-Q114, 2.1-Q65, 2.1-Q122); offline Web (2.1-Q116, ADR 0029); one keymap of browser-safe chords and a browser-safe palette chord, with Desktop keeping its OS-standard aliases and Ctrl+Shift+P (2.1-Q117, 2.1-Q132); stamps, the Notebook, the command palette, the problem report and the error boundary on both.
   - Every chord is checked first against a reserved-chord table, and Ctrl+K stays place search (2.1-Q343).

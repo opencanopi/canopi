@@ -1,6 +1,6 @@
 import { canvasPdf, canExportCanvasPdf } from '../../app/canvas-pdf/live'
 import { closeCommandPalette, commandPaletteOpen, openCommandPalette } from '../../app/shell/dialogs'
-import { BROWSER_RESERVED_CHORDS, insteadNoteKeyFor } from '../../app/command-table'
+import { BROWSER_RESERVED_CHORDS } from '../../app/command-table'
 import { navigateTo, type Panel, type SidePanel } from '../../app/shell/state'
 import { designSessionStore } from '../../app/document-session/store'
 import {
@@ -39,6 +39,7 @@ export const BROWSER_SHELL_CAPABILITY_IDS = [
   'renameDesign',
   'downloadCanopi',
   'revertDesign',
+  'addData',
   'openDataLibrary',
   'importGeoJson',
   'exportCanvasPdf',
@@ -60,6 +61,7 @@ export const BROWSER_SHELL_CAPABILITY_IDS = [
   'navigateConsortium',
   'navigateDesignNotebook',
   'navigateStories',
+  'startProfile',
   'toggleToolNames',
   'toggleZoneDimensions',
   'showSatellite',
@@ -161,14 +163,6 @@ export function createBrowserShellCatalog(
     execute: () => capabilities.navigate(panel),
     isExecutionDisabled: needsDesign,
   })
-  const lackingCommand = (capability: 'site-data-below-limit') => {
-    const noteKey = insteadNoteKeyFor([capability])
-    return {
-      execute: () => {},
-      lacking: [capability] as const,
-      ...(noteKey ? { noteKey } : {}),
-    }
-  }
   return composeShellCommandCatalog({
     ...createWorkspaceShellCapabilities(),
     newDesign: { execute: () => capabilities.newDesign() },
@@ -183,7 +177,6 @@ export function createBrowserShellCatalog(
       execute: () => capabilities.revertDesign(),
       isExecutionDisabled: (state) => needsChangeable(state) || !state.revertAvailable,
     },
-    openDataLibrary: lackingCommand('site-data-below-limit'),
     importGeoJson: {
       execute: () => capabilities.importGeoJson(),
       isExecutionDisabled: (state) => needsChangeable(state) || !canvasReady(),
@@ -206,7 +199,7 @@ export function createBrowserShellCatalog(
     },
     navigateCanvas: { execute: () => capabilities.navigate('canvas') },
     navigateLayers: designPanel('layers'),
-    navigateSiteData: lackingCommand('site-data-below-limit'),
+    navigateSiteData: designPanel('site-data'),
     navigateSpeciesKey: designPanel('species-key'),
     navigatePlantDatabase: { execute: () => capabilities.navigate('plant-db') },
     navigateFavorites: { execute: () => capabilities.navigate('favorites') },

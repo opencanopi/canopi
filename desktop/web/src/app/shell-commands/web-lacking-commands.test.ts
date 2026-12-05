@@ -25,14 +25,12 @@ describe('2.1-Q358 commands Web lacks', () => {
     const fileMenu = projection.menus.find((menu) => menu.id === 'file')
     const library = fileMenu?.sections.flat().find((command) => (command.id as string) === 'file.dataLibrary')
     expect(library, 'the Data library command is in the Web File menu').toBeDefined()
-    expect(library?.disabled).toBe(true)
-    const note = noteOf(library)
-    expect(typeof note === 'string' && note.trim().length > 0, 'the menu row carries its note').toBe(true)
+    expect(library?.disabled).toBe(false)
+    expect(noteOf(library)).toBeUndefined()
 
-    // The palette lists the catalogue's palette rows: the lacking row is one of them, greyed, with the same note.
+    // 2.1-Q122 (N5e-2): Data library is now enabled on Web in both the File menu and palette.
     const entry = catalog.find((row) => (row.id as string) === 'file.dataLibrary')
     expect(entry?.palette, 'the Data library command is in the Web palette').toBe(true)
-    expect(entry?.isProjectionDisabled(STATE), 'greyed in the palette').toBe(true)
-    expect(noteOf(projection.commands.get(entry!.id)), 'the palette row carries the same note').toBe(note)
+    expect(entry?.isProjectionDisabled(STATE), 'enabled in the palette').toBe(false)
   })
 })

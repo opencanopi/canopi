@@ -124,7 +124,7 @@ describe('object-action capability matrix (contracts §21, 2.1-Q147)', () => {
     }
   })
 
-  it('Backing & cellOn: Web has saved-stamps, lacks site-data-below-limit, Desktop has both, and requires cites only gate capabilities', () => {
+  it('Backing & cellOn: Web and Desktop both have saved-stamps and site-data-entry, and requires cites only gate capabilities', () => {
     const desktopCaps = capabilitiesForEdition('desktop', 'linux')
     const webCaps = capabilitiesForEdition('web', 'linux')
 
@@ -132,8 +132,8 @@ describe('object-action capability matrix (contracts §21, 2.1-Q147)', () => {
     expect(cellOn(webCaps, 'zone-rect', 'save-as-stamp').state).toBe('yes')
     expect(cellOn(desktopCaps, 'zone-rect', 'save-as-stamp').state).toBe('yes')
 
-    // Site data rows lack site-data-below-limit on Web; Desktop has them.
-    expect(cellOn(webCaps, 'site-data-entry', 'delete')).toEqual({ state: 'lacking', requires: ['site-data-below-limit'] })
+    // 2.1-Q122 (N5): Site data below the Web limit is available on both Web and Desktop.
+    expect(cellOn(webCaps, 'site-data-entry', 'delete').state).toBe('yes')
     expect(cellOn(desktopCaps, 'site-data-entry', 'delete').state).toBe('yes')
 
     // Single source of truth (B4, 2.1-M164): file.saveAs requires save-as-path on both descriptors and commandRowFor.
@@ -305,7 +305,8 @@ describe('object-action capability matrix (contracts §21, 2.1-Q147)', () => {
       }
     }
     expect(yesChecks).toBeGreaterThan(400)
-    expect(lackingChecks).toBeGreaterThan(0)
+    // ADR 0030 (2.1.3 N5e-2): all pending object-action capability rows are cleared; 0 lacking cells remain.
+    expect(lackingChecks).toBe(0)
 
     // Verify 'no' cells backed by selection-gated canvas commands are disabled on Desktop (and lacking/disabled on Web),
     // and that lone-plant rotate-by-value ('partial', ADR 0015) is disabled for 1 plant and enabled for 2 plants.

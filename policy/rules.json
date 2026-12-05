@@ -484,10 +484,7 @@
         ],
         "to": [
           "ipc/**",
-          "app/canvas-map-surface/desktop-workspace-map-contribution-adapter.ts",
-          "maplibre/raster-display/**",
-          "app/data-library/library-store.ts",
-          "app/data-library/display.ts"
+          "app/canvas-map-surface/desktop-workspace-map-contribution-adapter.ts"
         ],
         "packages": [
           "@tauri-apps/**"

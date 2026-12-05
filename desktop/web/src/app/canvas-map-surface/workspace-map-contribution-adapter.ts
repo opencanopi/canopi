@@ -3,11 +3,15 @@ import { canvasPaintRevision, readCanvasPaintTokens } from '../../canvas/theme-r
 import type { DesignSessionStore } from '../document-session/store'
 import { isDarkMapBackdrop, mapBackdropOf, mapTerrainStateOf } from '../settings/state'
 import { myLocation } from '../my-location/session'
-import { presentedMapLayers, storyPresentationHidesEditingAids } from '../story-presentation/overrides'
+import { presentedMapLayers, storyPresentationHidesEditingAids, storyPresentationOverrides } from '../story-presentation/overrides'
+import { readCurrentLidarPresentation } from '../data-library/library-store'
+import { lidarDisplayDescriptors, lidarDisplayLayers } from '../data-library/display'
+import { pin, profileLine } from '../data-library/site-transients'
+import { profileHover } from '../data-library/profile'
 import type { MapLibreApi } from '../../maplibre/loader'
 import type { TerrainLayerState, TerrainProtocolSupport } from '../../maplibre/terrain'
 import { loadMapLibreTerrainSupport } from '../../maplibre/terrain-loader'
-import type { RasterDisplay, RasterDisplayLayer, RasterDisplayMap, RasterDisplayOptions } from '../../maplibre/raster-display/adapter'
+import { createRasterDisplay, type RasterDisplay, type RasterDisplayLayer, type RasterDisplayMap, type RasterDisplayOptions } from '../../maplibre/raster-display/adapter'
 import type { CanvasMapSurfaceOverlaySnapshot } from './overlays'
 import { USER_LOCATION_OVERLAY_PORT, type UserLocationOverlayPort } from './user-location-overlay-port'
 import type { SiteMapOverlay } from '../../maplibre/site-overlay'
@@ -59,6 +63,35 @@ const NO_EDITION_ADDITIONS: WorkspaceMapEditionAdditions = Object.freeze({
   lidar: [],
   site: null,
 })
+
+/** Shared Site data overlay + raster display capabilities used by both Desktop and Web (2.1-Q122). */
+export function readSharedSiteDataAdditions(): WorkspaceMapEditionAdditions {
+  const point = pin.value
+  const line = profileLine.value
+  return {
+    lidar: lidarDisplayLayers(
+      readCurrentLidarPresentation(),
+      lidarDisplayDescriptors.value,
+      storyPresentationOverrides.value?.siteDataIds ?? null,
+    ),
+    site: point || line
+      ? {
+          pin: point ? [point.lon, point.lat] : null,
+          profileLine: line ? line.map((vertex) => [vertex.lon, vertex.lat] as const) : null,
+        }
+      : null,
+  }
+}
+
+export function createSharedSiteDataMapCapabilities(): Pick<WorkspaceMapContributionAdapter, 'createRasterDisplay' | 'readSiteHover'> {
+  return {
+    createRasterDisplay: (map, options) => createRasterDisplay(map, options),
+    readSiteHover: () => {
+      const hover = profileHover.value
+      return hover ? [hover.lon, hover.lat] : null
+    },
+  }
+}
 
 /**
  * Shared Q45 contribution reader: null without a Design or a plane, else the

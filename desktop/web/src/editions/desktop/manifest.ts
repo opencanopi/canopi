@@ -12,16 +12,10 @@ const DESKTOP_ONLY_COMMAND_GATES: Readonly<Record<string, EditionCapabilityId>> 
   'file.open': 'file-home',
   'file.save': 'file-home',
   'file.saveAs': 'save-as-path',
-  'file.addData': 'site-data-below-limit',
-  'file.dataLibrary': 'site-data-below-limit',
   'file.exit': 'quit-app',
-  'nav.siteData': 'site-data-below-limit',
-  'siteData.profile': 'site-data-below-limit',
 }
 
-const DESKTOP_ONLY_PANEL_GATES: Readonly<Record<string, EditionCapabilityId>> = {
-  'site-data': 'site-data-below-limit',
-}
+const DESKTOP_ONLY_PANEL_GATES: Readonly<Record<string, EditionCapabilityId>> = {}
 
 const e = (id: string, gatedBy?: EditionCapabilityId): EditionManifestEntry =>
   gatedBy ? { id, gatedBy } : { id }
@@ -43,7 +37,7 @@ export const DESKTOP_EDITION_MANIFEST: EditionManifest = {
     e('hillshade'),
     e('scene'),
     e('my-location', 'my-location'),
-    e('site-data-rasters', 'site-data-below-limit'),
+    e('site-data-rasters'),
   ],
   panels: DESKTOP_SHELL_COMMAND_CATALOG
     .filter((cmd) => cmd.panel !== undefined)

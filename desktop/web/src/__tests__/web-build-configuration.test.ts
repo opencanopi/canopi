@@ -266,7 +266,6 @@ describe('Web Edition build configuration', () => {
       writeFileSync(join(dist, 'assets', 'tauri-2f3a.js'), 'export{}\n')
       writeFileSync(join(dist, 'assets', 'cog_tiler_wasm_bg-1.wasm'), '\0asm')
       expect(scanWebBuild(dist).sort()).toEqual([
-        'assets/cog_tiler_wasm_bg-1.wasm is a Desktop-only raster decoder',
         'assets/tauri-2f3a.js is the Desktop-only chunk tauri; the Web entry graph reached a Desktop-only package',
         'assets/web-1.js contains __TAURI_INTERNALS__',
         'assets/web-1.js contains plugin:dialog|',
@@ -281,7 +280,7 @@ describe('Web Edition build configuration', () => {
       webForbiddenPackages: string[]
       webForbiddenChunks: string[]
     }
-    expect(facts.webForbiddenPackages).toEqual(expect.arrayContaining(['@tauri-apps', 'cog-tiler-wasm']))
+    expect(facts.webForbiddenPackages).toEqual(expect.arrayContaining(['@tauri-apps']))
     expect(facts.webForbiddenChunks).toEqual(expect.arrayContaining(['tauri']))
     const { scanWebBuild } = await import(SCANNER_URL.href) as { scanWebBuild(distRoot: string): string[] }
     const dist = mkdtempSync(join(tmpdir(), 'canopi-web-facts-'))

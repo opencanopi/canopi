@@ -43,8 +43,6 @@
     }
   ],
   "webForbiddenPackages": [
-    "cog-tiler-wasm",
-    "canopi-raster-display",
     "@tauri-apps"
   ],
   "webForbiddenChunks": [

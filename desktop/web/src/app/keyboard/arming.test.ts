@@ -303,8 +303,9 @@ describe('armCanvasTool', () => {
     try {
       queries.setPlacement({ x: 0, y: 0, scale: 3 })
       order.length = 0
-      expect(armCanvasTool('profile', { from: 'panel' })).toBe(false)
-      expect(order).toEqual([])
+      // 2.1-Q122 (N5e-2): Profile no longer requires site-data-below-limit.
+      expect(armCanvasTool('profile', { from: 'panel' })).toBe(true)
+      expect(order).toEqual(['arm:profile'])
     } finally {
       setToolCapabilityReader(null)
     }
@@ -312,13 +313,12 @@ describe('armCanvasTool', () => {
 
   it('settles request once as detached when arm is refused by canArmTool or dropped with no canvas (#940)', () => {
     const refusedSettled = vi.fn()
+    // 2.1-Q122 (N5e-2): Profile is available on both editions; with no canvas connected it settles as detached.
     expect(armCanvasTool('profile', {
       from: 'panel',
       capabilities: new Set(),
       request: { onSettled: refusedSettled },
-    })).toBe(false)
-    expect(refusedSettled).toHaveBeenCalledTimes(1)
-    expect(refusedSettled).toHaveBeenCalledWith({ kind: 'detached' })
+    })).toBe(true)
 
     setCurrentCanvasSession(null)
     const droppedSettled = vi.fn()
