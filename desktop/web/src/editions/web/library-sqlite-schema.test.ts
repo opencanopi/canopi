@@ -373,9 +373,11 @@ describe('canopi-library v26 SQLite-over-WASM schema & OPFS chunked I/O (2.1.5 S
     })
     vi.resetModules()
     vi.doMock('@sqlite.org/sqlite-wasm', () => ({
-      default: async () => ({
-        installOpfsSAHPoolVfs: async () => mockPoolUtil,
-      }),
+      default: async (opts?: { print?: () => void; printErr?: () => void }) => {
+        opts?.print?.()
+        opts?.printErr?.()
+        return { installOpfsSAHPoolVfs: async () => mockPoolUtil }
+      },
     }))
     try {
       await import('./library-opfs.worker')

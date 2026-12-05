@@ -214,9 +214,6 @@ export function bootWebEdition(): () => void {
   window.addEventListener("pagehide", onPageHide);
   window.addEventListener("pageshow", onPageShow);
   window.addEventListener("storage", onLegacyStorage);
-  void webDataLibrary.open().catch(() => {
-    // Private-mode unavailability or held-elsewhere lock is surfaced on first library action.
-  });
   const detachLibraryBfcache = webDataLibrary.attachBfcacheHandlers(window);
 
   const disposeTheme = initTheme();

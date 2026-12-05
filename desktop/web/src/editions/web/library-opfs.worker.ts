@@ -43,7 +43,10 @@ async function ensurePoolUtil(): Promise<SahPoolUtilLike> {
   if (cachedPoolUtil) return cachedPoolUtil
   if (!poolUtilPromise) {
     poolUtilPromise = (async () => {
-      const sqlite3 = await sqlite3InitModule()
+      const noop = () => {}
+      const sqlite3 = await (Reflect.apply(sqlite3InitModule, undefined, [
+        { print: noop, printErr: noop },
+      ]) as ReturnType<typeof sqlite3InitModule>)
       if (typeof sqlite3.installOpfsSAHPoolVfs !== 'function') {
         throw new Error('OPFS SAHPool VFS is unavailable in this browsing context.')
       }

@@ -179,31 +179,30 @@ export function createBrowserDataLibraryPort(options?: {
     return sum
   }
 
+  let opened = false
+  const openLibrary = async (openOpts?: { readonly steal?: boolean }): Promise<string[]> => {
+    opened = true
+    if (!hasExplicitMaxImportBytes) {
+      const probe = await probeWebLibraryLimit()
+      if (probe.maxImportBytes > 0) effectiveMaxImportBytes = probe.maxImportBytes
+    }
+    if (!storage) return []
+    await storage.acquireLock(openOpts)
+    const persisted = await storage.readIndex<Array<{ item: LibraryItemSummary; byteLength: number }>>()
+    items.clear()
+    if (Array.isArray(persisted)) {
+      for (const entry of persisted) {
+        if (entry?.item?.id) items.set(entry.item.id, entry)
+      }
+    }
+    return storage.sweepUnclaimed(new Set(items.keys()))
+  }
+
   return {
     ...base,
-
-    async open(openOpts?: { readonly steal?: boolean }): Promise<string[]> {
-      if (!hasExplicitMaxImportBytes) {
-        const probe = await probeWebLibraryLimit()
-        if (probe.maxImportBytes > 0) {
-          effectiveMaxImportBytes = probe.maxImportBytes
-        }
-      }
-      if (!storage) return []
-      await storage.acquireLock(openOpts)
-      const persisted = await storage.readIndex<Array<{ item: LibraryItemSummary; byteLength: number }>>()
-      items.clear()
-      if (Array.isArray(persisted)) {
-        for (const entry of persisted) {
-          if (entry?.item?.id) {
-            items.set(entry.item.id, entry)
-          }
-        }
-      }
-      return storage.sweepUnclaimed(new Set(items.keys()))
-    },
-
+    open: openLibrary,
     async listLibrary(): Promise<LibrarySnapshot> {
+      if (storage && !opened) try { await openLibrary() } catch (openErr) { void openErr }
       return {
         items: [...items.values()].map((entry) => entry.item),
         engines: {
