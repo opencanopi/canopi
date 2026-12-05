@@ -497,7 +497,7 @@ jobs:
           PY
           python3 -I scripts/release_smoke.py macos-probe --app /Applications/Canopi.app \
             --design "$RUNNER_TEMP/probe/Probe garden.canopi" --from-version 9.0.0 --version 9.0.1 \
-            --settings "$HOME/Library/Application Support/com.canopi.e2e/user.db" \
+            --settings "$HOME/Library/Application Support/com.canopi.e2e/settings.json" \
             --report "$RUNNER_TEMP/probe/report.json"
 
       - name: Upload the probe's report and logs
