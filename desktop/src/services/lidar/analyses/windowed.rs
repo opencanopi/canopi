@@ -51,7 +51,12 @@ pub(super) fn run(
 ) -> Result<StagedRaster, String> {
     let library = context.library;
     let cancel = context.cancel;
-    let AnalysisLane::Windowed { halo } = context.analysis.lane;
+    let AnalysisLane::Windowed { halo } = context.analysis.lane else {
+        return Err(format!(
+            "analysis {} is not a windowed-lane recipe",
+            context.analysis.id
+        ));
+    };
     let halo = i64::from(halo);
     let input = context.input(input_key)?;
     let spec = context.input_spec(input_key)?;

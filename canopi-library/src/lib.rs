@@ -21,3 +21,4 @@ pub mod lineage;
 pub mod names;
 #[cfg(feature = "catalogue")]
 pub mod repository;
+pub mod vector_geojson;

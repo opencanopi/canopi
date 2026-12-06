@@ -75,6 +75,73 @@ pub fn advise_supported_crs(extent_json: &str) -> String {
     serde_json::to_string(&recs).unwrap_or_else(|_| "[]".to_string())
 }
 
+/// Extract canonicalised WGS84 GeoJSON contours from a bounded DEM grid (`terrain.contours@1`).
+///
+/// `options` is an 11-element slice `[origin_x, origin_y, cell_x, cell_y, nodata_or_nan,
+/// crs_epsg, interval_m, base_m, smooth, tolerance_deg, max_web_cells]`. Refuses grids
+/// exceeding `max_web_cells` (`over_web_limit{limit}`, ADR 0030) with zero silent downsampling.
+#[wasm_bindgen]
+pub fn contours_whole_grid(
+    elevations: &[f32],
+    width: usize,
+    height: usize,
+    options: &[f64],
+) -> Result<String, String> {
+    if options.len() != 11 {
+        return Err(format!(
+            "invalid contour options length: expected 11, got {}",
+            options.len()
+        ));
+    }
+    let nodata = if options[4].is_finite() {
+        Some(options[4] as f32)
+    } else {
+        None
+    };
+    let crs_epsg = options[5] as u32;
+    let max_web_cells = options[10].max(0.0) as u64;
+    canopi_library::engines::whole_grid::admit_whole_grid(
+        width,
+        height,
+        canopi_library::engines::whole_grid::WholeGridBudget::web(max_web_cells),
+    )
+    .map_err(|e| e.to_string())?;
+    let lines = canopi_library::engines::contours::generate_contours(
+        elevations,
+        canopi_library::engines::contours::ContourGridMeta {
+            width,
+            height,
+            origin_x: options[0],
+            origin_y: options[1],
+            cell_x_m: options[2],
+            cell_y_m: options[3],
+            nodata,
+        },
+        canopi_library::engines::contours::ContourParams {
+            interval_m: options[6],
+            base_m: options[7],
+            smooth: options[8].max(0.0) as usize,
+            tolerance_deg: options[9],
+        },
+        || false,
+    )
+    .map_err(|e| e.to_string())?
+    .unwrap_or_default();
+    let project: fn(f64, f64) -> [f64; 2] = match crs_epsg {
+        3857 => canopi_library::crs::web_mercator_to_lonlat,
+        4326 => |x, y| [x, y],
+        other => {
+            return Err(format!(
+                "unsupported WASM contour CRS EPSG:{other} (expected 3857 or 4326)"
+            ));
+        }
+    };
+    let bytes =
+        canopi_library::vector_geojson::canonicalise_contours_geojson(&lines, project, None)
+            .map_err(|e| e.to_string())?;
+    String::from_utf8(bytes).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,5 +183,57 @@ mod tests {
             recs.as_array().is_some_and(|arr| !arr.is_empty()),
             "expected CRS recommendations for France extent"
         );
+    }
+
+    #[test]
+    fn contours_whole_grid_emits_wgs84_geojson_and_enforces_web_limit() {
+        let mut dem = vec![0.0_f32; 25];
+        for r in 0..5 {
+            for c in 0..5 {
+                dem[r * 5 + c] = (c as f32) * 2.0;
+            }
+        }
+        let json = contours_whole_grid(
+            &dem,
+            5,
+            5,
+            &[
+                261_848.0,
+                6_250_566.0,
+                10.0,
+                10.0,
+                -9999.0,
+                3857.0,
+                2.0,
+                0.0,
+                1.0,
+                0.0,
+                100.0,
+            ],
+        )
+        .expect("contours geojson");
+        assert!(json.contains("\"FeatureCollection\""));
+        assert!(json.contains("\"elevation_m\":2.0"));
+
+        let err = contours_whole_grid(
+            &dem,
+            5,
+            5,
+            &[
+                261_848.0,
+                6_250_566.0,
+                10.0,
+                10.0,
+                -9999.0,
+                3857.0,
+                2.0,
+                0.0,
+                1.0,
+                0.0,
+                10.0,
+            ],
+        )
+        .expect_err("over web limit refused");
+        assert!(err.contains("over_web_limit{limit=10}"));
     }
 }

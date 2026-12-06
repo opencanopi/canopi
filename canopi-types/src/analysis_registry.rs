@@ -21,6 +21,9 @@ pub enum AnalysisGroup {
     Terrain,
 }
 
+/// Maximum cell count admitted by the Desktop bounded whole-grid lane (H1).
+pub const DESKTOP_MAX_WHOLE_GRID_CELLS: u64 = 25_000_000;
+
 /// Where an analysis runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[expect(
@@ -31,6 +34,8 @@ pub enum AnalysisLane {
     /// The pinned GeoLibre CLI, one 1024² core window plus `halo` cells at a
     /// time.
     Windowed { halo: u32 },
+    /// Bounded whole-grid lane (≤ 25,000,000 cells on Desktop; configurable Web limit).
+    WholeGrid { max_cells: u64 },
 }
 
 /// A property of the input grid an analysis needs.

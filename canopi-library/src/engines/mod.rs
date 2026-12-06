@@ -3,4 +3,6 @@
 //! No `Path`, `std::fs`, or Tauri dependency; builds for both native and
 //! `wasm32-unknown-unknown`.
 
+pub mod contours;
 pub mod terrain;
+pub mod whole_grid;

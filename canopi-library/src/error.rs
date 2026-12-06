@@ -97,6 +97,25 @@ pub enum LibraryFailure {
         /// Diagnostic reason.
         reason: String,
     },
+    /// A whole-grid analysis exceeded the Desktop cell limit (H1: ≤ 25,000,000 cells).
+    OverWholeGridLimit {
+        /// Total cells in the input grid.
+        cells: u64,
+        /// Configured maximum cell limit.
+        limit: u64,
+    },
+    /// A whole-grid analysis exceeded the Web Edition cell limit (`over_web_limit{limit}`, ADR 0030).
+    OverWebLimit {
+        /// Total cells in the input grid.
+        cells: u64,
+        /// Configured Web maximum cell limit.
+        limit: u64,
+    },
+    /// A canonicalised GeoJSON vector output exceeded feature count or byte size bounds.
+    VectorLimitExceeded {
+        /// Diagnostic reason.
+        reason: String,
+    },
 }
 
 impl fmt::Display for LibraryFailure {
@@ -135,6 +154,16 @@ impl fmt::Display for LibraryFailure {
             }
             Self::Sqlite { reason } => write!(f, "library catalogue SQLite error: {reason}"),
             Self::Io { reason } => write!(f, "library catalogue I/O error: {reason}"),
+            Self::OverWholeGridLimit { cells, limit } => write!(
+                f,
+                "whole-grid analysis refused: grid has {cells} cells (Desktop limit {limit})"
+            ),
+            Self::OverWebLimit { cells, limit } => {
+                write!(f, "over_web_limit{{limit={limit}}}: grid has {cells} cells")
+            }
+            Self::VectorLimitExceeded { reason } => {
+                write!(f, "vector output limit exceeded: {reason}")
+            }
         }
     }
 }
