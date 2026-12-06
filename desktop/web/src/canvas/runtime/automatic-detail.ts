@@ -12,7 +12,7 @@ import { getSceneLayerStyle, isPlantLayerShown } from './scene-visuals'
 import { getCanvasTextOpacity } from './text-visibility'
 import type { SceneRendererSnapshot } from './renderers/scene-types'
 import { projectScenePlantLabels, type PlantNameLabel, type SelectionLabel } from './selection-labels'
-import { DEFAULT_PLANT_DISPLAY, PLANT_LABEL_MIN_SCALE } from './plant-display'
+import { DEFAULT_PLANT_DISPLAY, isPlantStratumHidden, PLANT_LABEL_MIN_SCALE } from './plant-display'
 
 /**
  * The plant names admitted at `pixelsPerMetre`: pinned names first, then automatic ones where they fit, around the single
@@ -44,6 +44,7 @@ export function getCanvasPlantNameLabels(
   const result: PlantNameLabel[] = []
   const context = { plants: scene.plants, pixelsPerMetre: scale, plantDisplay: snapshot.plantDisplay }
   for (const plant of plants) {
+    if (isPlantStratumHidden(plant.canonicalName, snapshot.plantDisplay)) continue
     if (snapshot.speciesFocus.canonicalName && plant.canonicalName !== snapshot.speciesFocus.canonicalName) continue
     const existing = pinned.get(plant.id)
     if (snapshot.selectionLabelPlantIds.has(plant.id) && !plant.pinnedName) continue

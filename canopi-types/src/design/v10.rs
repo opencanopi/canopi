@@ -490,6 +490,24 @@ pub struct PlantDisplayV10 {
     /// Optional outline toggle.
     #[serde(default)]
     pub outline: Option<bool>,
+    /// Optional mature crown circles toggle (`v2.2.0` Display Options).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_crowns: Option<bool>,
+    /// Open string naming crown style (`"outline"` or `"fill"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crown_style: Option<String>,
+    /// Optional trunk center staking dot toggle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_trunk_dot: Option<bool>,
+    /// Optional zone edge dimensions toggle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_zone_dimensions: Option<bool>,
+    /// Optional zone area readout toggle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_zone_area: Option<bool>,
+    /// Optional zone name labels toggle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_zone_labels: Option<bool>,
     /// Extension bag for unknown plant_display keys (`2.1-Q69`).
     #[serde(flatten)]
     #[specta(skip)]

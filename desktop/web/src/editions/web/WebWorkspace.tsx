@@ -4,6 +4,7 @@ export { WebCanvasWorkspace } from './WebCanvasWorkspace'
 import { WebCanvasWorkspace } from './WebCanvasWorkspace'
 import { WebLayersPanel } from './WebLayersPanel'
 import { WebSpeciesCatalogPanel, WebSpeciesKeyPanel } from './WebSpeciesCatalogPanel'
+import { DisplayOptionsPanel } from '../../components/panels/DisplayOptionsPanel'
 import { BudgetPanel } from '../../components/panels/BudgetPanel'
 import { CalendarPanel } from '../../components/panels/CalendarPanel'
 import { ConsortiumPanel } from '../../components/panels/ConsortiumPanel'
@@ -41,6 +42,7 @@ export function WebWorkspace({
       },
       side: {
         'species-key': WebSpeciesKeyPanel,
+        'display-options': DisplayOptionsPanel,
         layers: WebLayersPanel,
         'site-data': () => <Suspense fallback={null}><LazySiteDataPanel /></Suspense>,
         calendar: CalendarPanel,

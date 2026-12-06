@@ -1410,6 +1410,18 @@ export type PlantDisplayV10 = {
 	symbol_scale?: number | null,
 	// Optional outline toggle.
 	outline?: boolean | null,
+	// Optional mature crown circles toggle (`v2.2.0` Display Options).
+	show_crowns?: boolean | null,
+	// Open string naming crown style (`"outline"` or `"fill"`).
+	crown_style?: string | null,
+	// Optional trunk center staking dot toggle.
+	show_trunk_dot?: boolean | null,
+	// Optional zone edge dimensions toggle.
+	show_zone_dimensions?: boolean | null,
+	// Optional zone area readout toggle.
+	show_zone_area?: boolean | null,
+	// Optional zone name labels toggle.
+	show_zone_labels?: boolean | null,
 };
 
 // Identifier of a placed plant in a Design scene.

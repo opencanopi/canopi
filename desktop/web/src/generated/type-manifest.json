@@ -1748,6 +1748,36 @@
         "skip": false
       },
       {
+        "name": "show_crowns",
+        "flatten": false,
+        "skip": false
+      },
+      {
+        "name": "crown_style",
+        "flatten": false,
+        "skip": false
+      },
+      {
+        "name": "show_trunk_dot",
+        "flatten": false,
+        "skip": false
+      },
+      {
+        "name": "show_zone_dimensions",
+        "flatten": false,
+        "skip": false
+      },
+      {
+        "name": "show_zone_area",
+        "flatten": false,
+        "skip": false
+      },
+      {
+        "name": "show_zone_labels",
+        "flatten": false,
+        "skip": false
+      },
+      {
         "name": "extra",
         "flatten": true,
         "skip": true

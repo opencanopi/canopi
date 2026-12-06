@@ -16,7 +16,8 @@
       "calendar": "Kalender",
       "budget": "Budget",
       "consortium": "Konsortium",
-      "stories": "Geschichten"
+      "stories": "Geschichten",
+      "display-options": "Anzeige"
     }
   },
   "webShell": {
@@ -1823,7 +1824,8 @@
     "budget": "Budget",
     "consortium": "Konsortium",
     "notebook": "Design-Notizbuch",
-    "stories": "Geschichten"
+    "stories": "Geschichten",
+    "displayOptions": "Anzeigeoptionen"
   },
   "start": {
     "region": "Start",
@@ -2324,5 +2326,23 @@
     "selectedPlantsCount_few": "{{count, number}} Pflanzen ausgewählt",
     "selectedPlantsCount_many": "{{count, number}} Pflanzen ausgewählt",
     "selectedPlantsCount_other": "{{count, number}} Pflanzen ausgewählt"
+  },
+  "displayOptions": {
+    "title": "Anzeigeoptionen",
+    "plantsSection": "Pflanzen",
+    "crownsSection": "Kronen und Kronendach",
+    "showCrowns": "Ausgewachsene Kronenkreise anzeigen",
+    "crownStyle": "Kronenstil",
+    "crownStyleOutline": "Umriss",
+    "crownStyleFill": "Füllung",
+    "showTrunkDot": "Stamm-Mittelpunkt anzeigen",
+    "zonesSection": "Zonen",
+    "showZoneDimensions": "Kantenmaße anzeigen",
+    "showZoneArea": "Zonenfläche anzeigen",
+    "showZoneLabels": "Zonennamen anzeigen",
+    "strataSection": "Schichtenfilter",
+    "stratumUnassigned": "Nicht zugewiesen",
+    "showAllStrata": "Alle anzeigen",
+    "strataSessionHint": "Nur für diese Sitzung — wird nicht im Design gespeichert."
   }
 }

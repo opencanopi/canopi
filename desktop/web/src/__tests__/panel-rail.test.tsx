@@ -71,7 +71,7 @@ describe('Panel rail', () => {
 
     const strokes = Array.from(container.querySelectorAll<SVGElement>('nav[aria-label="Panels"] svg'))
       .map((icon) => icon.getAttribute('stroke-width'))
-    expect(strokes).toEqual(Array(10).fill('1.6'))
+    expect(strokes).toEqual(Array(11).fill('1.6'))
   })
 
   it('orders panels as the rail groups them, Site data under Layers, with Ctrl 1–9 and none for Stories (U49 Q1)', async () => {
@@ -83,6 +83,7 @@ describe('Panel rail', () => {
       'Layers',
       'Site data',
       'Plants in this Design',
+      'Display options',
       'Plant catalog',
       'Favorites and stamps',
       'Calendar',
@@ -268,7 +269,7 @@ describe('Panel rail', () => {
         'Layers',
         'Site data',
         'Plants in this Design',
-        'Plant catalog',
+        'Display options',
         'More panels',
       ])
       // The rule goes with the group that folded away.
@@ -281,6 +282,7 @@ describe('Panel rail', () => {
       })
       const items = Array.from(document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]'))
       expect(items.map((item) => item.textContent)).toEqual([
+        expect.stringContaining('Plant catalog'),
         expect.stringContaining('Favorites and stamps'),
         expect.stringContaining('Calendar'),
         expect.stringContaining('Budget'),
@@ -288,10 +290,10 @@ describe('Panel rail', () => {
         expect.stringContaining('Design notebook'),
         expect.stringContaining('Stories'),
       ])
-      expect(items[4]!.getAttribute('aria-keyshortcuts')).toBe('Alt+Shift+9')
+      expect(items[5]!.getAttribute('aria-keyshortcuts')).toBe('Alt+Shift+9')
 
       await act(async () => {
-        items[2]!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        items[3]!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
       expect(sidePanel.value).toBe('budget')
       // More shows that it holds the open panel.
@@ -303,7 +305,7 @@ describe('Panel rail', () => {
         await Promise.resolve()
       })
       expect(container.querySelector('[data-panel-rail-more]')).toBeNull()
-      expect(panelButtonLabels()).toHaveLength(10)
+      expect(panelButtonLabels()).toHaveLength(11)
     })
   })
 })

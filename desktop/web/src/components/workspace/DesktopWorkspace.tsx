@@ -31,6 +31,10 @@ const SpeciesKeyPanel = retryableLazy(async () => {
   const module = await import('../panels/DesktopSpeciesKeyPanel')
   return { default: module.DesktopSpeciesKeyPanel }
 })
+const DisplayOptionsPanel = retryableLazy(async () => {
+  const module = await import('../panels/DisplayOptionsPanel')
+  return { default: module.DisplayOptionsPanel }
+})
 
 const LayersPanel = retryableLazy(async () => {
   const module = await import('../panels/LayersPanel')
@@ -84,6 +88,7 @@ const DESKTOP_WORKSPACE_SURFACES: WorkspaceSurfaces = {
     favorites: FavoritesPanel,
     'design-notebook': DesignNotebookSurface,
     'species-key': SpeciesKeyPanel,
+    'display-options': DisplayOptionsPanel,
     layers: LayersPanel,
     'site-data': SiteDataSurface,
     calendar: CalendarPanel,

@@ -16,7 +16,8 @@
       "calendar": "달력",
       "budget": "예산",
       "consortium": "컨소시엄",
-      "stories": "이야기"
+      "stories": "이야기",
+      "display-options": "표시"
     }
   },
   "webShell": {
@@ -1823,7 +1824,8 @@
     "budget": "예산",
     "consortium": "컨소시엄",
     "notebook": "디자인 노트북",
-    "stories": "이야기"
+    "stories": "이야기",
+    "displayOptions": "표시 옵션"
   },
   "start": {
     "region": "시작",
@@ -2324,5 +2326,23 @@
     "selectedPlantsCount_few": "식물 {{count, number}}개 선택됨",
     "selectedPlantsCount_many": "식물 {{count, number}}개 선택됨",
     "selectedPlantsCount_other": "식물 {{count, number}}개 선택됨"
+  },
+  "displayOptions": {
+    "title": "표시 옵션",
+    "plantsSection": "식물",
+    "crownsSection": "수관 및 캐노피",
+    "showCrowns": "성숙 수관 원 표시",
+    "crownStyle": "수관 스타일",
+    "crownStyleOutline": "윤곽선",
+    "crownStyleFill": "채우기",
+    "showTrunkDot": "줄기 중심점 표시",
+    "zonesSection": "구역",
+    "showZoneDimensions": "변 치수 표시",
+    "showZoneArea": "구역 면적 표시",
+    "showZoneLabels": "구역 이름 표시",
+    "strataSection": "층위 필터",
+    "stratumUnassigned": "미지정",
+    "showAllStrata": "모두 표시",
+    "strataSessionHint": "세션 전용 — 디자인에 저장되지 않습니다."
   }
 }

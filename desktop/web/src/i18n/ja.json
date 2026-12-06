@@ -16,7 +16,8 @@
       "calendar": "カレンダー",
       "budget": "予算",
       "consortium": "コンソーシアム",
-      "stories": "ストーリー"
+      "stories": "ストーリー",
+      "display-options": "表示"
     }
   },
   "webShell": {
@@ -1823,7 +1824,8 @@
     "budget": "予算",
     "consortium": "コンソーシアム",
     "notebook": "デザインノート",
-    "stories": "ストーリー"
+    "stories": "ストーリー",
+    "displayOptions": "表示オプション"
   },
   "start": {
     "region": "スタート",
@@ -2324,5 +2326,23 @@
     "selectedPlantsCount_few": "植物 {{count, number}} 件を選択中",
     "selectedPlantsCount_many": "植物 {{count, number}} 件を選択中",
     "selectedPlantsCount_other": "植物 {{count, number}} 件を選択中"
+  },
+  "displayOptions": {
+    "title": "表示オプション",
+    "plantsSection": "植物",
+    "crownsSection": "樹冠と林冠",
+    "showCrowns": "成木の樹冠円を表示",
+    "crownStyle": "樹冠スタイル",
+    "crownStyleOutline": "輪郭",
+    "crownStyleFill": "塗りつぶし",
+    "showTrunkDot": "幹の中心点を表示",
+    "zonesSection": "ゾーン",
+    "showZoneDimensions": "辺の寸法を表示",
+    "showZoneArea": "ゾーン面積を表示",
+    "showZoneLabels": "ゾーン名を表示",
+    "strataSection": "階層フィルター",
+    "stratumUnassigned": "未割り当て",
+    "showAllStrata": "すべて表示",
+    "strataSessionHint": "セッションのみ — デザインには保存されません。"
   }
 }

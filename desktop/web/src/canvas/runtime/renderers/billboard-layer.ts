@@ -21,7 +21,7 @@ import { createMeasurementGuidePresentation, MEASUREMENT_GUIDE_LABEL_FONT_SIZE_P
 import { buildPlantPresentationEntries, getStackBadgeOffsetPx, getStackBadgeSizePx, plantStackCounts, rescalePlantEntry, STACK_BADGE_FONT_SIZE_PX, type PlantPresentationEntry } from '../plant-presentation'
 import { getPlantSymbolArt, ROUND_PLANT_SYMBOL_RADIUS, tracePlantSymbolContours } from '../plant-symbol-recipes'
 import type { PlantSymbolId, SceneAnnotationEntity, SceneMeasurementGuideEntity, ScenePoint } from '../scene'
-import { DEFAULT_PLANT_DISPLAY, type PlantDisplay } from '../plant-display'
+import { DEFAULT_PLANT_DISPLAY, isPlantStratumHidden, type PlantDisplay } from '../plant-display'
 import { CANVAS_MAP_BACKDROP_COLORS, getCanvasInteractionStrokeVisual, getMapBackdropInk, getMapTextColor, getPlantSymbolEdgeColor, getPlantSymbolEdgeWidth, getSceneLayerStyle, getStackBadgeBackgroundColor, getStackBadgeTextColor, MIN_PLANT_RING_RADIUS_PX, OVERLAY_CASING_EXTRA_PX, type CanvasBackdropInk, type CanvasInteractionVisualState, type CanvasMapBackdrop } from '../scene-visuals'
 import type { PlantNameLabel } from '../selection-labels'
 import type { ViewTransform } from '../../../geo/view/types'
@@ -68,7 +68,7 @@ export interface BillboardLayerOptions {
 }
 
 /** Bulk projection through `view.projectAnchors`, with buffers kept between frames. */
-class AnchorProjection {
+export class AnchorProjection {
   private world = new Float64Array(0)
   private screen = new Float32Array(0)
 
@@ -527,6 +527,7 @@ function placePlants(plants: PlantGraphics, viewSize: { width: number; height: n
   const nextVisibleIds = measurePixiSceneWork('plantCull', () => {
     const inView = new Set<string>()
     built.entries.forEach((entry, index) => {
+      if (isPlantStratumHidden(entry.plant.canonicalName, built.plantDisplay)) return
       const x = projected[index * 2]!
       const y = projected[index * 2 + 1]!
       if (viewSize.width <= 0 || viewSize.height <= 0
@@ -615,7 +616,7 @@ function plantGeometryKey(
   const renderedSymbol = resolveRenderedPlantSymbol(entry)
   const edgeColor = getPlantSymbolEdgeColor(entry.color, CANVAS_MAP_BACKDROP_COLORS[mapBackdrop])
   const edgeWidth = getPlantSymbolEdgeWidth(entry.glyphRadiusPx * 2, plantDisplay)
-  return `glyph|${entry.glyphRadiusPx}|${renderedSymbol}|${entry.dot}|${entry.color}|${edgeColor}|${edgeWidth}`
+  return `glyph|${entry.glyphRadiusPx}|${renderedSymbol}|${entry.dot}|${entry.color}|${edgeColor}|${edgeWidth}|${plantDisplay.showCrowns ? plantDisplay.crownStyle : 'no-crown'}|${plantDisplay.showTrunkDot ? 'trunk' : ''}`
 }
 
 /** The symbol alone at the local origin, opaque, at its drawn radius; its container applies any dimming or layer opacity once. */
@@ -623,16 +624,24 @@ export function drawPlantGlyph(
   graphics: GraphicsContext,
   entry: PlantPresentationEntry,
   mapBackdrop: CanvasMapBackdrop = 'basemap',
-  plantDisplay: Pick<PlantDisplay, 'outline'> = DEFAULT_PLANT_DISPLAY,
+  plantDisplay: Pick<PlantDisplay, 'outline' | 'showCrowns' | 'crownStyle' | 'showTrunkDot'> = DEFAULT_PLANT_DISPLAY,
 ): void {
   const symbol = resolveRenderedPlantSymbol(entry)
   const r = entry.glyphRadiusPx
   const color = toPixiColor(entry.color)
   const backdropColor = CANVAS_MAP_BACKDROP_COLORS[mapBackdrop]
+  if (plantDisplay.showCrowns && !entry.dot) {
+    const crown = graphics.circle(0, 0, r * 1.45)
+    if (plantDisplay.crownStyle === 'fill') crown.fill({ color, alpha: 0.22 }).stroke({ color, width: 1.25, alpha: 0.65 })
+    else crown.stroke({ color, width: 1.5, alpha: 0.85 })
+  }
   if (entry.dot || symbol === 'round') {
     graphics.circle(0, 0, entry.dot ? r : r * ROUND_PLANT_SYMBOL_RADIUS).fill({ color })
     const width = getPlantSymbolEdgeWidth(r * 2, plantDisplay)
     if (!entry.dot && width > 0) graphics.stroke({ color: toPixiColor(getPlantSymbolEdgeColor(entry.color, backdropColor)), width })
+    if (plantDisplay.showTrunkDot && !entry.dot) {
+      graphics.circle(0, 0, Math.max(2, Math.min(3.5, r * 0.14))).fill({ color: toPixiColor(getPlantSymbolEdgeColor(entry.color, backdropColor)) })
+    }
     return
   }
   const edge = toPixiColor(getPlantSymbolEdgeColor(entry.color, backdropColor))
@@ -645,9 +654,11 @@ export function drawPlantGlyph(
   }
   tracePlantSymbolContours(graphics, art.body, 0, 0, r)
   graphics.fill({ color })
-  if (art.cutouts.length === 0) return
-  tracePlantSymbolContours(graphics, art.cutouts, 0, 0, r)
-  graphics.fill({ color: edge })
+  if (art.cutouts.length > 0) {
+    tracePlantSymbolContours(graphics, art.cutouts, 0, 0, r)
+    graphics.fill({ color: edge })
+  }
+  if (plantDisplay.showTrunkDot) graphics.circle(0, 0, Math.max(2, Math.min(3.5, r * 0.14))).fill({ color: edge })
 }
 
 /** A selected plant is ringed at its drawn radius; any other ring stands off it and stays readable at dot sizes. */

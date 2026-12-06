@@ -12,6 +12,7 @@ export type Panel =
   | 'favorites'
   | 'design-notebook'
   | 'species-key'
+  | 'display-options'
   | 'layers'
   | 'site-data'
   | 'calendar'
@@ -29,6 +30,7 @@ export interface PanelDescriptor {
     | 'nav.layers'
     | 'nav.siteData'
     | 'nav.speciesKey'
+    | 'nav.displayOptions'
     | 'nav.plantDb'
     | 'nav.favorites'
     | 'nav.calendar'
@@ -68,8 +70,9 @@ export const PANEL_DESCRIPTORS: readonly PanelDescriptor[] = [
   row('layers', 'nav.layers', 'panelRail.layers', 'design', 0, 1),
   row('site-data', 'nav.siteData', 'canvas.layers.siteData', 'design', 1, 2),
   row('species-key', 'nav.speciesKey', 'panelRail.plants', 'design', 2, 3),
-  row('plant-db', 'nav.plantDb', 'panelRail.catalog', 'design', 3, 4),
-  row('favorites', 'nav.favorites', 'panelRail.favorites', 'design', 4, 5),
+  row('display-options', 'nav.displayOptions', 'panelRail.displayOptions', 'design', 3),
+  row('plant-db', 'nav.plantDb', 'panelRail.catalog', 'design', 4, 4),
+  row('favorites', 'nav.favorites', 'panelRail.favorites', 'design', 5, 5),
   row('calendar', 'nav.calendar', 'panelRail.calendar', 'planning', 0, 6),
   row('budget', 'nav.budget', 'panelRail.budget', 'planning', 1, 7),
   row('consortium', 'nav.consortium', 'panelRail.consortium', 'planning', 2, 8),

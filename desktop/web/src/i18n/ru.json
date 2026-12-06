@@ -16,7 +16,8 @@
       "calendar": "Календарь",
       "budget": "Бюджет",
       "consortium": "Консорциум",
-      "stories": "Истории"
+      "stories": "Истории",
+      "display-options": "Отображение"
     }
   },
   "webShell": {
@@ -1823,7 +1824,8 @@
     "budget": "Бюджет",
     "consortium": "Консорциум",
     "notebook": "Блокнот проектов",
-    "stories": "Истории"
+    "stories": "Истории",
+    "displayOptions": "Параметры отображения"
   },
   "start": {
     "region": "Начало",
@@ -2324,5 +2326,23 @@
     "selectedPlantsCount_few": "Выбрано {{count, number}} растения",
     "selectedPlantsCount_many": "Выбрано {{count, number}} растений",
     "selectedPlantsCount_other": "Выбрано {{count, number}} растения"
+  },
+  "displayOptions": {
+    "title": "Параметры отображения",
+    "plantsSection": "Растения",
+    "crownsSection": "Кроны и полог",
+    "showCrowns": "Показать круги взрослых крон",
+    "crownStyle": "Стиль кроны",
+    "crownStyleOutline": "Контур",
+    "crownStyleFill": "Заливка",
+    "showTrunkDot": "Показать точку центра ствола",
+    "zonesSection": "Зоны",
+    "showZoneDimensions": "Показать размеры сторон",
+    "showZoneArea": "Показать площадь зоны",
+    "showZoneLabels": "Показать названия зон",
+    "strataSection": "Фильтр ярусов",
+    "stratumUnassigned": "Не назначено",
+    "showAllStrata": "Показать все",
+    "strataSessionHint": "Только для сеанса — не сохраняется в проекте."
   }
 }

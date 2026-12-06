@@ -16,7 +16,8 @@
       "calendar": "Kalender",
       "budget": "Budget",
       "consortium": "Consortium",
-      "stories": "Verhalen"
+      "stories": "Verhalen",
+      "display-options": "Weergave"
     }
   },
   "webShell": {
@@ -1823,7 +1824,8 @@
     "budget": "Budget",
     "consortium": "Consortium",
     "notebook": "Ontwerpnotitieboek",
-    "stories": "Verhalen"
+    "stories": "Verhalen",
+    "displayOptions": "Weergaveopties"
   },
   "start": {
     "region": "Start",
@@ -2324,5 +2326,23 @@
     "selectedPlantsCount_few": "{{count, number}} planten geselecteerd",
     "selectedPlantsCount_many": "{{count, number}} planten geselecteerd",
     "selectedPlantsCount_other": "{{count, number}} planten geselecteerd"
+  },
+  "displayOptions": {
+    "title": "Weergaveopties",
+    "plantsSection": "Planten",
+    "crownsSection": "Kronen en bladerdak",
+    "showCrowns": "Volwassen krooncirkels tonen",
+    "crownStyle": "Kroonstijl",
+    "crownStyleOutline": "Omtrek",
+    "crownStyleFill": "Vulling",
+    "showTrunkDot": "Stammiddelpunt tonen",
+    "zonesSection": "Zones",
+    "showZoneDimensions": "Zijde-afmetingen tonen",
+    "showZoneArea": "Zoneoppervlakte tonen",
+    "showZoneLabels": "Zonenamen tonen",
+    "strataSection": "Etagefilter",
+    "stratumUnassigned": "Niet toegewezen",
+    "showAllStrata": "Alles tonen",
+    "strataSessionHint": "Alleen voor deze sessie — nooit opgeslagen in het ontwerp."
   }
 }

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import {
   currentCanvasPlantPresentationCommandSurface,
   currentCanvasQuerySurface,
@@ -9,9 +9,8 @@ import {
 import { buildSpeciesKey, type SpeciesKeyEntry } from '../../canvas/runtime/species-key'
 import { DEFAULT_PLANT_SYMBOL_ID } from '../../canvas/runtime/scene'
 import { t } from '../../i18n'
-import { locale, mapLayers } from '../../app/settings/state'
+import { locale } from '../../app/settings/state'
 import { formatCount } from '../../utils/format-count'
-import { formatPercent as formatLocalePercent } from '../../utils/format'
 import { speciesCatalogWorkbench } from '../../app/plant-browser'
 import { navigateTo } from '../../app/shell/state'
 import { usePlanningViewState } from '../../app/planning-view/state'
@@ -33,28 +32,7 @@ import { DockPanelHeader } from '../shared/DockPanelHeader'
 import { EmptyState } from '../shared/EmptyState'
 import { PanelIcon } from '../shared/PanelIcon'
 import { PlantFinder, StratumFormFilters, finderHighlight, finderSummary } from '../shared/PlantFinder'
-import { SegmentedControl } from '../shared/SegmentedControl'
-import { Switch } from '../shared/Switch'
-import { Slider } from '../shared/Slider'
-import {
-  PLANT_SYMBOL_SCALE_MAX,
-  PLANT_SYMBOL_SCALE_MIN,
-  STRATUM_COLOR_KEYS,
-  stratumDisplayColor,
-  type PlantColorMode,
-  type PlantDisplay,
-  type PlantLabelMode,
-} from '../../canvas/runtime/plant-display'
-import {
-  resetStratumDisplayColors,
-  setPlantDisplayOptions,
-  setPlantLabels,
-  setStratumDisplayColor,
-} from '../../app/plant-display/actions'
-import { plantLabelCoverage, zoomInForPlantLabels } from '../../app/plant-display/coverage'
 import { currentPlantDisplay, displayedPlantColor } from '../../app/plant-display/state'
-import { setSoftenBackground } from '../../app/map-layers/actions'
-import { currentDesign } from '../../app/document-session/store'
 import { SpeciesIdentity } from '../shared/SpeciesIdentity'
 import row from '../shared/species-row.module.css'
 import styles from './SpeciesKeyPanel.module.css'
@@ -160,7 +138,6 @@ function PlantsInDesign({ renderDetail, onOpenDetail }: {
       species: t('plantFinder.species', { count: entries.length }),
     })}</p>
     <div className={styles.controls}>
-      <DisplayOnMap />
       <PlantFinder
         value={query}
         onChange={(value) => { view.plantsSearch.value = value }}
@@ -210,154 +187,6 @@ function PlantsInDesign({ renderDetail, onOpenDetail }: {
       {!filtered && <p className={styles.hint}>{t('plantFinder.searchHint')}</p>}
     </div>
   </>
-}
-
-function DisplayOnMap() {
-  const view = usePlanningViewState()
-  const open = view.plantsDisplayOpen.value
-  const bodyId = useId()
-  const display = currentPlantDisplay.value
-  const hasDesign = currentDesign.value !== null
-  const sizePercent = Math.round(display.symbolScale * 100)
-  const hint = display.colorBy === 'stratum'
-    ? t('speciesKey.stratumHint')
-    : display.colorBy === 'one-color' ? t('speciesKey.oneColorHint') : t('speciesKey.swatchHint')
-  return (
-    <section className={styles.display}>
-      <button
-        type="button"
-        className={styles.displayToggle}
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={() => { view.plantsDisplayOpen.value = !open }}
-      >
-        {t('speciesKey.displayOnMap')}
-        <ControlIcon name={open ? 'chevron-down' : 'chevron-right'} />
-      </button>
-      {open && (
-        <div id={bodyId} className={styles.displayBody}>
-          <div className={styles.field}>
-            <span className={styles.fieldLabel}>{t('speciesKey.colorBy')}</span>
-            <SegmentedControl<PlantColorMode>
-              label={t('speciesKey.colorBy')}
-              options={[
-                { value: 'species', label: t('speciesKey.colorBySpecies'), disabled: !hasDesign },
-                { value: 'stratum', label: t('speciesKey.colorByStratum'), disabled: !hasDesign },
-                { value: 'one-color', label: t('speciesKey.colorByOneColor'), disabled: !hasDesign },
-              ]}
-              value={display.colorBy}
-              onChange={(colorBy) => setPlantDisplayOptions({ colorBy })}
-            />
-          </div>
-          {display.colorBy === 'one-color' && (
-            <label className={styles.inlineField}>
-              <span>{t('speciesKey.oneColor')}</span>
-              <CanopiColorSwatchPicker
-                value={display.oneColor}
-                ariaLabel={t('speciesKey.oneColorLabel')}
-                onChange={(oneColor) => setPlantDisplayOptions({ oneColor })}
-              />
-            </label>
-          )}
-          {display.colorBy === 'stratum' && <StratumLegend display={display} />}
-          <Slider
-            label={t('speciesKey.symbolSize')}
-            min={PLANT_SYMBOL_SCALE_MIN * 100}
-            max={PLANT_SYMBOL_SCALE_MAX * 100}
-            step={10}
-            value={sizePercent}
-            disabled={!hasDesign}
-            format={formatPercent}
-            onInput={(percent) => setPlantDisplayOptions({ symbolScale: percent / 100 })}
-          />
-          <Switch
-            label={t('speciesKey.outline')}
-            checked={display.outline}
-            disabled={!hasDesign}
-            onChange={(outline) => setPlantDisplayOptions({ outline })}
-          />
-          <div className={styles.field}>
-            <span className={styles.fieldLabel}>{t('speciesKey.labels')}</span>
-            <SegmentedControl<PlantLabelMode>
-              label={t('speciesKey.labels')}
-              options={[
-                { value: 'none', label: t('speciesKey.labelsNone'), disabled: !hasDesign },
-                { value: 'codes', label: t('speciesKey.labelsCodes'), disabled: !hasDesign },
-                { value: 'names', label: t('speciesKey.labelsNames'), disabled: !hasDesign },
-              ]}
-              value={display.labels}
-              onChange={setPlantLabels}
-            />
-            <PlantLabelCoverageLine />
-          </div>
-          <Switch
-            label={t('speciesKey.softenBackground')}
-            hint={t('speciesKey.softenBackgroundHint')}
-            checked={mapLayers.value.softenBackground}
-            onChange={setSoftenBackground}
-          />
-          <p className={styles.hint}>{hint}</p>
-        </div>
-      )}
-    </section>
-  )
-}
-
-function formatPercent(percent: number): string {
-  return formatLocalePercent(percent / 100, locale.value)
-}
-
-/**
- * The stratum colours, so Colour by stratum reads without the Consortium
- * panel. A swatch recolours its whole stratum for this Design's display.
- */
-function StratumLegend({ display }: { readonly display: PlantDisplay }) {
-  const recoloured = Object.keys(display.stratumColors).length > 0
-  return (
-    <div className={styles.legendBlock}>
-      <ul className={styles.legend} aria-label={t('speciesKey.stratumLegend')}>
-        {STRATUM_COLOR_KEYS.map((key) => {
-          const label = key === 'none' ? t('speciesKey.noStratumYet') : t(`filters.stratum_${key}`)
-          return (
-            <li key={key}>
-              <label className={styles.legendEntry}>
-                <CanopiColorSwatchPicker
-                  compact
-                  value={stratumDisplayColor(key, display)}
-                  ariaLabel={t('speciesKey.stratumColorOf', { stratum: label })}
-                  onChange={(color) => setStratumDisplayColor(key, color)}
-                />
-                {label}
-              </label>
-            </li>
-          )
-        })}
-      </ul>
-      {recoloured && (
-        <button type="button" className={styles.linkButton} onClick={resetStratumDisplayColors}>
-          {t('speciesKey.resetStratumColors')}
-        </button>
-      )}
-    </div>
-  )
-}
-
-/**
- * "Codes shown for 70 of 282 plants in view", with "Zoom in to see codes"
- * when none shows at this zoom: follows the camera, so it re-renders alone.
- */
-function PlantLabelCoverageLine() {
-  const coverage = plantLabelCoverage()
-  if (!coverage) return null
-  return (
-    <p className={styles.hint}>
-      <span role="status">{coverage.text}</span>
-      {coverage.zoomIn && <>
-        {' · '}
-        <button type="button" className={styles.inlineLink} onClick={zoomInForPlantLabels}>{coverage.zoomIn}</button>
-      </>}
-    </p>
-  )
 }
 
 function SpeciesRow({ entry, result, focused, detail, onOpenDetail }: {
