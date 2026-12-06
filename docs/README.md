@@ -14,7 +14,7 @@ Every document answers one of four questions. Start with the narrowest one for y
 
 Also: [`workflow.md`](workflow.md) for bead commands and triage labels; [`review-checklist.md`](review-checklist.md) for what to try before a release; [`plans/`](plans/) for agreed unbuilt work (built plans are in git: `git log --diff-filter=D -- docs/plans/`); [`CONTEXT.md`](../CONTEXT.md) for product vocabulary.
 
-The 2.1 foundation decisions behind ADRs [0022](adr/0022-module-map-and-dependency-direction.md) to [0030](adr/0030-edition-parity.md) are recorded in [`decisions/2-1.md`](decisions/2-1.md) (the built `2-1-foundations*.md` plan documents are retired per `2.1-M564`).
+The 2.1 decisions behind ADRs [0022](adr/0022-module-map-and-dependency-direction.md)–[0030](adr/0030-edition-parity.md) live in [`decisions/2-1.md`](decisions/2-1.md) (`2-1-foundations*.md` retired per `2.1-M564`); [0031](adr/0031-remote-lidar-providers.md) covers 2.2 remote LiDAR.
 
 ## Guides
 

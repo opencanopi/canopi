@@ -12,7 +12,6 @@ files:
 ignores:
   - "desktop/src/commands/design/tests.rs"
   - "desktop/src/db/test_support.rs"
-  - "desktop/src/db/plant_filter_fields.rs"
   - "desktop/src/db/schema_contract_generated.rs"
   - "desktop/src/host/dialogs/tests.rs"
   - "desktop/src/ci_lane_policy.rs"
@@ -31,7 +30,6 @@ ignores:
   - "desktop/src/services/lidar/rust_engine/crs/properties.rs"
   - "desktop/src/services/lidar/rust_engine/comparison.rs"
   - "desktop/src/services/lidar/rust_engine/crs_reference_points.rs"
-  - "desktop/src/services/species_catalog_read/test_support.rs"
   - "canopi-types/src/design/tests.rs"
   - "canopi-types/src/views/tests.rs"
   - "bindings-gen/src/plan_support.rs"
