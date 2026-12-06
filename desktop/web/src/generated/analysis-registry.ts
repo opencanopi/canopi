@@ -5,7 +5,7 @@ import type { LibraryItemType } from './contracts'
 import type { LocaleKey } from './locale-keys'
 
 export type AnalysisGroup = "terrain"
-export type AnalysisLane = { readonly kind: 'geolibre-windowed'; readonly halo: number }
+export type AnalysisLane = { readonly kind: 'geolibre-windowed'; readonly halo: number } | { readonly kind: 'whole-grid'; readonly maxCells: number }
 export type GridRequirement = "projected-metre-grid" | "metre-values"
 export type ParamUnit = "metre" | "square-metre" | "degree"
 export type AnalysisParamKind =

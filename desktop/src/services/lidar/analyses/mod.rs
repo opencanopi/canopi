@@ -244,8 +244,9 @@ pub(crate) fn input_unavailable(
         }
     }
     let _ = engine;
-    let AnalysisLane::Windowed { .. } = analysis.lane;
-    None
+    match analysis.lane {
+        AnalysisLane::Windowed { .. } | AnalysisLane::WholeGrid { .. } => None,
+    }
 }
 
 /// Every registered analysis, with whether this item can feed its first input.

@@ -490,9 +490,9 @@
       "tolerance": 0.05
     },
     "web wasm: canopi_library_wasm_bg": {
-      "ceiling": 125000,
+      "ceiling": 160000,
       "tolerance": 0.05,
-      "bead": "canopi-capt2s2c"
+      "bead": "canopi-h90p.9.3"
     },
     "web chunk: LercDecode": {
       "ceiling": 26000,

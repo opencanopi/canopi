@@ -31,12 +31,24 @@ fn every_registry_entry_has_exactly_one_executor() {
             .filter(|executor| executor.analysis_id() == analysis.id)
             .count();
         assert_eq!(matching, 1, "{} needs exactly one executor", analysis.id);
-        let AnalysisLane::Windowed { halo } = analysis.lane;
-        assert!(
-            halo <= crate::services::lidar::prepared_raster::MAX_RECIPE_HALO,
-            "{} reads beyond the bounded halo",
-            analysis.id
-        );
+        match analysis.lane {
+            AnalysisLane::Windowed { halo } => {
+                assert!(
+                    halo <= crate::services::lidar::prepared_raster::MAX_RECIPE_HALO,
+                    "{} reads beyond the bounded halo",
+                    analysis.id
+                );
+            }
+            AnalysisLane::WholeGrid { max_cells } => {
+                assert!(
+                    max_cells > 0
+                        && max_cells
+                            <= canopi_types::analysis_registry::DESKTOP_MAX_WHOLE_GRID_CELLS,
+                    "{} whole-grid max_cells out of bounds",
+                    analysis.id
+                );
+            }
+        }
     }
     for executor in EXECUTORS {
         assert!(
