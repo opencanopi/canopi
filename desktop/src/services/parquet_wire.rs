@@ -359,3 +359,103 @@ fn parse_compact_val(data: &[u8], pos: usize, ftype: u8) -> Result<(CompactVal, 
         other => Err(format!("unsupported parquet thrift type {other}")),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+    use std::path::PathBuf;
+
+    use canopi_types::species::{Sort, SpeciesFilter, SpeciesSearchRequest};
+
+    use super::super::species_parquet_adapter::ParquetCatalogHandle;
+    use super::super::species_parquet_catalog::ParquetSpeciesCatalog;
+
+    #[test]
+    fn cross_engine_parquet_parity_fixture_matches_expected_results() {
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("desktop has repo root parent")
+            .to_path_buf();
+        let fixture_dir = repo_root.join("canopi-types/fixtures/parquet-parity");
+        let expected: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(fixture_dir.join("expected-results.json"))
+                .expect("read expected-results.json"),
+        )
+        .expect("parse expected-results.json");
+
+        let species_path = fixture_dir.join("species/species-0000.parquet");
+        let names_en_path = fixture_dir.join("names/names-en.parquet");
+        let names_fr_path = fixture_dir.join("names/names-fr.parquet");
+        let catalog = ParquetSpeciesCatalog::load_from_parquet_shards(
+            &[species_path.as_path()],
+            &[names_en_path.as_path(), names_fr_path.as_path()],
+        )
+        .expect("load shared parquet parity fixture");
+
+        for case in expected["queries"].as_array().expect("queries array") {
+            let name = case["name"].as_str().expect("case name");
+            let query = case["query"].as_str().expect("case query");
+            let locale = case["locale"].as_str().expect("case locale");
+            let expected_slugs: Vec<&str> = case["expected_slugs"]
+                .as_array()
+                .expect("expected_slugs array")
+                .iter()
+                .map(|v| v.as_str().expect("slug string"))
+                .collect();
+            let hits = catalog.search(query, locale, 10);
+            let actual_slugs: Vec<&str> = hits.iter().map(|h| h.slug.as_str()).collect();
+            assert_eq!(
+                actual_slugs, expected_slugs,
+                "Desktop parity mismatch on {name}"
+            );
+        }
+
+        let apple = catalog
+            .species()
+            .iter()
+            .find(|s| s.id == "species-apple")
+            .expect("species-apple present in parity fixture");
+        let expected_apple = &expected["cards"]["species-apple"];
+        assert_eq!(
+            apple.canonical_name,
+            expected_apple["scientific_name"].as_str().unwrap()
+        );
+        assert_eq!(
+            apple.default_common_name.as_deref(),
+            expected_apple["common_name_en"].as_str()
+        );
+        assert_eq!(
+            apple.meta.height_max_m.map(f64::from),
+            expected_apple["height_max_m"].as_f64()
+        );
+
+        let handle =
+            ParquetCatalogHandle::open_dir(&fixture_dir).expect("open ParquetCatalogHandle");
+        let browse = handle.search_species(
+            &SpeciesSearchRequest {
+                text: String::new(),
+                filters: SpeciesFilter::default(),
+                cursor: None,
+                limit: 10,
+                sort: Sort::Recommended,
+                locale: "en".to_owned(),
+                include_total: true,
+            },
+            &HashSet::new(),
+        );
+        let browse_slugs: Vec<&str> = browse.items.iter().map(|i| i.slug.as_str()).collect();
+        assert_eq!(
+            browse_slugs,
+            vec!["malus-domestica", "melissa-officinalis"],
+            "ParquetCatalogHandle Recommended browse order mismatch"
+        );
+        assert_eq!(
+            browse.items[0].canonical_name,
+            expected_apple["scientific_name"].as_str().unwrap()
+        );
+        assert_eq!(
+            browse.items[0].height_max_m.map(f64::from),
+            expected_apple["height_max_m"].as_f64()
+        );
+    }
+}

@@ -1,0 +1,42 @@
+{
+  "about": "Shared cross-engine parity expectations for Desktop Rust (ParquetSpeciesCatalog + parquet_wire.rs) and Web TypeScript (DuckDB-WASM) reading the exact same generate-web-catalog.py Parquet shards.",
+  "queries": [
+    {
+      "name": "exact_english_common_name",
+      "query": "Apple",
+      "locale": "en",
+      "expected_slugs": ["malus-domestica"]
+    },
+    {
+      "name": "exact_french_common_name",
+      "query": "Pommier",
+      "locale": "fr",
+      "expected_slugs": ["malus-domestica"]
+    },
+    {
+      "name": "latin_prefix_match",
+      "query": "Malus",
+      "locale": "en",
+      "expected_slugs": ["malus-domestica"]
+    },
+    {
+      "name": "eszett_folded_latin_name",
+      "query": "strasse",
+      "locale": "en",
+      "expected_slugs": ["melissa-officinalis"]
+    },
+    {
+      "name": "browse_recommended_order",
+      "query": "",
+      "locale": "en",
+      "expected_slugs": ["malus-domestica", "melissa-officinalis"]
+    }
+  ],
+  "cards": {
+    "species-apple": {
+      "scientific_name": "Malus domestica",
+      "common_name_en": "Apple",
+      "height_max_m": 8.0
+    }
+  }
+}

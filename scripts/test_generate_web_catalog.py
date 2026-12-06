@@ -23,19 +23,7 @@ def load_generator_module():
 
 
 generator = load_generator_module()
-EXPECTED_LOCALES = [
-    "en",
-    "fr",
-    "es",
-    "pt",
-    "it",
-    "zh",
-    "de",
-    "ja",
-    "ko",
-    "nl",
-    "ru",
-]
+EXPECTED_LOCALES = ["en", "fr", "es", "pt", "it", "zh", "de", "ja", "ko", "nl", "ru"]
 
 
 class GenerateWebCatalogTests(unittest.TestCase):
@@ -43,6 +31,15 @@ class GenerateWebCatalogTests(unittest.TestCase):
         """2.1-M176: the Web build places the catalog under assets/catalog/<content id>/ from catalog-input/;
         a catalog under public/ would ship at a fixed, mutable path."""
         self.assertEqual(generator.DEFAULT_OUTPUT_DIR, generator.REPO_ROOT / "desktop/web/catalog-input")
+
+    def test_parquet_writer_contract_is_explicitly_locked(self):
+        self.assertEqual(generator.PARQUET_WRITER_CONTRACT, {
+            "format_version": 1, "data_page_version": "1.0", "compression": "GZIP", "gzip_level": 6,
+            "encoding": "PLAIN", "dictionary": False, "statistics": False,
+            "physical_type": "BYTE_ARRAY", "repetition": "REQUIRED", "converted_type": "UTF8", "row_group_size": 10_000,
+        })
+        raw = (generator.REPO_ROOT / "canopi-types/fixtures/parquet-parity/species/species-0000.parquet").read_bytes()
+        self.assertEqual((raw[:4], raw[-4:]), (b"PAR1", b"PAR1"))
 
     def test_generates_reduced_duckdb_compatible_assets(self):
         with tempfile.TemporaryDirectory() as tmp:
