@@ -62,9 +62,9 @@ describe('command-table keymap & reserved chords (canopi-f47t.52.76, 2.1-Q343)',
     expect([runtimeToTable('select'), tableToRuntime('profile')]).toEqual(['select', 'profile'])
   })
 
-  it('PANEL_DESCRIPTORS lists all 11 panels with unique ids and browser-safe Alt+Shift chords', () => {
-    expect(PANEL_DESCRIPTORS).toHaveLength(11)
-    expect(new Set(PANEL_DESCRIPTORS.map((p) => p.panel)).size).toBe(11)
+  it('PANEL_DESCRIPTORS lists all 12 panels with unique ids and browser-safe Alt+Shift chords', () => {
+    expect(PANEL_DESCRIPTORS).toHaveLength(12)
+    expect(new Set(PANEL_DESCRIPTORS.map((p) => p.panel)).size).toBe(12)
     for (const desc of PANEL_DESCRIPTORS) {
       if (!desc.shortcuts) continue
       const shared = resolveDisplayedShortcut(desc.shortcuts, BROWSER_RESERVED_CHORDS)

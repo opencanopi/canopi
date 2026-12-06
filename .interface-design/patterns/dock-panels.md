@@ -16,8 +16,16 @@ Read the [design system](../system.md) first; ownership: [frontend guide](../../
 
 ## Plants in this Design
 
-- Title with a muted "N plants · N species" subtitle, then a collapsible "Display on the map" section: Color by (Species / Stratum / One color; One color adds a swatch, Stratum a legend whose swatches recolour a whole stratum, with "Reset stratum colors" once one is changed), Symbol size (50–200 %), Outline, Labels (None / Codes / Names with the "Codes shown for …" line, "Zoom in to see codes" when none shows), Soften background ("Kept on this device"), then a one-line hint.
-- Species rows with a colour swatch first while colouring by species; the glyph always shows the colour the map draws. A swatch recolours the whole species. Options are saved with the Design, except Soften background. Activating a row highlights that species on the map with a top chip (name · N plants highlighted · Select these plants · Clear).
+- Title with a muted "N plants · N species" subtitle, followed by `PlantFinder` and species rows.
+- Species rows with a colour swatch first while colouring by species; the glyph always shows the colour the map draws. A swatch recolours the whole species. Activating a row highlights that species on the map with a top chip (name · N plants highlighted · Select these plants · Clear).
+
+## Display options
+
+- Dedicated dock rail button beside Plants in this Design (`display-options`).
+- **Plants**: Color by (Species / Stratum / One color; One color adds a swatch, Stratum a legend with "Reset stratum colors"), Symbol size (50–200 %), Outline, Labels (None / Codes / Names with the coverage line), Soften background ("Kept on this device").
+- **Crowns and canopy**: Show mature crown circles, Crown style (Outline / Fill), Show trunk center dot (saved with the Design).
+- **Zones**: Show edge dimensions, Show zone area, Show zone names (saved with the Design).
+- **Strata filter**: Emergent, High, Mid, Low, Unassigned inspection chips (session-only — never saved to the Design).
 
 ## Layers
 

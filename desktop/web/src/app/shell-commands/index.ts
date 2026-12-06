@@ -38,6 +38,7 @@ type ShellCommandIdByCapability = {
   readonly navigateLayers: 'nav.layers'
   readonly navigateSiteData: 'nav.siteData'
   readonly navigateSpeciesKey: 'nav.speciesKey'
+  readonly navigateDisplayOptions: 'nav.displayOptions'
   readonly navigatePlantDatabase: 'nav.plantDb'
   readonly navigateFavorites: 'nav.favorites'
   readonly navigateCalendar: 'nav.calendar'
@@ -201,6 +202,7 @@ const PANEL_CAP_ID: Record<Panel, ShellCommandCapabilityId> = {
   layers: 'navigateLayers',
   'site-data': 'navigateSiteData',
   'species-key': 'navigateSpeciesKey',
+  'display-options': 'navigateDisplayOptions',
   'plant-db': 'navigatePlantDatabase',
   favorites: 'navigateFavorites',
   calendar: 'navigateCalendar',

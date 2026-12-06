@@ -28,6 +28,7 @@ export type ShellCommandId =
   | 'nav.layers'
   | 'nav.siteData'
   | 'nav.speciesKey'
+  | 'nav.displayOptions'
   | 'nav.plantDb'
   | 'nav.favorites'
   | 'nav.calendar'

@@ -16,7 +16,8 @@
       "calendar": "Calendar",
       "budget": "Budget",
       "consortium": "Consortium",
-      "stories": "Stories"
+      "stories": "Stories",
+      "display-options": "Display"
     }
   },
   "webShell": {
@@ -1823,7 +1824,8 @@
     "budget": "Budget",
     "consortium": "Consortium",
     "notebook": "Design notebook",
-    "stories": "Stories"
+    "stories": "Stories",
+    "displayOptions": "Display options"
   },
   "start": {
     "region": "Start",
@@ -2324,5 +2326,23 @@
     "selectedPlantsCount_few": "{{count, number}} plants selected",
     "selectedPlantsCount_many": "{{count, number}} plants selected",
     "selectedPlantsCount_other": "{{count, number}} plants selected"
+  },
+  "displayOptions": {
+    "title": "Display options",
+    "plantsSection": "Plants",
+    "crownsSection": "Crowns and canopy",
+    "showCrowns": "Show mature crown circles",
+    "crownStyle": "Crown style",
+    "crownStyleOutline": "Outline",
+    "crownStyleFill": "Fill",
+    "showTrunkDot": "Show trunk center dot",
+    "zonesSection": "Zones",
+    "showZoneDimensions": "Show edge dimensions",
+    "showZoneArea": "Show zone area",
+    "showZoneLabels": "Show zone names",
+    "strataSection": "Strata filter",
+    "stratumUnassigned": "Unassigned",
+    "showAllStrata": "Show all",
+    "strataSessionHint": "Session only — never saved to the Design."
   }
 }

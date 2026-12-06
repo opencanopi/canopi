@@ -66,6 +66,7 @@ type DesktopShellCapabilityId =
   | 'navigateLayers'
   | 'navigateSiteData'
   | 'navigateSpeciesKey'
+  | 'navigateDisplayOptions'
   | 'navigatePlantDatabase'
   | 'navigateFavorites'
   | 'navigateCalendar'
@@ -207,6 +208,7 @@ export const DESKTOP_SHELL_COMMAND_CATALOG = composeShellCommandCatalog({
   navigateLayers: designPanel('layers'),
   navigateSiteData: designPanel('site-data'),
   navigateSpeciesKey: designPanel('species-key'),
+  navigateDisplayOptions: designPanel('display-options'),
   navigatePlantDatabase: {
     // Catalog and Favorites open without a Design on both editions (2.1-Q130).
     execute: () => navigateTo('plant-db'),

@@ -7,6 +7,7 @@ import styles from './gallery.module.css'
 import { installSpeciesCatalogWorkbench, speciesCatalogWorkbench } from '../../app/plant-browser'
 import { createGallerySpeciesCatalogWorkbench } from './species-catalog'
 import { DesktopSpeciesKeyPanel } from '../../components/panels/DesktopSpeciesKeyPanel'
+import { DisplayOptionsPanel } from '../../components/panels/DisplayOptionsPanel'
 import { LayersPanel } from '../../components/panels/LayersPanel'
 import { DesignNotebookPanel } from '../../components/panels/DesignNotebookPanel'
 import { PlantDbPanel } from '../../components/panels/PlantDbPanel'
@@ -314,6 +315,7 @@ const workspaceSurfaces: WorkspaceSurfaces = edition === 'web'
       primary: { canvas: GalleryCanvasWorkspace },
       side: {
         'species-key': WebSpeciesKeyPanel,
+        'display-options': DisplayOptionsPanel,
         layers: WebLayersPanel,
         'site-data': GallerySiteDataSurface,
         calendar: CalendarPanel,
@@ -329,6 +331,7 @@ const workspaceSurfaces: WorkspaceSurfaces = edition === 'web'
       primary: { canvas: GalleryCanvasWorkspace },
       side: {
         'species-key': DesktopSpeciesKeyPanel,
+        'display-options': DisplayOptionsPanel,
         layers: GalleryLayersSurface,
         'site-data': GallerySiteDataSurface,
         calendar: CalendarPanel,

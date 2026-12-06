@@ -1,11 +1,13 @@
 import type { CanopiFile } from '../../types/design'
 import {
+  CROWN_STYLES,
   DEFAULT_PLANT_DISPLAY,
   PLANT_COLOR_MODES,
   PLANT_LABEL_MODES,
   clampPlantSymbolScale,
   normalizeStratumColors,
   stratumColorsEqual,
+  type CrownStyle,
   type PlantColorMode,
   type PlantLabelMode,
   type StratumColorKey,
@@ -31,6 +33,18 @@ export interface PlantDisplayOptions {
   readonly labels: PlantLabelMode
   /** Colour by stratum: the user's colour for whole strata. */
   readonly stratumColors: StratumColors
+  /** Show mature crown circles around plants (persisted in `.canopi`). */
+  readonly showCrowns: boolean
+  /** Mature crown style: outline or translucent fill (persisted in `.canopi`). */
+  readonly crownStyle: CrownStyle
+  /** Show trunk center staking dot (persisted in `.canopi`). */
+  readonly showTrunkDot: boolean
+  /** Show zone edge dimensions on canvas (persisted in `.canopi`). */
+  readonly showZoneDimensions: boolean
+  /** Show zone area readout on canvas (persisted in `.canopi`). */
+  readonly showZoneArea: boolean
+  /** Show zone name labels on canvas (persisted in `.canopi`). */
+  readonly showZoneLabels: boolean
 }
 
 interface StoredPlantDisplay {
@@ -41,6 +55,12 @@ interface StoredPlantDisplay {
   labels: PlantLabelMode
   /** Only the recoloured strata (`none` is "No stratum yet"); absent when none is. */
   stratum_colors?: StratumColors
+  show_crowns?: boolean
+  crown_style?: CrownStyle
+  show_trunk_dot?: boolean
+  show_zone_dimensions?: boolean
+  show_zone_area?: boolean
+  show_zone_labels?: boolean
 }
 
 const DEFAULT_PLANT_DISPLAY_OPTIONS: PlantDisplayOptions = Object.freeze({
@@ -50,7 +70,30 @@ const DEFAULT_PLANT_DISPLAY_OPTIONS: PlantDisplayOptions = Object.freeze({
   outline: DEFAULT_PLANT_DISPLAY.outline,
   labels: DEFAULT_PLANT_DISPLAY.labels,
   stratumColors: DEFAULT_PLANT_DISPLAY.stratumColors,
+  showCrowns: DEFAULT_PLANT_DISPLAY.showCrowns,
+  crownStyle: DEFAULT_PLANT_DISPLAY.crownStyle,
+  showTrunkDot: DEFAULT_PLANT_DISPLAY.showTrunkDot,
+  showZoneDimensions: DEFAULT_PLANT_DISPLAY.showZoneDimensions,
+  showZoneArea: DEFAULT_PLANT_DISPLAY.showZoneArea,
+  showZoneLabels: DEFAULT_PLANT_DISPLAY.showZoneLabels,
 })
+
+function readBool(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback
+}
+
+function readOptionalDisplayFlags(stored: Partial<Record<keyof StoredPlantDisplay, unknown>>) {
+  return {
+    showCrowns: readBool(stored.show_crowns, DEFAULT_PLANT_DISPLAY_OPTIONS.showCrowns),
+    crownStyle: CROWN_STYLES.includes(stored.crown_style as CrownStyle)
+      ? stored.crown_style as CrownStyle
+      : DEFAULT_PLANT_DISPLAY_OPTIONS.crownStyle,
+    showTrunkDot: readBool(stored.show_trunk_dot, DEFAULT_PLANT_DISPLAY_OPTIONS.showTrunkDot),
+    showZoneDimensions: readBool(stored.show_zone_dimensions, DEFAULT_PLANT_DISPLAY_OPTIONS.showZoneDimensions),
+    showZoneArea: readBool(stored.show_zone_area, DEFAULT_PLANT_DISPLAY_OPTIONS.showZoneArea),
+    showZoneLabels: readBool(stored.show_zone_labels, DEFAULT_PLANT_DISPLAY_OPTIONS.showZoneLabels),
+  }
+}
 
 /** The Design's display options; unknown or invalid stored values fall back to defaults, reported as a repair. */
 export function readPlantDisplayOptions(design: Pick<CanopiFile, 'extra' | 'plant_display'> | null): PlantDisplayOptions {
@@ -74,11 +117,12 @@ export function readPlantDisplayOptions(design: Pick<CanopiFile, 'extra' | 'plan
     symbolScale: typeof stored.symbol_scale === 'number'
       ? clampPlantSymbolScale(stored.symbol_scale)
       : DEFAULT_PLANT_DISPLAY_OPTIONS.symbolScale,
-    outline: typeof stored.outline === 'boolean' ? stored.outline : DEFAULT_PLANT_DISPLAY_OPTIONS.outline,
+    outline: readBool(stored.outline, DEFAULT_PLANT_DISPLAY_OPTIONS.outline),
     labels: PLANT_LABEL_MODES.includes(stored.labels as PlantLabelMode)
       ? stored.labels as PlantLabelMode
       : DEFAULT_PLANT_DISPLAY_OPTIONS.labels,
     stratumColors: normalizeStratumColors(stored.stratum_colors),
+    ...readOptionalDisplayFlags(stored),
   })
 }
 
@@ -88,6 +132,12 @@ function sameOptions(left: PlantDisplayOptions, right: PlantDisplayOptions): boo
     && left.symbolScale === right.symbolScale
     && left.outline === right.outline
     && left.labels === right.labels
+    && left.showCrowns === right.showCrowns
+    && left.crownStyle === right.crownStyle
+    && left.showTrunkDot === right.showTrunkDot
+    && left.showZoneDimensions === right.showZoneDimensions
+    && left.showZoneArea === right.showZoneArea
+    && left.showZoneLabels === right.showZoneLabels
     && stratumColorsEqual(left.stratumColors, right.stratumColors)
 }
 
@@ -99,6 +149,12 @@ function storedFrom(options: PlantDisplayOptions): StoredPlantDisplay {
     outline: options.outline,
     labels: options.labels,
     ...Object.keys(options.stratumColors).length > 0 ? { stratum_colors: { ...options.stratumColors } } : {},
+    ...options.showCrowns ? { show_crowns: true } : {},
+    ...options.crownStyle !== DEFAULT_PLANT_DISPLAY_OPTIONS.crownStyle ? { crown_style: options.crownStyle } : {},
+    ...options.showTrunkDot ? { show_trunk_dot: true } : {},
+    ...options.showZoneDimensions ? { show_zone_dimensions: true } : {},
+    ...options.showZoneArea ? { show_zone_area: true } : {},
+    ...options.showZoneLabels ? { show_zone_labels: true } : {},
   }
 }
 

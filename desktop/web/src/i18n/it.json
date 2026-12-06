@@ -16,7 +16,8 @@
       "calendar": "Calendario",
       "budget": "Budget",
       "consortium": "Consorzio",
-      "stories": "Racconti"
+      "stories": "Racconti",
+      "display-options": "Visualizzazione"
     }
   },
   "webShell": {
@@ -1823,7 +1824,8 @@
     "budget": "Budget",
     "consortium": "Consorzio",
     "notebook": "Quaderno dei progetti",
-    "stories": "Racconti"
+    "stories": "Racconti",
+    "displayOptions": "Opzioni di visualizzazione"
   },
   "start": {
     "region": "Inizio",
@@ -2324,5 +2326,23 @@
     "selectedPlantsCount_few": "{{count, number}} piante selezionate",
     "selectedPlantsCount_many": "{{count, number}} piante selezionate",
     "selectedPlantsCount_other": "{{count, number}} piante selezionate"
+  },
+  "displayOptions": {
+    "title": "Opzioni di visualizzazione",
+    "plantsSection": "Piante",
+    "crownsSection": "Chiome e volta",
+    "showCrowns": "Mostra cerchi delle chiome mature",
+    "crownStyle": "Stile chioma",
+    "crownStyleOutline": "Contorno",
+    "crownStyleFill": "Riempimento",
+    "showTrunkDot": "Mostra punto centrale del tronco",
+    "zonesSection": "Zone",
+    "showZoneDimensions": "Mostra dimensioni dei lati",
+    "showZoneArea": "Mostra area della zona",
+    "showZoneLabels": "Mostra nomi delle zone",
+    "strataSection": "Filtro strati",
+    "stratumUnassigned": "Non assegnato",
+    "showAllStrata": "Mostra tutto",
+    "strataSessionHint": "Solo sessione — mai salvato nel progetto."
   }
 }

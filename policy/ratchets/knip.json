@@ -49,7 +49,6 @@
     "desktop/web/src/app/document-session/open-failure.ts: knip:exports/designOpenFailureNoticeOf": { "count": 1 },
     "desktop/web/src/app/document-session/store.ts: knip:exports/EDITING_DESIGN_SESSION": { "count": 1, "bead": "canopi-f47t.52.218" },
     "desktop/web/src/app/document-session/store.ts: knip:exports/designDirty": { "count": 1, "bead": "canopi-f47t.52.218" },
-    "desktop/web/src/app/document-session/store.ts: knip:exports/sessionIdentity": { "count": 1, "bead": "canopi-f47t.52.218" },
     "desktop/web/src/app/document-session/store.ts: knip:exports/sessionKind": { "count": 1, "bead": "canopi-f47t.52.218" },
     "desktop/web/src/app/document-session/store.ts: knip:types/DesignSessionIdentity": { "count": 1 },
     "desktop/web/src/app/geocoding/place-search.ts: knip:exports/shortPlaceLabel": { "count": 1 },

@@ -291,7 +291,28 @@ function drawPlantSymbolGlyph(
   const symbol = entry.dot ? 'round' : entry.symbol
   const { x, y } = entry.plant.position
   const r = entry.radiusWorld
+  const edge = getPlantSymbolEdgeColor(entry.color, paper)
   ctx.globalAlpha = 1
+  if (plantDisplay.showCrowns && !entry.dot) {
+    const crownRadius = r * 1.45
+    ctx.beginPath()
+    ctx.arc(x, y, crownRadius, 0, Math.PI * 2)
+    if (plantDisplay.crownStyle === 'fill') {
+      ctx.globalAlpha = 0.22
+      ctx.fillStyle = entry.color
+      ctx.fill()
+      ctx.globalAlpha = 0.65
+      ctx.strokeStyle = entry.color
+      ctx.lineWidth = 1.25 / viewportScale
+      ctx.stroke()
+    } else {
+      ctx.globalAlpha = 0.85
+      ctx.strokeStyle = entry.color
+      ctx.lineWidth = 1.5 / viewportScale
+      ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+  }
   ctx.fillStyle = entry.color
   if (entry.dot || symbol === 'round') {
     ctx.beginPath()
@@ -299,13 +320,18 @@ function drawPlantSymbolGlyph(
     ctx.fill()
     const edgeWidth = getPlantSymbolEdgeWidth(entry.radiusScreenPx * 2, plantDisplay)
     if (!entry.dot && edgeWidth > 0) {
-      ctx.strokeStyle = getPlantSymbolEdgeColor(entry.color, paper)
+      ctx.strokeStyle = edge
       ctx.lineWidth = edgeWidth / viewportScale
       ctx.stroke()
     }
+    if (plantDisplay.showTrunkDot && !entry.dot) {
+      ctx.fillStyle = edge
+      ctx.beginPath()
+      ctx.arc(x, y, Math.max(2, Math.min(3.5, entry.radiusScreenPx * 0.14)) / viewportScale, 0, Math.PI * 2)
+      ctx.fill()
+    }
     return
   }
-  const edge = getPlantSymbolEdgeColor(entry.color, paper)
   const art = getPlantSymbolArt(symbol, entry.radiusScreenPx * 2)
   const edgeWidth = getPlantSymbolEdgeWidth(entry.radiusScreenPx * 2, plantDisplay)
   ctx.strokeStyle = edge
@@ -319,10 +345,18 @@ function drawPlantSymbolGlyph(
     ctx.stroke()
   }
   ctx.fill('nonzero')
-  if (art.cutouts.length === 0) return
-  ctx.fillStyle = edge
-  ctx.beginPath()
-  tracePlantSymbolContours(ctx, art.cutouts, x, y, r)
+  if (art.cutouts.length > 0) {
+    ctx.fillStyle = edge
+    ctx.beginPath()
+    tracePlantSymbolContours(ctx, art.cutouts, x, y, r)
+    ctx.fill('nonzero')
+  }
+  if (plantDisplay.showTrunkDot) {
+    ctx.fillStyle = edge
+    ctx.beginPath()
+    ctx.arc(x, y, Math.max(2, Math.min(3.5, entry.radiusScreenPx * 0.14)) / viewportScale, 0, Math.PI * 2)
+    ctx.fill()
+  }
   ctx.fill('nonzero')
 }
 

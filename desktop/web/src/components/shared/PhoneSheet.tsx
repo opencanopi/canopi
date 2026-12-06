@@ -310,6 +310,7 @@ const TAB_LABEL_KEYS: Readonly<Partial<Record<string, LocaleKey>>> = {
   layers: 'webPhone.tabs.layers',
   'plant-db': 'webPhone.tabs.plant-db',
   'species-key': 'webPhone.tabs.species-key',
+  'display-options': 'webPhone.tabs.display-options',
   stories: 'webPhone.tabs.stories',
 }
 

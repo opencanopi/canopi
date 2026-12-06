@@ -8,6 +8,9 @@ import { normalizeHexColor } from '../plant-colors'
  * decides which colour, size, outline and label each plant is drawn with.
  */
 export type PlantColorMode = 'species' | 'stratum' | 'one-color'
+/** Mature crown circle rendering style in Display Options (`v2.2.0`). */
+export type CrownStyle = 'outline' | 'fill'
+export const CROWN_STYLES: readonly CrownStyle[] = ['outline', 'fill']
 /** Plant labels: the one stored enum, shared by device settings, a Design's display and its saved views. */
 export type PlantLabelMode = PlantLabels
 /** The Design's stratum for a species, as Consortium assigns it. */
@@ -30,6 +33,20 @@ export interface PlantDisplay {
   readonly stratumColors: StratumColors
   /** Consortium stratum per canonical name; absent means "No stratum yet". */
   readonly strata: ReadonlyMap<string, PlantDisplayStratum>
+  /** Show mature crown circles around plants (persisted in `.canopi`). */
+  readonly showCrowns: boolean
+  /** Mature crown style: outline or translucent fill (persisted in `.canopi`). */
+  readonly crownStyle: CrownStyle
+  /** Show trunk center staking dot (persisted in `.canopi`). */
+  readonly showTrunkDot: boolean
+  /** Show zone edge dimensions on canvas (persisted in `.canopi`). */
+  readonly showZoneDimensions: boolean
+  /** Show zone area readout on canvas (persisted in `.canopi`). */
+  readonly showZoneArea: boolean
+  /** Show zone name labels on canvas (persisted in `.canopi`). */
+  readonly showZoneLabels: boolean
+  /** Session-only strata inspection filter: hidden strata (NEVER persisted to `.canopi`). */
+  readonly hiddenStrata: ReadonlySet<StratumColorKey>
 }
 
 export const PLANT_COLOR_MODES: readonly PlantColorMode[] = ['species', 'stratum', 'one-color']
@@ -74,7 +91,20 @@ export const DEFAULT_PLANT_DISPLAY: PlantDisplay = Object.freeze({
   labels: 'names',
   stratumColors: Object.freeze({}),
   strata: new Map<string, PlantDisplayStratum>(),
+  showCrowns: false,
+  crownStyle: 'outline',
+  showTrunkDot: false,
+  showZoneDimensions: false,
+  showZoneArea: false,
+  showZoneLabels: false,
+  hiddenStrata: new Set<StratumColorKey>(),
 })
+
+/** True when a species's stratum is currently hidden by the session-only Strata filter chips. */
+export function isPlantStratumHidden(canonicalName: string, display: Pick<PlantDisplay, 'strata' | 'hiddenStrata'>): boolean {
+  if (display.hiddenStrata.size === 0) return false
+  return display.hiddenStrata.has(display.strata.get(canonicalName) ?? 'none')
+}
 
 /** The colour a stratum (or `none`, "No stratum yet") is drawn with: the user's, else its default. */
 export function stratumDisplayColor(key: StratumColorKey, display: Pick<PlantDisplay, 'stratumColors'>): string {
@@ -129,10 +159,18 @@ export function plantDisplaysEqual(left: PlantDisplay, right: PlantDisplay): boo
     || left.symbolScale !== right.symbolScale
     || left.outline !== right.outline
     || left.labels !== right.labels
+    || left.showCrowns !== right.showCrowns
+    || left.crownStyle !== right.crownStyle
+    || left.showTrunkDot !== right.showTrunkDot
+    || left.showZoneDimensions !== right.showZoneDimensions
+    || left.showZoneArea !== right.showZoneArea
+    || left.showZoneLabels !== right.showZoneLabels
     || !stratumColorsEqual(left.stratumColors, right.stratumColors)
     || left.strata.size !== right.strata.size
+    || left.hiddenStrata.size !== right.hiddenStrata.size
   ) return false
   for (const [name, stratum] of left.strata) if (right.strata.get(name) !== stratum) return false
+  for (const key of left.hiddenStrata) if (!right.hiddenStrata.has(key)) return false
   return true
 }
 
@@ -152,5 +190,14 @@ export function normalizePlantDisplay(value: Partial<PlantDisplay>): PlantDispla
       : DEFAULT_PLANT_DISPLAY.labels,
     stratumColors: normalizeStratumColors(value.stratumColors),
     strata: value.strata ?? DEFAULT_PLANT_DISPLAY.strata,
+    showCrowns: typeof value.showCrowns === 'boolean' ? value.showCrowns : DEFAULT_PLANT_DISPLAY.showCrowns,
+    crownStyle: CROWN_STYLES.includes(value.crownStyle as CrownStyle)
+      ? value.crownStyle as CrownStyle
+      : DEFAULT_PLANT_DISPLAY.crownStyle,
+    showTrunkDot: typeof value.showTrunkDot === 'boolean' ? value.showTrunkDot : DEFAULT_PLANT_DISPLAY.showTrunkDot,
+    showZoneDimensions: typeof value.showZoneDimensions === 'boolean' ? value.showZoneDimensions : DEFAULT_PLANT_DISPLAY.showZoneDimensions,
+    showZoneArea: typeof value.showZoneArea === 'boolean' ? value.showZoneArea : DEFAULT_PLANT_DISPLAY.showZoneArea,
+    showZoneLabels: typeof value.showZoneLabels === 'boolean' ? value.showZoneLabels : DEFAULT_PLANT_DISPLAY.showZoneLabels,
+    hiddenStrata: value.hiddenStrata ?? DEFAULT_PLANT_DISPLAY.hiddenStrata,
   })
 }

@@ -16,7 +16,8 @@
       "calendar": "Calendrier",
       "budget": "Budget",
       "consortium": "Consortium",
-      "stories": "Récits"
+      "stories": "Récits",
+      "display-options": "Affichage"
     }
   },
   "webShell": {
@@ -1823,7 +1824,8 @@
     "budget": "Budget",
     "consortium": "Consortium",
     "notebook": "Carnet de Designs",
-    "stories": "Récits"
+    "stories": "Récits",
+    "displayOptions": "Options d'affichage"
   },
   "start": {
     "region": "Accueil",
@@ -2324,5 +2326,23 @@
     "selectedPlantsCount_few": "{{count, number}} plantes sélectionnées",
     "selectedPlantsCount_many": "{{count, number}} plantes sélectionnées",
     "selectedPlantsCount_other": "{{count, number}} plantes sélectionnées"
+  },
+  "displayOptions": {
+    "title": "Options d'affichage",
+    "plantsSection": "Plantes",
+    "crownsSection": "Couronnes et canopée",
+    "showCrowns": "Afficher les couronnes adultes",
+    "crownStyle": "Style de couronne",
+    "crownStyleOutline": "Contour",
+    "crownStyleFill": "Remplissage",
+    "showTrunkDot": "Afficher le point de tronc",
+    "zonesSection": "Zones",
+    "showZoneDimensions": "Afficher les dimensions des côtés",
+    "showZoneArea": "Afficher la surface des zones",
+    "showZoneLabels": "Afficher le nom des zones",
+    "strataSection": "Filtre de strates",
+    "stratumUnassigned": "Non assigné",
+    "showAllStrata": "Tout afficher",
+    "strataSessionHint": "Session uniquement — jamais enregistré dans le Design."
   }
 }

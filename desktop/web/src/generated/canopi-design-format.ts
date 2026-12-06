@@ -566,6 +566,12 @@ export const CANOPI_FILE_SCHEMA = {
             "null"
           ]
         },
+        "crown_style": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "labels": {
           "default": null,
           "type": [
@@ -582,6 +588,36 @@ export const CANOPI_FILE_SCHEMA = {
         },
         "outline": {
           "default": null,
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "show_crowns": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "show_trunk_dot": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "show_zone_area": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "show_zone_dimensions": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "show_zone_labels": {
           "type": [
             "boolean",
             "null"

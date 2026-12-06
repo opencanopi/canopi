@@ -8,11 +8,12 @@ import { isZoneClosed } from '../zone-geometry'
 import type { DraftPresentation } from '../tools/draft'
 import { bandCentreScale, zoomBandOf } from '../../../geo/view/frame-source'
 import type { ViewTransform } from '../../../geo/view/types'
-import { createBillboardLayer, drawPlantGlyph, noteTextRotation, styleAnnotationText, traceAnnotationMarker } from './billboard-layer'
+import { AnchorProjection, createBillboardLayer, drawPlantGlyph, noteTextRotation, styleAnnotationText, traceAnnotationMarker } from './billboard-layer'
 import { createDraftLayer, type DraftScenePainters } from './draft-layer'
 import { cssColorAlpha, resolveCasedStroke, toPixiColor } from './scene-paint'
 import type { SceneRendererSnapshot } from './scene-types'
 import { createWorldLayers, traceZonePath, ZONE_STROKE_PX } from './world-layers'
+import { buildZoneOverlayLabels, createZoneOverlayLayer } from './zone-overlays'
 
 /** Plant a row's disc is at least 4 px across, as its 2 px border-box border kept it before v2 (plant-spacing-overlay.ts at a4c86d39). */
 const DOT_GHOST_MIN_RADIUS_PX = 2
@@ -52,6 +53,8 @@ export function createPixiScenePresentation(options: PixiScenePresentationOption
   // Rasterize text and tessellate symbols at their readable CSS-pixel size.
   // Tiny world-unit primitives lose detail before the camera enlarges them.
   const billboards = createBillboardLayer({ createText, viewSize })
+  const zoneOverlays = createZoneOverlayLayer({ createText })
+  const zoneProjection = new AnchorProjection()
   // Drafts draw over plants, notes and labels, as the DOM previews did over the canvas.
   const draftLayer = createDraftLayer({
     createText,
@@ -61,6 +64,7 @@ export function createPixiScenePresentation(options: PixiScenePresentationOption
     getPaintTokens: () => snapshot?.paintTokens,
   })
   stage.addChild(world.root)
+  billboards.root.addChild(zoneOverlays.root)
   stage.addChild(billboards.root)
   stage.addChild(draftLayer.worldDraftRoot)
   stage.addChild(draftLayer.billboardDraftRoot)
@@ -68,6 +72,7 @@ export function createPixiScenePresentation(options: PixiScenePresentationOption
   return {
     dispose() {
       draftLayer.dispose()
+      zoneOverlays.dispose()
       billboards.dispose()
       snapshot = null
     },
@@ -78,9 +83,14 @@ export function createPixiScenePresentation(options: PixiScenePresentationOption
       draftLayer.resize(width, height)
     },
     present(view, next, settled) {
-      if (next) snapshot = next
+      if (next) {
+        snapshot = next
+        zoneOverlays.sync(buildZoneOverlayLabels(next), next)
+      }
       world.present(view, next)
       billboards.present(view, next, settled)
+      const zoneAnchors = zoneOverlays.anchors()
+      if (zoneAnchors.length > 0) zoneOverlays.place(zoneProjection.project(view, zoneAnchors))
       draftLayer.setView(view)
     },
     setDraft(draft) {

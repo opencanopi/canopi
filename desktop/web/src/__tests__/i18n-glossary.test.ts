@@ -59,6 +59,7 @@ const NAMES: Record<string, Terms> = {
   'Site data': terms('Données du site', 'Datos del lugar', 'Dados do local', 'Dati del sito', 'Standortdaten', 'Terreindata', 'Данные участка', '场地数据', '敷地データ', '부지 데이터'),
   'Layers': terms('Calques', 'Capas', 'Camadas', 'Livelli', 'Ebenen', 'Lagen', 'Слои', '图层', 'レイヤー', '레이어'),
   'Plants in this Design': terms('Plantes de ce Design', 'Plantas de este diseño', 'Plantas deste design', 'Piante di questo progetto', 'Pflanzen in diesem Design', 'Planten in dit ontwerp', 'Растения в этом проекте', '此设计中的植物', 'このデザインの植物', '이 디자인의 식물'),
+  'Display options': terms("Options d'affichage", 'Opciones de visualización', 'Opções de exibição', 'Opzioni di visualizzazione', 'Anzeigeoptionen', 'Weergaveopties', 'Параметры отображения', '显示选项', '表示オプション', '표시 옵션'),
   'Favorites and stamps': terms('Favoris et tampons', 'Favoritos y sellos', 'Favoritos e carimbos', 'Preferiti e timbri', 'Favoriten und Stempel', 'Favorieten en stempels', 'Избранное и штампы', '收藏与图章', 'お気に入りとスタンプ', '즐겨찾기와 스탬프'),
   'Calendar': terms('Calendrier', 'Calendario', 'Calendário', 'Calendario', 'Kalender', 'Kalender', 'Календарь', '日历', 'カレンダー', '달력'),
   'Budget': terms('Budget', 'Presupuesto', 'Orçamento', 'Budget', 'Budget', 'Budget', 'Бюджет', '预算', '予算', '예산'),

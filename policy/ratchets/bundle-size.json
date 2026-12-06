@@ -358,8 +358,12 @@
       "ceiling": 14377,
       "tolerance": 0.05
     },
+    "desktop chunk: DisplayOptionsPanel": {
+      "ceiling": 6000,
+      "tolerance": 0.05
+    },
     "desktop chunk: state": {
-      "ceiling": 3141,
+      "ceiling": 4400,
       "tolerance": 0.05
     },
     "desktop chunk: tauri": {

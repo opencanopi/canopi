@@ -4,7 +4,7 @@ import { resolvePlantSymbolForPlant, type PlantSymbolId } from './scene/plant-sy
 import type { ScenePlantEntity, ScenePoint } from './scene/types'
 import type { SpeciesCacheEntry } from './presentation-data'
 import { nearestPlantSpacing } from '../plant-spacing'
-import { DEFAULT_PLANT_DISPLAY, resolveDisplayedPlantColor, type PlantDisplay } from './plant-display'
+import { DEFAULT_PLANT_DISPLAY, isPlantStratumHidden, resolveDisplayedPlantColor, type PlantDisplay } from './plant-display'
 
 /** Stack badge count text: the 12 px type floor (digits only, so no CJK raise). */
 export const STACK_BADGE_FONT_SIZE_PX = 12
@@ -122,6 +122,7 @@ export function hitTestPlant(
   point: ScenePoint,
   context: PlantFootprintContext,
 ): boolean {
+  if (context.plantDisplay && isPlantStratumHidden(plant.canonicalName, context.plantDisplay)) return false
   const localScale = context.pixelsPerMetreAt ? context.pixelsPerMetreAt(plant.position) : context.pixelsPerMetre
   const radiusWorld = plantHitRadiusPx(plant, context) / Math.max(localScale, 0.001)
   const dx = point.x - plant.position.x

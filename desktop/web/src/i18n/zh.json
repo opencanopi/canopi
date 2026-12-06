@@ -16,7 +16,8 @@
       "calendar": "日历",
       "budget": "预算",
       "consortium": "联合体",
-      "stories": "故事"
+      "stories": "故事",
+      "display-options": "显示"
     }
   },
   "webShell": {
@@ -1823,7 +1824,8 @@
     "budget": "预算",
     "consortium": "联合体",
     "notebook": "设计笔记本",
-    "stories": "故事"
+    "stories": "故事",
+    "displayOptions": "显示选项"
   },
   "start": {
     "region": "开始",
@@ -2324,5 +2326,23 @@
     "selectedPlantsCount_few": "已选择 {{count, number}} 株植物",
     "selectedPlantsCount_many": "已选择 {{count, number}} 株植物",
     "selectedPlantsCount_other": "已选择 {{count, number}} 株植物"
+  },
+  "displayOptions": {
+    "title": "显示选项",
+    "plantsSection": "植物",
+    "crownsSection": "树冠与冠层",
+    "showCrowns": "显示成熟树冠圆",
+    "crownStyle": "树冠样式",
+    "crownStyleOutline": "轮廓",
+    "crownStyleFill": "填充",
+    "showTrunkDot": "显示树干中心点",
+    "zonesSection": "区域",
+    "showZoneDimensions": "显示边长尺寸",
+    "showZoneArea": "显示区域面积",
+    "showZoneLabels": "显示区域名称",
+    "strataSection": "层次筛选",
+    "stratumUnassigned": "未分配",
+    "showAllStrata": "全部显示",
+    "strataSessionHint": "仅限当前会话 — 不会保存到设计中。"
   }
 }

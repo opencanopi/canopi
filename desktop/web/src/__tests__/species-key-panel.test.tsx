@@ -6,6 +6,7 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SpeciesKeyPanel } from '../components/panels/SpeciesKeyPanel'
+import { DisplayOptionsPanel } from '../components/panels/DisplayOptionsPanel'
 import { speciesCatalogWorkbench, installSpeciesCatalogWorkbench as __installCatalog } from '../app/plant-browser'
 import { SpeciesFocusChip } from '../components/canvas/SpeciesFocusChip'
 import {
@@ -247,10 +248,8 @@ describe('Plants in this Design', () => {
 
   it('switches map labels for the Design and recolours a species from its swatch', async () => {
     replaceCurrentDesignState(emptyDesign(), null, 'Display')
-    await act(() => render(<SpeciesKeyPanel />, container))
-    const display = buttonNamed('Display on the map')
-    expect(display.getAttribute('aria-expanded')).toBe('false')
-    await act(() => display.click())
+    await act(() => render(<><SpeciesKeyPanel /><DisplayOptionsPanel /></>, container))
+    expect(buttonNamed('Display on the map')).toBeUndefined()
     const labels = container.querySelector<HTMLElement>('[role="radiogroup"][aria-label="Labels"]')!
     expect([...labels.querySelectorAll('[role="radio"]')].map((radio) => radio.textContent)).toEqual(['None', 'Codes', 'Names'])
     await act(() => radioNamed(labels, 'Codes').click())
@@ -331,8 +330,7 @@ describe('Plants in this Design', () => {
         { target: { kind: 'species', canonical_name: 'Mentha spicata' }, stratum: 'unassigned', start_phase: 0, end_phase: 2 },
       ],
     }), null, 'Display')
-    readPlanningViewState().plantsDisplayOpen.value = true
-    await act(() => render(<SpeciesKeyPanel />, container))
+    await act(() => render(<><SpeciesKeyPanel /><DisplayOptionsPanel /></>, container))
     const colorBy = container.querySelector<HTMLElement>('[role="radiogroup"][aria-label="Color by"]')!
     expect(container.querySelector('button[aria-label="Color of Menthe verte"]')).not.toBeNull()
 
@@ -365,8 +363,7 @@ describe('Plants in this Design', () => {
       ],
       plant_display: { color_by: 'stratum' },
     }), null, 'Display')
-    readPlanningViewState().plantsDisplayOpen.value = true
-    await act(() => render(<SpeciesKeyPanel />, container))
+    await act(() => render(<><SpeciesKeyPanel /><DisplayOptionsPanel /></>, container))
     const legend = container.querySelector<HTMLElement>('[aria-label="Stratum colors"]')!
     const high = legend.querySelector<HTMLButtonElement>('button[aria-label="Color of High"]')!
     expect(container.querySelector('input[type="color"]')).toBeNull()
@@ -389,8 +386,7 @@ describe('Plants in this Design', () => {
 
   it('sets symbol size and outline for the Design and softens the background on this device', async () => {
     replaceCurrentDesignState(emptyDesign(), null, 'Display')
-    readPlanningViewState().plantsDisplayOpen.value = true
-    await act(() => render(<SpeciesKeyPanel />, container))
+    await act(() => render(<DisplayOptionsPanel />, container))
     const size = container.querySelector<HTMLInputElement>('input[type="range"]')!
     expect(size.getAttribute('aria-valuetext')).toBe('100%')
     await act(() => {
@@ -416,10 +412,9 @@ describe('Plants in this Design', () => {
 
   it('says how many plants in view carry a label', async () => {
     replaceCurrentDesignState(emptyDesign(), null, 'Display')
-    readPlanningViewState().plantsDisplayOpen.value = true
     queries = { ...queries, getPlantLabelCoverage: () => ({ labelled: 70, inView: 282 }) }
     setCurrentCanvasSession({ commands, queries, documents: createTestCanvasDocumentSurface(), keyboard: createTestCanvasKeyboardPort() })
-    await act(() => render(<SpeciesKeyPanel />, container))
+    await act(() => render(<DisplayOptionsPanel />, container))
     expect(container.textContent).toContain('Names shown for 70 of 282 plants in view')
     await act(() => radioNamed(container.querySelector<HTMLElement>('[role="radiogroup"][aria-label="Labels"]')!, 'Codes').click())
     expect(container.textContent).toContain('Codes shown for 70 of 282 plants in view')
@@ -429,14 +424,13 @@ describe('Plants in this Design', () => {
 
   it('offers to zoom in when no plant in view is labelled at this zoom', async () => {
     replaceCurrentDesignState(emptyDesign(), null, 'Display')
-    readPlanningViewState().plantsDisplayOpen.value = true
     const zoomIn = vi.fn()
     const zoomBy = vi.fn()
     let coverage = { labelled: 0, inView: 282 }
     queries = { ...queries, getPlantLabelCoverage: () => coverage }
     commands = { ...commands, viewport: { ...commands.viewport, zoomIn, zoomBy } }
     setCurrentCanvasSession({ commands, queries, documents: createTestCanvasDocumentSurface(), keyboard: createTestCanvasKeyboardPort() })
-    await act(() => render(<SpeciesKeyPanel />, container))
+    await act(() => render(<DisplayOptionsPanel />, container))
 
     expect(container.textContent).toContain('Names shown for 0 of 282 plants in view')
     // Straight to the scale where names start to show (the test map is at 1 px/m) …

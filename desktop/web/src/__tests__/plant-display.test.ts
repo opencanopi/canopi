@@ -237,6 +237,8 @@ describe('plant display as Design data', () => {
     expect(wire.plant_display).toMatchObject({ color_by: 'one_color' })
     expect(readPlantDisplayOptions(decodeCanopiDesign(wire))).toEqual({
       colorBy: 'one-color', oneColor: '#AA3355', symbolScale: 1.3, outline: false, labels: 'codes', stratumColors: {},
+      showCrowns: false, crownStyle: 'outline', showTrunkDot: false,
+      showZoneDimensions: false, showZoneArea: false, showZoneLabels: false,
     })
   })
 
@@ -271,7 +273,11 @@ describe('plant display as Design data', () => {
     expect(readPlantDisplayOptions(design({ extra: { plant_display: 'loud' } }))).toMatchObject({ colorBy: 'species', labels: 'names' })
     expect(readPlantDisplayOptions(design({
       extra: { plant_display: { color_by: 'stratum', one_color: 'nope', symbol_scale: 40, outline: 'yes', labels: 'codes' } },
-    }))).toEqual({ colorBy: 'stratum', oneColor: DEFAULT_PLANT_DISPLAY.oneColor, symbolScale: 2, outline: true, labels: 'codes', stratumColors: {} })
+    }))).toEqual({
+      colorBy: 'stratum', oneColor: DEFAULT_PLANT_DISPLAY.oneColor, symbolScale: 2, outline: true, labels: 'codes', stratumColors: {},
+      showCrowns: false, crownStyle: 'outline', showTrunkDot: false,
+      showZoneDimensions: false, showZoneArea: false, showZoneLabels: false,
+    })
   })
 
   it('cycles labels from the Design value', () => {
