@@ -23,7 +23,7 @@ One gate, `node policy/gate/cli.mjs <lane>`: `policy/gate/table.ts` holds each a
 - **Lanes**: `commit` (the hooks; the shared-contracts check when its inputs change, 2.1-Q330), `affected --base <rev>`, `push --base <rev>` (CI's Linux mirror: full rows of the selected areas, every Commit gate check, `--vitest` included, then the expected-fail marker check), `full` (every area, e2e included).
 - **Who runs what** (2.1-Q272): build and fix agents stop at the commit hook plus the tests they touch and the source-text policy tests. The main agent runs the full gate before each CI probe and the push lane before each push. A command past an agent's foreground limit goes to the main agent.
 - **quiet-gates**: `BASE=<rev> .rq-scratch/tools/quiet-gates.sh <worktree> affected|push|full` runs `node policy/gate/cli.mjs <lane>` with its lock, disk floor, PATH, the stream's target and log capture; `ONLY=id,id` and `AREAS=a,b` pass `--only` and `--area`. Every lane ends `GATES GREEN|RED`. Exit 3: another run holds the worktree's lock, so wait on the pid it names, never on its log. A run whose HEAD or tracked files moved is red.
-- **Pre-push stamp**: `quiet-gates.sh <wt> push` writes HEAD's stamp only when the whole lane is green on a tree exactly HEAD, no untracked file (never with `--only`); the tracked pre-push hook refuses a pushed commit without one. Deletions, tags on `origin/main` and docs- or beads-only ranges pass, the last after their cheap lane. Mid-step pushes run the full gate, then plain `git push` to `scratch/<step>` (unstamped; CI on the step's draft PR decides, 2.1-Q329). A change to CI or the Playwright setup needs no CI run before its push: the merge's required checks run it on the PR's head.
+- **Pre-push stamp**: `quiet-gates.sh <wt> push` writes HEAD's stamp only when the whole lane is green on a clean tree (never `--only`); the pre-push hook refuses an unstamped push. Deletions, tags on `origin/main` and docs-/beads-only ranges pass after their cheap lane. Mid-step pushes go unstamped to `scratch/<step>` (2.1-Q329).
 - **Known reds** are marked in the code (`test.fail()`, `it.fails`, owner and bead in the title), so the state travels with each branch; one added since the base fails the push lane unless the upstream register exempts it (2.1-M237).
 - **Net change** (2.1-Q272): the Commit gate judges test deletions, loosened tests and families, guarded files and demotions once per PR, on its net change, so a rule added in a branch never fails an earlier commit. A merge-base M row authorises an engineering loosening; capability grants and test deletions take a Q row (2.1-M387).
 - **Routes** (2.1-Q274): a route is tied to its file: the bead and row cited in a commit of the range that touched it (a merge: only what differs from every parent), or a PR body line naming it by whole path or by a base name no other changed file shares and that ends no other path; a partial path names nothing (2.1-M392). Quoted replacement titles and `Retires-test` lines route from any message or the body (2.1-M393). A `Retires-test` line routes only a deletion; twins are judged against every choice of base twins (2.1-M391).
@@ -36,7 +36,7 @@ One gate, `node policy/gate/cli.mjs <lane>`: `policy/gate/table.ts` holds each a
 
 - `Commit gate` checks each PR's range and each push to `main`; `Build & Test` runs the lanes the diff's areas select and packages Linux, Apple silicon and, for a packaging input, Windows; a push to `main` runs everything. The ruleset requires those two.
 - **Merge** with `gh pr merge --auto`, never `--admin`: the required checks decide. Then watch the non-required lanes the diff touches.
-- **Non-required lanes**, each its own workflow, report and never gate (2.1-M240, 2.1-M331, 2.1-M344): `Performance` and the seed lane run on a PR only when it changes their own files, and on each push to `main` (seed also nightly); `Mutation` mutates a PR's diff when review starts and on each push while it carries the repository label `mutation` (adding it reruns). OSV advisories run in Build & Test's supply-chain job on a PR changing a lockfile, the table or the scanner, and weekly and on each push to `main` in `advisories.yml`.
+- **Non-required lanes**, each its own workflow, report and never gate (2.1-M240, 2.1-M331, 2.1-M344): `Performance`, `Seed`, `Mutation` (PR label `mutation`), and `advisories.yml` (OSV on lockfile/table/scanner changes, weekly, and push to `main`).
 - **Scratch runs**: `ci-watch.sh scratch-up <branch> <title>` opens a draft PR of a tip, `ci-watch.sh <sha> <branch>` waits for green, `scratch-down` closes it. A merge touching the renderer, camera, input or map runs the whole browser suite this way.
 - **Snapshots**: screenshots and aria snapshots regenerate in the pinned Playwright image, `docker run --rm --init --ipc=host --user 1000:1000 -e HOME=/tmp`; Chromium and WebKit run `npx playwright test ... --update-snapshots`, Firefox the same under `xvfb-run -a -s '-screen 0 1920x1200x24'`. Without `--init`, xvfb-run hangs.
 
@@ -86,3 +86,13 @@ In `.rq-scratch/tools/` (a local git repo; commit tool edits there), besides tho
 ## Workflows
 
 Deterministic stages (merges, gates, the live instance, CI) are the main agent's commands; an agent only when one fails. When a usage limit stops agents, schedule no check-in to resume them: the user types "Resume". Never stop a running workflow on your own initiative; the user decides.
+
+## Fresh-eyes architecture rubric
+
+Every fresh-eyes review checks five invariants:
+
+1. **Explicit state machines**: discriminated unions / Rust `enum`s over boolean soup for multi-step async flows.
+2. **Boundary DTO isolation**: external/storage shapes stay in edge adapters; domain types/newtypes live inside.
+3. **Single authority & crash recovery**: clear cancellation (`AbortSignal`) and atomic stage -> commit -> janitor ownership.
+4. **Streaming & bounded memory**: stream large files/rasters in bounded chunks; never buffer whole rasters in RAM.
+5. **Same-PR cleanup**: delete retired code, tests, CI workflow args, and `policy/` refs in the change that retires them.
