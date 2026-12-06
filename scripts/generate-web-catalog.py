@@ -671,6 +671,15 @@ def write_json(path: Path, value: Any) -> None:
 
 
 DEFAULT_ROW_GROUP_SIZE = 10_000
+# Explicit Parquet writer <-> reader contract (Desktop parquet_wire.rs + Web DuckDB-WASM).
+PARQUET_FORMAT_VERSION, PARQUET_DATA_PAGE_TYPE, PARQUET_COMPRESSION_CODEC, PARQUET_GZIP_LEVEL = 1, 0, 2, 6
+PARQUET_ENCODING_PLAIN, PARQUET_LEVEL_ENCODING_RLE = 0, 3
+PARQUET_PHYSICAL_TYPE_BYTE_ARRAY, PARQUET_REPETITION_REQUIRED, PARQUET_CONVERTED_TYPE_UTF8 = 6, 0, 0
+PARQUET_WRITER_CONTRACT: dict[str, Any] = {
+    "format_version": PARQUET_FORMAT_VERSION, "data_page_version": "1.0", "compression": "GZIP",
+    "gzip_level": PARQUET_GZIP_LEVEL, "encoding": "PLAIN", "dictionary": False, "statistics": False,
+    "physical_type": "BYTE_ARRAY", "repetition": "REQUIRED", "converted_type": "UTF8", "row_group_size": DEFAULT_ROW_GROUP_SIZE,
+}
 
 
 def write_simple_parquet(
@@ -680,7 +689,7 @@ def write_simple_parquet(
     *,
     row_group_size: int = DEFAULT_ROW_GROUP_SIZE,
 ) -> None:
-    """Write a minimal GZIP-compressed Parquet file with 10k-row groups (2.1-E1)."""
+    """Write a minimal GZIP-compressed Parquet v1.0 file with 10k-row groups (2.1-E1)."""
     body = bytearray(b"PAR1")
     step = max(1, row_group_size)
     slices = [rows[i : i + step] for i in range(0, len(rows), step)] if rows else [[]]
@@ -690,7 +699,7 @@ def write_simple_parquet(
         for column in columns:
             offset = len(body)
             values = b"".join(plain_byte_array(parquet_cell(row[column])) for row in group_rows)
-            compressed = zlib.compress(values, level=6, wbits=31)
+            compressed = zlib.compress(values, level=PARQUET_GZIP_LEVEL, wbits=31)
             page_header = parquet_data_page_header(
                 num_values=len(group_rows),
                 uncompressed_size=len(values),
@@ -729,36 +738,24 @@ def plain_byte_array(value: str) -> bytes:
 
 def parquet_data_page_header(*, num_values: int, uncompressed_size: int, compressed_size: int) -> bytes:
     data_page_header = thrift_struct([
-        thrift_i32_field(1, num_values),
-        thrift_i32_field(2, 0),  # PLAIN
-        thrift_i32_field(3, 3),  # RLE
-        thrift_i32_field(4, 3),  # RLE
+        thrift_i32_field(1, num_values), thrift_i32_field(2, PARQUET_ENCODING_PLAIN),
+        thrift_i32_field(3, PARQUET_LEVEL_ENCODING_RLE), thrift_i32_field(4, PARQUET_LEVEL_ENCODING_RLE),
     ])
     return thrift_struct([
-        thrift_i32_field(1, 0),  # DATA_PAGE
-        thrift_i32_field(2, uncompressed_size),
-        thrift_i32_field(3, compressed_size),
-        thrift_struct_field(5, data_page_header),
+        thrift_i32_field(1, PARQUET_DATA_PAGE_TYPE), thrift_i32_field(2, uncompressed_size),
+        thrift_i32_field(3, compressed_size), thrift_struct_field(5, data_page_header),
     ])
 
 
 def parquet_file_metadata(
-    *,
-    columns: list[str],
-    row_group_entries: list[tuple[int, list[dict[str, Any]]]],
-    num_rows: int,
+    *, columns: list[str], row_group_entries: list[tuple[int, list[dict[str, Any]]]], num_rows: int,
 ) -> bytes:
     schema = [
         parquet_schema_element(name="schema", num_children=len(columns)),
-        *[
-            parquet_schema_element(
-                name=column,
-                type_id=6,  # BYTE_ARRAY
-                repetition_type=0,  # REQUIRED
-                converted_type=0,  # UTF8
-            )
-            for column in columns
-        ],
+        *[parquet_schema_element(
+            name=column, type_id=PARQUET_PHYSICAL_TYPE_BYTE_ARRAY,
+            repetition_type=PARQUET_REPETITION_REQUIRED, converted_type=PARQUET_CONVERTED_TYPE_UTF8,
+        ) for column in columns],
     ]
     row_groups = [
         thrift_struct([
@@ -770,7 +767,7 @@ def parquet_file_metadata(
         if chunks
     ]
     return thrift_struct([
-        thrift_i32_field(1, 1),
+        thrift_i32_field(1, PARQUET_FORMAT_VERSION),
         thrift_list_field(2, 12, schema),
         thrift_i64_field(3, num_rows),
         thrift_list_field(4, 12, row_groups),
@@ -808,10 +805,10 @@ def parquet_column_chunk(chunk: dict[str, Any]) -> bytes:
 
 def parquet_column_metadata(chunk: dict[str, Any]) -> bytes:
     return thrift_struct([
-        thrift_i32_field(1, 6),  # BYTE_ARRAY
-        thrift_list_field(2, 5, [0]),  # PLAIN
+        thrift_i32_field(1, PARQUET_PHYSICAL_TYPE_BYTE_ARRAY),
+        thrift_list_field(2, 5, [PARQUET_ENCODING_PLAIN]),
         thrift_list_field(3, 8, chunk["path"]),
-        thrift_i32_field(4, 2),  # GZIP
+        thrift_i32_field(4, PARQUET_COMPRESSION_CODEC),
         thrift_i64_field(5, int(chunk["num_values"])),
         thrift_i64_field(6, int(chunk["total_uncompressed_size"])),
         thrift_i64_field(7, int(chunk["total_compressed_size"])),

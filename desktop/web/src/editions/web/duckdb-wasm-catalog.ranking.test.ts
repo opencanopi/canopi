@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import {
   createDuckDB,
   NODE_RUNTIME,
@@ -6,6 +9,8 @@ import {
   type DuckDBBundles,
 } from '@duckdb/duckdb-wasm/blocking'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import expectedParityResults from '../../../../../canopi-types/fixtures/parquet-parity/expected-results.json'
+import fixtureParityManifest from '../../../../../canopi-types/fixtures/parquet-parity/manifest.json'
 import rankingContract from '../../../../../canopi-types/species-search-ranking.json'
 import { createEmptySpeciesFilter } from '../../app/plant-browser'
 import { createDuckDbReducedSpeciesCatalogReader } from './duckdb-wasm-catalog'
@@ -232,6 +237,185 @@ describe('DuckDB-WASM N4 ranking & §15 browse order (real DuckDB execution)', (
           `corpus query ${entry.locale}:${JSON.stringify(entry.query)} returned ${JSON.stringify(returned)}`,
         ).toBe(true)
       }
+    } finally {
+      await reader.dispose()
+    }
+  })
+
+  it('matches Desktop ParquetSpeciesCatalog on the shared generate-web-catalog.py Parquet parity fixture', async () => {
+    if (!engine) throw new Error('DuckDB engine not initialized')
+    const fixtureDir = resolve(import.meta.dirname, '../../../../../canopi-types/fixtures/parquet-parity')
+
+    // Offline Parquet v1.0 (GZIP + PLAIN UTF-8) decoder matching PARQUET_WRITER_CONTRACT / parquet_wire.rs.
+    const decodeSimpleParquetToSql = (bytes: Uint8Array): string => {
+      const dec = new TextDecoder()
+      expect(dec.decode(bytes.subarray(0, 4))).toBe('PAR1')
+      expect(dec.decode(bytes.subarray(bytes.length - 4))).toBe('PAR1')
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      const footerLen = view.getUint32(bytes.length - 8, true)
+      const footerStart = bytes.length - 8 - footerLen
+      const readVarint = (pos: number): [number, number] => {
+        let val = 0
+        let shift = 0
+        while (true) {
+          const b = bytes[pos++]!
+          val += (b & 0x7f) * 2 ** shift
+          if ((b & 0x80) === 0) return [val, pos]
+          shift += 7
+        }
+      }
+      const zigzag = (n: number): number => (n % 2 === 0 ? n / 2 : -(n + 1) / 2)
+      const parseStruct = (pos: number): [Record<number, unknown>, number] => {
+        const fields: Record<number, unknown> = {}
+        let fid = 0
+        while (true) {
+          const h = bytes[pos++]!
+          const t = h & 0x0f
+          if (t === 0) return [fields, pos]
+          const delta = h >> 4
+          if (delta === 0) {
+            const [raw, next] = readVarint(pos)
+            fid = zigzag(raw)
+            pos = next
+          } else {
+            fid += delta
+          }
+          const readVal = (typeId: number, p: number): [unknown, number] => {
+            if (typeId === 5 || typeId === 6) {
+              const [raw, next] = readVarint(p)
+              return [zigzag(raw), next]
+            }
+            if (typeId === 8) {
+              const [len, next] = readVarint(p)
+              return [dec.decode(bytes.subarray(next, next + len)), next + len]
+            }
+            if (typeId === 9) {
+              const lh = bytes[p++]!
+              let count = lh >> 4
+              const elemType = lh & 0x0f
+              if (count === 15) {
+                const [c, next] = readVarint(p)
+                count = c
+                p = next
+              }
+              const items: unknown[] = []
+              for (let i = 0; i < count; i++) {
+                const [v, next] = readVal(elemType, p)
+                items.push(v)
+                p = next
+              }
+              return [items, p]
+            }
+            if (typeId === 12) return parseStruct(p)
+            throw new Error(`Unsupported Thrift compact type ${typeId}`)
+          }
+          const [v, next] = readVal(t, pos)
+          fields[fid] = v
+          pos = next
+        }
+      }
+      const [meta] = parseStruct(footerStart)
+      expect(meta[1]).toBe(1) // PARQUET_FORMAT_VERSION = 1
+      const schema = (meta[2] as Record<number, unknown>[]).slice(1)
+      const columns = schema.map((el) => String(el[4]))
+      const rowGroups = (meta[4] as Record<number, unknown>[]) ?? []
+      const colValues: Record<string, string[]> = Object.fromEntries(columns.map((c) => [c, []]))
+      let totalRows = 0
+      for (const rg of rowGroups) {
+        const chunks = rg[1] as Record<number, unknown>[]
+        totalRows += Number(rg[3] ?? 0)
+        for (const chunk of chunks) {
+          const cm = chunk[3] as Record<number, unknown>
+          expect(cm[4]).toBe(2) // CompressionCodec::GZIP
+          const colName = (cm[3] as string[])[0]!
+          const pageOffset = Number(cm[9])
+          const [pageHeader, payloadStart] = parseStruct(pageOffset)
+          expect(pageHeader[1]).toBe(0) // PageType::DATA_PAGE v1.0
+          const compressedSize = Number(pageHeader[3])
+          const raw = gunzipSync(bytes.subarray(payloadStart, payloadStart + compressedSize))
+          const rv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength)
+          let off = 0
+          const numValues = Number(cm[5])
+          for (let i = 0; i < numValues; i++) {
+            const len = rv.getUint32(off, true)
+            off += 4
+            colValues[colName]!.push(dec.decode(raw.subarray(off, off + len)))
+            off += len
+          }
+        }
+      }
+      const sqlStr = (s: string) => `'${s.replace(/'/g, "''")}'`
+      if (totalRows === 0) {
+        return `(SELECT ${columns.map((c) => `'' AS "${c}"`).join(', ')} WHERE FALSE)`
+      }
+      const rowsSql = Array.from({ length: totalRows }, (_, r) =>
+        `(${columns.map((c) => sqlStr(colValues[c]![r] ?? '')).join(', ')})`,
+      ).join(', ')
+      return `(SELECT * FROM (VALUES ${rowsSql}) AS t(${columns.map((c) => `"${c}"`).join(', ')}))`
+    }
+
+    const tables = new Map<string, string>()
+    for (const rel of [
+      'species/species-0000.parquet',
+      'names/names-en.parquet',
+      'names/names-fr.parquet',
+      'images/images-0000.parquet',
+    ]) {
+      tables.set(`read_parquet('${rel}')`, decodeSimpleParquetToSql(new Uint8Array(readFileSync(resolve(fixtureDir, rel)))))
+    }
+    const rewriteParitySql = (sql: string): string => {
+      let out = sql
+      for (const [needle, replacement] of tables) out = out.replaceAll(needle, replacement)
+      return out
+    }
+
+    const connection = engine.connect()
+    const reader = createDuckDbReducedSpeciesCatalogReader({
+      catalogBaseUrl: new URL('https://catalog.example.test/canopi-catalog/'),
+      fetchJson: async () => fixtureParityManifest,
+      createDatabase: async () => ({
+        connect: () => ({
+          query: (sql: string) => connection.query(rewriteParitySql(sql)),
+          close: () => connection.close(),
+        }),
+        registerFileURL: () => {},
+        terminate: () => connection.close(),
+      }),
+    })
+    try {
+      for (const testCase of expectedParityResults.queries) {
+        const page = await reader.searchSpecies(
+          {
+            text: testCase.query,
+            filters: createEmptySpeciesFilter(),
+            cursor: null,
+            limit: 10,
+            sort: 'Recommended',
+            locale: testCase.locale,
+            include_total: true,
+          },
+          new Set(),
+        )
+        expect(page.items.map((item) => item.slug), `Web parity mismatch on ${testCase.name}`).toEqual(
+          testCase.expected_slugs,
+        )
+      }
+      const enPage = await reader.searchSpecies(
+        {
+          text: 'Apple',
+          filters: createEmptySpeciesFilter(),
+          cursor: null,
+          limit: 10,
+          sort: 'Recommended',
+          locale: 'en',
+          include_total: true,
+        },
+        new Set(),
+      )
+      const apple = enPage.items.find((item) => item.slug === 'malus-domestica')
+      expect(apple?.canonical_name).toBe(expectedParityResults.cards['species-apple'].scientific_name)
+      expect(apple?.common_name).toBe(expectedParityResults.cards['species-apple'].common_name_en)
+      expect(apple?.height_max_m).toBe(expectedParityResults.cards['species-apple'].height_max_m)
     } finally {
       await reader.dispose()
     }
