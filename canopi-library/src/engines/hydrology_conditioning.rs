@@ -125,7 +125,10 @@ pub fn breach_depressions_least_cost(
     mut is_cancelled: impl FnMut() -> bool,
 ) -> Result<Option<Vec<f32>>, LibraryFailure> {
     validate_dem(dem, meta)?;
-    let mut out = dem.to_vec();
+    let mut out: Vec<f32> = dem
+        .iter()
+        .map(|&v| if meta.is_valid(v) { v } else { f32::NAN })
+        .collect();
     let w = meta.width;
     let h = meta.height;
 

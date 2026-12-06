@@ -513,7 +513,7 @@ pub fn run_water_flow(
 
     let ponding_depth_m = if needs_ponding {
         let filled = match (params.conditioning, &conditioned) {
-            (ConditioningMethod::FillDepressions { .. }, Some(c)) => c.clone(),
+            (ConditioningMethod::FillDepressions { fix_flats: false }, Some(c)) => c.clone(),
             _ => {
                 executed_tools.push("fill_depressions");
                 let Some(f) = fill_depressions(dem, meta, false, &mut is_cancelled)? else {

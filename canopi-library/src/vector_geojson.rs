@@ -212,7 +212,7 @@ pub fn canonicalise_streams_geojson(
             json.push(']');
         }
         json.push_str("]}}");
-        if json.len() > MAX_VECTOR_GEOJSON_BYTES {
+        if json.len() + 2 > MAX_VECTOR_GEOJSON_BYTES {
             return Err(LibraryFailure::VectorLimitExceeded {
                 reason: format!(
                     "GeoJSON byte size {} exceeds maximum {MAX_VECTOR_GEOJSON_BYTES}",
@@ -263,7 +263,7 @@ pub fn canonicalise_watersheds_geojson(
             json.push(']');
         }
         json.push_str("]]}}");
-        if json.len() > MAX_VECTOR_GEOJSON_BYTES {
+        if json.len() + 2 > MAX_VECTOR_GEOJSON_BYTES {
             return Err(LibraryFailure::VectorLimitExceeded {
                 reason: format!(
                     "GeoJSON byte size {} exceeds maximum {MAX_VECTOR_GEOJSON_BYTES}",

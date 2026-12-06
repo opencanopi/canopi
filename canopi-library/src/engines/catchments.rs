@@ -215,7 +215,7 @@ pub fn raster_to_vector_polygons(
         }
         let target = (idx + 1) as u16;
         let mut cell_count = 0_u64;
-        // Collect directed boundary edges on the (h+1) x (w+1) corner grid (CW around filled cells).
+        // Collect directed boundary edges on the (h+1) x (w+1) corner grid (CCW in XY space per RFC 7946 §3.1.6).
         let mut edges: Vec<CornerEdge> = Vec::new();
         for r in 0..h {
             for c in 0..w {
@@ -224,16 +224,16 @@ pub fn raster_to_vector_polygons(
                 }
                 cell_count += 1;
                 if r == 0 || labels[(r - 1) * w + c] != target {
-                    edges.push(((r, c), (r, c + 1)));
-                }
-                if c + 1 == w || labels[r * w + (c + 1)] != target {
-                    edges.push(((r, c + 1), (r + 1, c + 1)));
-                }
-                if r + 1 == h || labels[(r + 1) * w + c] != target {
-                    edges.push(((r + 1, c + 1), (r + 1, c)));
+                    edges.push(((r, c + 1), (r, c)));
                 }
                 if c == 0 || labels[r * w + (c - 1)] != target {
-                    edges.push(((r + 1, c), (r, c)));
+                    edges.push(((r, c), (r + 1, c)));
+                }
+                if r + 1 == h || labels[(r + 1) * w + c] != target {
+                    edges.push(((r + 1, c), (r + 1, c + 1)));
+                }
+                if c + 1 == w || labels[r * w + (c + 1)] != target {
+                    edges.push(((r + 1, c + 1), (r, c + 1)));
                 }
             }
         }
@@ -430,6 +430,16 @@ mod tests {
         );
         assert!(ws.ring.len() >= 4);
         assert_eq!(ws.ring.first(), ws.ring.last());
+        // RFC 7946 §3.1.6: exterior Polygon ring must be counter-clockwise (positive signed area).
+        let signed_area2: f64 = ws
+            .ring
+            .windows(2)
+            .map(|pair| pair[0][0] * pair[1][1] - pair[1][0] * pair[0][1])
+            .sum();
+        assert!(
+            signed_area2 > 0.0,
+            "expected CCW exterior ring (signed_area2 > 0), got {signed_area2}"
+        );
         assert_eq!(
             res.executed_tools,
             vec![

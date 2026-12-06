@@ -146,3 +146,91 @@ fn water_flow_refuses_over_web_limit_and_honours_cancellation() {
     .expect("cancel ok");
     assert!(cancelled.is_none());
 }
+
+#[test]
+fn breach_without_fill_maps_explicit_nodata_to_nan_before_wetness_index() {
+    let (w, h) = (7, 7);
+    let mut dem = vec![0.0_f32; w * h];
+    for r in 0..h {
+        for c in 0..w {
+            dem[r * w + c] = 50.0 - r as f32 * 2.0;
+        }
+    }
+    dem[0] = -9999.0;
+    let meta = HydrologyGridMeta {
+        width: w,
+        height: h,
+        origin_x: 0.0,
+        origin_y: 6.0,
+        cell_x_m: 1.0,
+        cell_y_m: 1.0,
+        nodata: Some(-9999.0),
+    };
+    let res = run_water_flow(
+        &dem,
+        meta,
+        WaterFlowParams {
+            conditioning: ConditioningMethod::BreachLeastCost {
+                max_dist: 5,
+                fill_deps: false,
+            },
+            stream_area_m2: 10.0,
+            outputs: WaterFlowOutputs {
+                upslope_area: false,
+                streams: false,
+                wetness_index: true,
+                ponding_depth: false,
+            },
+        },
+        WholeGridBudget::desktop(),
+        || false,
+    )
+    .expect("breach wetness")
+    .expect("not cancelled");
+    let twi = res.wetness_index.expect("twi");
+    assert!(twi[0].is_nan(), "nodata cell must produce NaN wetness");
+    // Interior cell (3, 3) on a uniform 2:1 slope must have finite TWI (not corrupted by -9999).
+    assert!(
+        twi[3 * w + 3].is_finite(),
+        "interior twi={}",
+        twi[3 * w + 3]
+    );
+}
+
+#[test]
+fn flat_plain_with_fix_flats_does_not_report_false_ponding_depth() {
+    let (w, h) = (11, 11);
+    let dem = vec![20.0_f32; w * h];
+    let meta = HydrologyGridMeta {
+        width: w,
+        height: h,
+        origin_x: 0.0,
+        origin_y: 10.0,
+        cell_x_m: 1.0,
+        cell_y_m: 1.0,
+        nodata: None,
+    };
+    let res = run_water_flow(
+        &dem,
+        meta,
+        WaterFlowParams {
+            conditioning: ConditioningMethod::FillDepressions { fix_flats: true },
+            stream_area_m2: 10.0,
+            outputs: WaterFlowOutputs {
+                upslope_area: true,
+                streams: false,
+                wetness_index: false,
+                ponding_depth: true,
+            },
+        },
+        WholeGridBudget::desktop(),
+        || false,
+    )
+    .expect("flat plain")
+    .expect("not cancelled");
+    let depth = res.ponding_depth_m.expect("ponding depth");
+    assert!(
+        depth.iter().all(|v| v.is_nan()),
+        "flat plain must not report false ponding depth when fix_flats=true"
+    );
+}
