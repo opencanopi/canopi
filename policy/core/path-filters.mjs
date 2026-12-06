@@ -17,6 +17,10 @@ import { shapeOf } from './ratchets.mjs';
 
 const CODE = 'path-filter-matches-a-file';
 const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/u;
+const AST_GREP_RULE = /^policy\/ast-grep\/rules\/[^/]+\.ya?ml$/u;
+const GATE_TABLE = 'policy/gate/table.ts';
+const HAS_GLOB = /[*?{[\]]/u;
+const GATE_PATTERN = /String\.raw`(\^[^`]+\$)`/gu;
 const FILTERS = ['paths', 'paths-ignore'];
 /** Each coverage tool's filters: globs under a root, or regexes over repository paths. */
 const COVERAGE = { vitest: { glob: 'desktop/web/' }, 'cargo-llvm-cov': { regex: true } };
@@ -98,6 +102,40 @@ export function pathFilterRefusals(root, families, files) {
             if (!files.some((f) => re.test(f))) refusals.push(refusal(CODE, file, `${tool} ${field} alternative ${alternative} matches no file`));
           }
         }
+      }
+    }
+  }
+  const present = new Set(files);
+  for (const file of files.filter((f) => AST_GREP_RULE.test(f))) {
+    let docs;
+    try {
+      const parsed = loadYaml().parseAllDocuments(fs.readFileSync(path.join(root, file), 'utf8'));
+      const firstErr = parsed.find((d) => d.errors.length)?.errors[0];
+      if (firstErr) throw firstErr;
+      docs = parsed.map((d) => d.toJS());
+    } catch (error) {
+      if (error instanceof RefusalError) throw error;
+      refusals.push(refusal(CODE, file, `cannot be read as YAML: ${error.message.split('\n')[0]}`));
+      continue;
+    }
+    for (const doc of docs) {
+      for (const field of ['files', 'ignores']) {
+        for (const entry of Array.isArray(doc?.[field]) ? doc[field] : []) {
+          const p = String(entry);
+          if (HAS_GLOB.test(p) || p.startsWith('policy/fixtures/')) continue;
+          if (!present.has(p)) refusals.push(refusal(CODE, file, `${field} ${p} matches no file`));
+        }
+      }
+    }
+  }
+  if (present.has(GATE_TABLE)) {
+    const src = fs.readFileSync(path.join(root, GATE_TABLE), 'utf8');
+    for (const match of src.matchAll(GATE_PATTERN)) {
+      const pattern = match[1];
+      if (/[*+?[\]]/u.test(pattern.replace(/\\./gu, ''))) continue;
+      for (const alternative of regexAlternatives(pattern)) {
+        const re = new RegExp(alternative);
+        if (!files.some((f) => re.test(f))) refusals.push(refusal(CODE, GATE_TABLE, `pattern alternative ${alternative} matches no file`));
       }
     }
   }

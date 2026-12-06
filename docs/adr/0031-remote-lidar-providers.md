@@ -24,6 +24,24 @@ Canopi 2.1.5 unified `canopi-library` v26 SQLite-over-OPFS (`opfs-sahpool`) and 
 - Adding a new country in `2.2+` requires only a new `RemoteLidarProvider` adapter, an optional allowlist entry if it lacks CORS, and contract tests.
 - `canopi-library` v26 remains the single authority for both local and remote rasters on Desktop and Web.
 
+## Flow
+
+```mermaid
+sequenceDiagram
+  participant UI as Site data UI
+  participant P as RemoteLidarProvider
+  participant W as CF Worker Proxy
+  participant L as canopi-library v26
+  UI->>P: discoverTiles(bboxWgs84)
+  P-->>UI: TileManifest[] (CRS, size, licence)
+  UI->>P: fetchTileStream(tileId, range?, AbortSignal)
+  opt Portal lacks CORS (Web)
+    P->>W: Range GET (host-allowlisted, stateless)
+    W-->>P: Byte stream
+  end
+  P->>L: writeItemStream + library_source_details
+```
+
 ## Checks
 
 - Provider contract tests run against fixture manifests and byte streams on both Desktop and Web before any `2.2` adapter ships.
