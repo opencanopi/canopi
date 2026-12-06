@@ -218,6 +218,15 @@ class MacosProbeTests(unittest.TestCase):
         self.assertIn("unsaved edit kept", smoke.PROBE_CHECKS)
         self.assertIn("unsaveable settings close offers Retry, Close anyway and Cancel", smoke.PROBE_CHECKS)
 
+    def test_lock_settings_store_blocks_and_restores_json_settings_writes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            settings = Path(folder) / "com.canopi.e2e" / "settings.json"
+            unlock = smoke.lock_settings_store(settings)
+            try:
+                with self.assertRaises(PermissionError): (settings.parent / "settings.json.tmp").write_text("x")
+            finally: unlock()
+            (settings.parent / "settings.json.tmp").write_text("ok"); self.assertEqual((settings.parent / "settings.json.tmp").read_text(), "ok")
+
     def test_the_bundle_version_is_read_through_the_shared_runner(self):
         recorder = Recorder({"PlistBuddy": "9.0.1\n"})
         with unittest.mock.patch.object(smoke.subprocess, "run", recorder):
@@ -242,8 +251,7 @@ class MacosProbeTests(unittest.TestCase):
                     unittest.mock.patch.object(smoke.subprocess, "Popen"), \
                     unittest.mock.patch.object(smoke, "Bridge", Unreachable), \
                     contextlib.redirect_stdout(io.StringIO()):
-                clean = smoke.macos_probe(app, Path(folder) / "garden.canopi", "9.0.0", "9.0.1",
-                                          Path(folder) / "user.db", report)
+                clean = smoke.macos_probe(app, Path(folder) / "garden.canopi", "9.0.0", "9.0.1", Path(folder) / "data" / "settings.json", report)
             written = json.loads(report.read_text())
         self.assertFalse(clean)
         self.assertEqual(written["failed"], list(smoke.PROBE_CHECKS))
@@ -306,21 +314,14 @@ class MacosProbeRunTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0, stdout=out, stderr="")
 
         with tempfile.TemporaryDirectory() as folder:
-            probe = Path(folder) / "probe"
-            probe.mkdir()
-            app = Path(folder) / "Canopi.app"
-            (app / "Contents/MacOS").mkdir(parents=True)
-            (app / "Contents/MacOS/canopi").write_text("")
+            probe, app = Path(folder) / "probe", Path(folder) / "Canopi.app"
+            probe.mkdir(); (app / "Contents/MacOS").mkdir(parents=True); (app / "Contents/MacOS/canopi").write_text("")
             design = probe / "Probe garden.canopi"
             design.write_text(json.dumps({"name": "Probe garden"}))
             ScriptedBridge.design = design
-            settings = Path(folder) / "user.db"
-            report = probe / "report.json"
-            popen = unittest.mock.MagicMock()
-            with unittest.mock.patch.object(smoke.subprocess, "run", run), \
-                    unittest.mock.patch.object(smoke.subprocess, "Popen", popen), \
-                    unittest.mock.patch.object(smoke, "Bridge", ScriptedBridge), \
-                    unittest.mock.patch.object(smoke.time, "sleep"), \
+            settings, report, popen = Path(folder) / "data" / "settings.json", probe / "report.json", unittest.mock.MagicMock()
+            with unittest.mock.patch.object(smoke.subprocess, "run", run), unittest.mock.patch.object(smoke.subprocess, "Popen", popen), \
+                    unittest.mock.patch.object(smoke, "Bridge", ScriptedBridge), unittest.mock.patch.object(smoke.time, "sleep"), \
                     contextlib.redirect_stdout(io.StringIO()):
                 clean = smoke.macos_probe(app, design, "9.0.0", "9.0.1", settings, report)
             written = json.loads(report.read_text())

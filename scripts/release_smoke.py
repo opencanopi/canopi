@@ -31,7 +31,6 @@ import json
 import os
 import re
 import socket
-import sqlite3
 from pathlib import Path
 import subprocess
 import sys
@@ -459,6 +458,13 @@ AFTER_INSTALL = """const status = document.querySelector('[data-about-updates] [
     return dialog && [...dialog.querySelectorAll('button')].map((b) => b.textContent.trim())"""
 
 
+def lock_settings_store(settings: Path):
+    """Makes data_dir read-only (0o555) so publish_durably cannot write settings.json until unlocked."""
+    settings.parent.mkdir(parents=True, exist_ok=True); mode = settings.parent.stat().st_mode & 0o777
+    os.chmod(settings.parent, 0o555)
+    return lambda: os.chmod(settings.parent, mode)
+
+
 def macos_probe(app: Path, design: Path, start: str, version: str, settings: Path, report: Path) -> bool:
     """Runs the probe and writes its report; True when clean. Each check records what it saw, and the first failure
     ends the run, so the report shows how far an update got."""
@@ -469,7 +475,7 @@ def macos_probe(app: Path, design: Path, start: str, version: str, settings: Pat
     # N's output, which the N+1 its restart starts inherits, lands beside the report the job uploads.
     output = open(report.parent / "app-N.log", "wb")  # noqa: SIM115 - held until the probe ends
     process = subprocess.Popen([str(binary), str(design)], stdout=output, stderr=subprocess.STDOUT)
-    lock = None
+    unlock_settings = None
     try:
         bridge = Bridge(time.time() + WAIT_SECONDS)
         start_name = saved_name(design)
@@ -491,8 +497,7 @@ def macos_probe(app: Path, design: Path, start: str, version: str, settings: Pat
         bridge.wait(CLOSE_ABOUT, "About closed")
         notes.append(f"renamed: {rename(bridge, start_name, 'Probed garden')}")
         # M97: the settings store is unsaveable while the update closes Canopi; the Design must be flushed first.
-        lock = sqlite3.connect(settings, isolation_level=None, timeout=1)
-        lock.execute("BEGIN EXCLUSIVE")
+        unlock_settings = lock_settings_store(settings)
         notes.append(f"settings changed while the store was locked: {change_a_setting(bridge)}")
         bridge.wait(OPEN_ABOUT, "About reopened")
         bridge.press("Install and restart")
@@ -506,13 +511,10 @@ def macos_probe(app: Path, design: Path, start: str, version: str, settings: Pat
         observed["unsaveable settings close offers Retry, Close anyway and Cancel"] = (
             buttons is not None and {"Retry", "Close anyway", "Cancel"} <= set(buttons))
         observed["unsaved edit kept"] = saved_name(design) == "Probed garden"
-        lock.execute("ROLLBACK")
-        lock.close()
-        lock = None
+        unlock_settings()
+        unlock_settings = None
         if buttons is not None:
-            bridge.wait("const close = [...document.querySelectorAll('button')]"
-                        ".find((b) => b.textContent.trim() === 'Close anyway');"
-                        " if (close) close.click(); return !!close", "Close anyway")
+            bridge.wait("const close = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Close anyway'); if (close) close.click(); return !!close", "Close anyway")
         bridge.close()
         process.wait(timeout=WAIT_SECONDS)
         relaunched = Bridge(time.time() + WAIT_SECONDS)
@@ -520,20 +522,17 @@ def macos_probe(app: Path, design: Path, start: str, version: str, settings: Pat
                         "the relaunch on the Design")
         observed["relaunched as N+1 on the Design"] = bundle_version(app) == version
         relaunched.close()
-    except (SmokeError, OSError, subprocess.SubprocessError, sqlite3.Error) as error:
+    except (SmokeError, OSError, subprocess.SubprocessError) as error:
         notes.append(f"stopped: {error}")
     finally:
-        if lock is not None:
-            lock.close()
+        if unlock_settings is not None: unlock_settings()
         output.close()
-        log = run_command(["log", "show", "--style", "compact", "--info", "--debug",
-                           "--predicate", UNIFIED_LOG_PREDICATE, "--start", time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(started - 5))]).stdout
+        log = run_command(["log", "show", "--style", "compact", "--info", "--debug", "--predicate", UNIFIED_LOG_PREDICATE, "--start", time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(started - 5))]).stdout
         (report.parent / "unified-log.txt").write_text(log)
         blocked = app_management_lines(log)
         observed["no App Management block or prompt"] = not blocked and "N+1 downloaded and verified" in observed
         notes.extend(f"log: {line}" for line in blocked[:20])
-        found = {"bundle_version": recorded(lambda: bundle_version(app)),
-                 "saved_name": recorded(lambda: saved_name(design))}
+        found = {"bundle_version": recorded(lambda: bundle_version(app)), "saved_name": recorded(lambda: saved_name(design))}
     clean, failed = probe_verdict(observed)
     report.write_text(json.dumps({"clean": clean, "failed": failed, "observed": observed, "notes": notes, **found},
                                  indent=2))
@@ -567,7 +566,7 @@ def main(argv: list[str] | None = None) -> int:
     probe.add_argument("--design", type=Path, required=True)
     probe.add_argument("--from-version", required=True, help="N, the installed version")
     probe.add_argument("--version", required=True, help="N+1, the version the channel announces")
-    probe.add_argument("--settings", type=Path, required=True, help="the probe build's user.db")
+    probe.add_argument("--settings", type=Path, required=True, help="the probe build's settings.json")
     probe.add_argument("--report", type=Path, required=True)
     args = parser.parse_args(argv)
     if args.command == "macos-probe":
