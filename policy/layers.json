@@ -130,8 +130,7 @@
    "layer": "L1",
    "rank": 3,
    "phase": "3",
-   "status": "new",
-   "edition": "desktop",
+   "edition": "both",
    "area": "maplibre",
    "note": "the LiDAR vector results adapter (canopi-h90p.9.3); planned so scenario s03 names it (2.1-M310)"
   },

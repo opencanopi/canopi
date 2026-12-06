@@ -705,7 +705,7 @@ describe('Data library, Import and Analyze dialogs', () => {
       expect(container.querySelector('select')).toBeNull()
       await click(dropdownTrigger(container, 'Type')!)
       expect(Array.from(container.querySelectorAll('[role="listbox"]:not([aria-label="Data library"]) [role="option"]')).map((option) => option.textContent))
-        .toEqual(['All types', 'Imported data', 'Terrain'])
+        .toEqual(['All types', 'Imported data', 'Terrain', 'Water'])
       await click(dropdownTrigger(container, 'Type')!)
       await chooseFrom('Type', 'Terrain')
       expect(dropdownTrigger(container, 'Type')?.textContent).toContain('Terrain')

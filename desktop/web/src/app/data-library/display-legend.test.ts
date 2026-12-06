@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { colorize, colormap_names, initSync } from 'cog-tiler-wasm/wasm'
 import type { LidarRamp, RasterQuantity } from '../../generated/contracts'
-import { legendGradient } from './display-legend'
+import { formatLogLegendTicks, legendGradient } from './display-legend'
 import { itemTypeStyle, kindRamps, RASTER_QUANTITIES } from './item-types'
 
 const require = createRequire(import.meta.url)
@@ -27,7 +27,9 @@ function colormapOf(ramp: LidarRamp): string {
   return itemTypeStyle({ kind: 'Raster', quantity }, { units: '', displayRange: null, ramp, reversed: false, range: null }).colormap
 }
 
-const ALL_RAMPS: readonly LidarRamp[] = ['Relief', 'Terrain', 'Earth', 'Greens', 'YellowRed', 'Magma', 'Gray']
+const ALL_RAMPS: readonly LidarRamp[] = ['Relief', 'Terrain', 'Earth', 'Greens', 'YellowRed', 'Magma', 'Gray', 'Blues']
+
+const WATER_QUANTITIES: ReadonlySet<RasterQuantity> = new Set(['UpslopeArea', 'WetnessIndex', 'PondingDepth'])
 
 /** Every ramp some kind offers that shows a legend, each once; Relief draws stored greys and shows none. */
 function listedRamps(): LidarRamp[] {
@@ -98,11 +100,15 @@ const SAMPLES = Array.from({ length: 65 }, (_, k) => k / 64)
 
 describe('LiDAR legend ramps against the real renderer', () => {
   it('keeps blue for water: no ramp a non-water kind offers has a blue sample', () => {
-    // Every 2.0 kind is non-water; hydrology 2.1's water kinds will need at least 16 blue samples of 65.
-    const blue = QUANTITIES.flatMap((quantity) => kindRamps({ kind: 'Raster', quantity })
+    const nonWater = QUANTITIES.filter((q) => !WATER_QUANTITIES.has(q))
+    const blue = nonWater.flatMap((quantity) => kindRamps({ kind: 'Raster', quantity })
       .map((ramp) => ({ quantity, ramp, blue: wasmColours(colormapOf(ramp), SAMPLES).filter(isBlue).length })))
       .filter((entry) => entry.blue > 0)
     expect(blue).toEqual([])
+    for (const water of WATER_QUANTITIES) {
+      const defaultRamp = kindRamps({ kind: 'Raster', quantity: water })[0]!
+      expect(wasmColours(colormapOf(defaultRamp), SAMPLES).filter(isBlue).length).toBeGreaterThanOrEqual(16)
+    }
   })
 
   it('counts a blue ramp as blue and a warm one as not, and catches viridis, the 2.0 offender', () => {
@@ -136,5 +142,21 @@ describe('LiDAR legend ramps against the real renderer', () => {
     const gaps = legend.map((rgb, k) => worstGap([rgb], [wasm[k]!]))
     const at = gaps.indexOf(Math.max(...gaps))
     expect(gaps[at], `${ramp} at ${FINE[at]}: legend ${legend[at]!.map(Math.round)} vs wasm ${wasm[at]}`).toBeLessThanOrEqual(8)
+  })
+
+  it('formats log-scale decade ticks for upslope drainage area across locales', () => {
+    const enTicks = formatLogLegendTicks([10, 100_000], 'm²', 'en', 'metric')
+    expect(enTicks).toHaveLength(5)
+    expect(enTicks[0]).toContain('10')
+    expect(enTicks[2]).toContain('0.1')
+    expect(enTicks[4]).toContain('10')
+    expect(enTicks[4]).toContain('ha')
+
+    const frTicks = formatLogLegendTicks([10, 100_000], 'm²', 'fr', 'metric')
+    expect(frTicks[2]).toContain('0,1')
+
+    // Narrow range (< 2 decades) falls back to [min, geometric mean, max], and non-area units format via formatLegendValue.
+    const narrow = formatLogLegendTicks([2, 8], 'm', 'en', 'metric')
+    expect(narrow).toHaveLength(3)
   })
 })

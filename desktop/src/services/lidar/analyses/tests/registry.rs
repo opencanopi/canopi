@@ -11,7 +11,9 @@ use super::*;
 fn no_analysis_outputs_an_elevation() {
     for analysis in ANALYSIS_REGISTRY {
         for output in analysis.outputs {
-            let LibraryItemType::Raster { quantity } = output.item;
+            let LibraryItemType::Raster { quantity } = output.item else {
+                continue;
+            };
             assert!(
                 !crate::services::lidar::display_cog::draws_relief(quantity),
                 "{} outputs {quantity:?}, which draws as relief: relief for derived parts first",
@@ -310,7 +312,10 @@ fn invalid_requests_are_refused_by_name_and_create_nothing() {
         .preset(Err("the GeoLibre engine is not installed".to_string()));
     let snapshot = library.library_snapshot().unwrap();
     assert!(!snapshot.engines.geolibre.available);
-    assert_eq!(summary(&snapshot.items, &ground).offers.len(), 3);
+    assert_eq!(
+        summary(&snapshot.items, &ground).offers.len(),
+        ANALYSIS_REGISTRY.len()
+    );
     assert_eq!(
         summary(&snapshot.items, &ground).offers[0].unavailable,
         None
@@ -388,6 +393,20 @@ fn analysis_row_has_golden_fixture() {
                     depressed[12]
                 );
             }
+            "terrain.contours" => {
+                // Golden analytical contour test lives in `canopi-library::engines::contours`.
+                assert!(matches!(
+                    analysis.lane,
+                    AnalysisLane::WholeGrid { max_cells } if max_cells == canopi_types::analysis_registry::DESKTOP_MAX_WHOLE_GRID_CELLS
+                ));
+            }
+            "hydrology.water-flow" | "hydrology.catchment" => {
+                // Golden analytical hydrology/catchment tests live in `canopi-library::engines`.
+                assert!(matches!(
+                    analysis.lane,
+                    AnalysisLane::WholeGrid { max_cells } if max_cells == canopi_types::analysis_registry::DESKTOP_MAX_WHOLE_GRID_CELLS
+                ));
+            }
             other => panic!("missing golden fixture for registered analysis '{other}'"),
         }
     }
@@ -401,14 +420,28 @@ fn every_output_quantity_has_a_row() {
     let item_types_ts = include_str!("../../../../../web/src/app/data-library/item-types.ts");
     for analysis in ANALYSIS_REGISTRY {
         for output in analysis.outputs {
-            let LibraryItemType::Raster { quantity } = output.item;
-            let variant = format!("{quantity:?}");
-            assert!(
-                item_types_ts.contains(&format!("  {variant}: {{"))
-                    && item_types_ts.contains(&format!("canvas.lidar.library.quantity.{variant}")),
-                "{} output quantity '{variant}' has no descriptor row in item-types.ts",
-                analysis.id
-            );
+            match output.item {
+                LibraryItemType::Raster { quantity } => {
+                    let variant = format!("{quantity:?}");
+                    assert!(
+                        item_types_ts.contains(&format!("  {variant}: {{"))
+                            && item_types_ts
+                                .contains(&format!("canvas.lidar.library.quantity.{variant}")),
+                        "{} output quantity '{variant}' has no descriptor row in item-types.ts",
+                        analysis.id
+                    );
+                }
+                LibraryItemType::Vector { feature } => {
+                    let variant = format!("{feature:?}");
+                    assert!(
+                        item_types_ts.contains(&format!("  {variant}: {{"))
+                            && item_types_ts
+                                .contains(&format!("canvas.lidar.library.feature.{variant}")),
+                        "{} output feature '{variant}' has no descriptor row in item-types.ts",
+                        analysis.id
+                    );
+                }
+            }
             assert!(
                 !output.key.trim().is_empty(),
                 "{} output key must be non-empty",

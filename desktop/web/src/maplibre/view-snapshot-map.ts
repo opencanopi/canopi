@@ -13,13 +13,8 @@ import { loadMapLibreModule, type MapLibreApi, type MapLibreMapConstructorOption
 import type { SatelliteConfig } from './satellite-provider'
 import type { TerrainLayerState, TerrainProtocolSupport } from './terrain'
 import { syncSnapshotTerrain, type TerrainSyncMap } from './terrain-sync'
-import {
-  mountMapBackground,
-  type MapBackgroundHandle,
-  type MapBackgroundMap,
-  type MapBackgroundOptions,
-  type MapBackgroundPresentation,
-} from './map-background'
+import { syncSnapshotVectorResults, type VectorDisplayLayer, type VectorResultsDisplay } from './vector-results/adapter'
+import { mountMapBackground, type MapBackgroundHandle, type MapBackgroundMap, type MapBackgroundOptions, type MapBackgroundPresentation } from './map-background'
 import type {
   SceneHostLayer,
   SceneHostLayerOptions,
@@ -64,8 +59,8 @@ export interface ViewSnapshotRequest<Snapshot = unknown> {
   /** Defaults to 1. A change of ratio replaces the off-screen map. */
   readonly pixelRatio?: number
   readonly background: MapBackgroundPresentation
-  /** Optional terrain (Contours / Relief) following the view's map backdrop (contracts §6). */
   readonly terrain?: TerrainLayerState
+  readonly lidarVectors?: readonly VectorDisplayLayer[]
   readonly scene: ViewSnapshotScene<Snapshot>
   /** How long to wait for the background and its tiles before reading anyway. */
   readonly timeoutMs: number
@@ -174,6 +169,7 @@ interface SnapshotInstance<Snapshot = unknown> {
   background: MapBackgroundHandle | null
   terrainProtocols: TerrainProtocolSupport | null
   terrainState: TerrainLayerState | null
+  vectors: VectorResultsDisplay | null
   sceneLayer: SceneHostLayer<Snapshot, never> | null
   width: number
   height: number
@@ -289,6 +285,7 @@ export function createViewSnapshotMap<Snapshot = unknown>(options: ViewSnapshotM
       background: null,
       terrainProtocols: null,
       terrainState: null,
+      vectors: null,
       sceneLayer: null,
       width: request.width,
       height: request.height,
@@ -410,6 +407,7 @@ export function createViewSnapshotMap<Snapshot = unknown>(options: ViewSnapshotM
     // No Retry button here: each capture is one, so a Basemap that failed while offline downloads again (ADR 0004).
     background.retry(request.background)
     const terrainMissing = await syncSnapshotTerrain(current, request.terrain ?? null, VIEW_SNAPSHOT_SCENE_LAYER_ID, options.loadTerrainSupport)
+    syncSnapshotVectorResults(current, request, VIEW_SNAPSHOT_SCENE_LAYER_ID)
     throwIfAborted(request.signal)
     if (current.teardown.signal.aborted) throw current.broken ?? new Error('The snapshot map was released during a capture.')
     const targetView = driver.frames.viewFrame.peek().view
@@ -564,7 +562,8 @@ async function teardownInstance<Snapshot>(instance: SnapshotInstance<Snapshot>, 
     errors.push(error)
   }
   instance.sceneLayer = null
-  try { instance.background?.dispose() } catch (error) { errors.push(error) }
+  try { instance.vectors?.dispose(); instance.background?.dispose() } catch (error) { errors.push(error) }
+  instance.vectors = null
   instance.background = null
   try { instance.driver?.dispose() } catch (error) { errors.push(error) }
   instance.driver = null

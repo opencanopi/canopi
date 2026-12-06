@@ -19,6 +19,7 @@ use crate::library::{AnalysisParamValue, LibraryItemType, ParamValue};
 )]
 pub enum AnalysisGroup {
     Terrain,
+    Water,
 }
 
 /// Maximum cell count admitted by the Desktop bounded whole-grid lane (H1).
@@ -79,6 +80,10 @@ pub enum AnalysisParamKind {
         max: i32,
     },
     Boolean,
+    Points {
+        min: u32,
+        max: u32,
+    },
 }
 
 /// A parameter's default. `Required` means the user must choose.

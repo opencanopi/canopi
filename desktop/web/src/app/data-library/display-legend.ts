@@ -1,5 +1,5 @@
 import type { LidarRamp } from '../../generated/contracts'
-import { formatElevation, formatNumber, formatRasterResolution, type UnitSystem } from '../../utils/format'
+import { formatArea, formatElevation, formatNumber, formatRasterResolution, type UnitSystem } from '../../utils/format'
 import { unitSuffix } from './item-types'
 
 /**
@@ -34,6 +34,7 @@ const RAMP_STOPS: Readonly<Record<Exclude<LidarRamp, 'Relief'>, readonly string[
     '#fbfcbf',
   ],
   Gray: ['#000000', '#202020', '#404040', '#606060', '#808080', '#9f9f9f', '#bfbfbf', '#dfdfdf', '#ffffff'],
+  Blues: ['#f7fbff', '#deeaf7', '#c5dbef', '#9ecae1', '#6baed6', '#4292c6', '#2171b5', '#08519c', '#08306b'],
 }
 
 /**
@@ -93,4 +94,35 @@ export function formatRasterRange(
     return `${formatElevation(range[0], system, locale, options)} – ${formatElevation(range[1], system, locale, options)}`
   }
   return `${fixed(range[0], 1, locale)} – ${fixed(range[1], 1, locale)}${unitSuffix(units)}`
+}
+
+/**
+ * Logarithmic decade ticks for log-stretched legends (e.g. upslope drainage area
+ * from 10 m² to 10 ha, formatted in the active locale and unit system).
+ */
+export function formatLogLegendTicks(
+  range: readonly [number, number],
+  units: string,
+  locale: string,
+  system: UnitSystem = 'metric',
+): string[] {
+  const min = Math.max(range[0], 1e-6)
+  const max = Math.max(range[1], min * 10)
+  const startExp = Math.ceil(Math.log10(min))
+  const endExp = Math.floor(Math.log10(max))
+  const values: number[] = []
+  for (let exp = startExp; exp <= endExp; exp += 1) values.push(10 ** exp)
+  if (values.length < 2) {
+    values.length = 0
+    values.push(min, Math.sqrt(min * max), max)
+  }
+  return values.map((value) => {
+    if (units === 'm²') {
+      if (system === 'metric' && value >= 1000 && value < 10_000) {
+        return `${formatNumber(value / 10_000, locale, { maximumFractionDigits: 1 })} ha`
+      }
+      return formatArea(value, system, locale)
+    }
+    return formatLegendValue(value, units, locale, system)
+  })
 }

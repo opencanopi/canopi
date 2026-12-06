@@ -480,6 +480,7 @@ pub enum LidarRamp {
     YellowRed,
     Magma,
     Gray,
+    Blues,
 }
 
 // The value range a ramp spans: the data's own range, the data with its

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { setLidarEntryDisplay } from '../../../app/data-library/actions'
 import { parseLocaleNumber } from '../../../app/analyses/model'
 import { lidarDisplayStyle } from '../../../app/data-library/display'
-import { formatLegendValue, legendGradient } from '../../../app/data-library/display-legend'
+import { formatLegendValue, formatLogLegendTicks, legendGradient } from '../../../app/data-library/display-legend'
 import { kindDisplayDefaults, kindRamps, unitSuffix } from '../../../app/data-library/item-types'
 import type { LidarPresentationItem } from '../../../app/data-library/library-store'
 import { locale, unitSystem } from '../../../app/settings/state'
@@ -37,7 +37,7 @@ export function RasterDisplayControls({ item }: { readonly item: LidarPresentati
       {style && item.itemType && (
         <>
           <Colors item={item} ramps={kindRamps(item.itemType)} chosen={style.ramp} />
-          {!relief && <Legend ramp={style.ramp} reversed={style.reversed} range={style.rescale} data={item.displayRange} units={style.units} />}
+          {!relief && <Legend ramp={style.ramp} reversed={style.reversed} range={style.rescale} data={item.displayRange} units={style.units} stretch={style.stretch} />}
           {!relief && <Range item={item} mode={(item.range ?? kindDisplayDefaults(item.itemType, item.units).range).mode} values={style.rescale} />}
         </>
       )}
@@ -112,22 +112,30 @@ function Colors({ item, ramps, chosen }: {
 }
 
 /** The ramp over the range in use; an end that cuts the data reads "≤" or "≥", since its colour holds every value beyond. */
-function Legend({ ramp, reversed, range, data, units }: {
+function Legend({ ramp, reversed, range, data, units, stretch }: {
   readonly ramp: LidarRamp
   readonly reversed: boolean
   readonly range: readonly [number, number]
   readonly data: readonly [number, number] | null
   readonly units: string
+  readonly stretch?: 'linear' | 'log' | undefined
 }) {
   const [low, high] = range
   const lowText = formatLegendValue(low, units, locale.value, unitSystem.value)
   const highText = formatLegendValue(high, units, locale.value, unitSystem.value)
+  const logTicks = stretch === 'log' ? formatLogLegendTicks(range, units, locale.value, unitSystem.value) : null
   return (
     <div className={styles.legend} aria-label={t('canvas.lidar.layers.legend')} role="group">
       <div className={styles.ramp} style={{ backgroundImage: legendGradient(ramp, reversed) }} />
       <div className={styles.legendLabels}>
-        <span data-legend-end>{data && low > data[0] ? `≤ ${lowText}` : lowText}</span>
-        <span data-legend-end>{data && high < data[1] ? `≥ ${highText}` : highText}</span>
+        {logTicks ? (
+          logTicks.map((tick) => <span key={tick} data-legend-end>{tick}</span>)
+        ) : (
+          <>
+            <span data-legend-end>{data && low > data[0] ? `≤ ${lowText}` : lowText}</span>
+            <span data-legend-end>{data && high < data[1] ? `≥ ${highText}` : highText}</span>
+          </>
+        )}
       </div>
     </div>
   )

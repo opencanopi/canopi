@@ -142,8 +142,44 @@ pub(crate) trait AnalysisExecutor: Sync {
     }
 }
 
-static EXECUTORS: &[&dyn AnalysisExecutor] =
-    &[&terrain::SLOPE, &terrain::ASPECT, &terrain::FROST_POCKETS];
+/// Whole-grid executor placeholder registered for each whole-grid analysis
+/// (`canopi-library` owns the portable whole-grid algorithms; Desktop whole-grid
+/// job dispatch wires onto these entries in the runner stream).
+struct WholeGridExecutor {
+    id: &'static str,
+}
+
+impl AnalysisExecutor for WholeGridExecutor {
+    fn analysis_id(&self) -> &'static str {
+        self.id
+    }
+
+    fn run(&self, _context: &RunContext<'_>) -> Result<ExecutorOutcome, String> {
+        Err(format!(
+            "Whole-grid analysis '{}' is registered in the analysis registry; Desktop runner dispatch lands in the hydrology runner stream.",
+            self.id
+        ))
+    }
+}
+
+static CONTOURS_EXECUTOR: WholeGridExecutor = WholeGridExecutor {
+    id: "terrain.contours",
+};
+static WATER_FLOW_EXECUTOR: WholeGridExecutor = WholeGridExecutor {
+    id: "hydrology.water-flow",
+};
+static CATCHMENT_EXECUTOR: WholeGridExecutor = WholeGridExecutor {
+    id: "hydrology.catchment",
+};
+
+static EXECUTORS: &[&dyn AnalysisExecutor] = &[
+    &terrain::SLOPE,
+    &terrain::ASPECT,
+    &terrain::FROST_POCKETS,
+    &CONTOURS_EXECUTOR,
+    &WATER_FLOW_EXECUTOR,
+    &CATCHMENT_EXECUTOR,
+];
 
 /// The executor of one registered analysis.
 pub(crate) fn executor(analysis_id: &str) -> Option<&'static dyn AnalysisExecutor> {
@@ -274,6 +310,7 @@ fn unavailable_message(key: &str, reason: &AnalysisUnavailable) -> String {
                 .iter()
                 .map(|item| match item {
                     LibraryItemType::Raster { quantity } => quantity.key(),
+                    LibraryItemType::Vector { feature } => feature.key(),
                 })
                 .collect();
             format!("input '{key}' must be {}", names.join(" or "))
@@ -396,7 +433,10 @@ pub(crate) fn record_definition(
     let mut item_ids = Vec::with_capacity(outputs.len());
     for output in &outputs {
         let item_id = new_id("item");
-        let LibraryItemType::Raster { quantity } = output.item;
+        let quantity_key = match output.item {
+            LibraryItemType::Raster { quantity } => quantity.key(),
+            LibraryItemType::Vector { feature } => feature.key(),
+        };
         let units = canopi_types::analysis_registry::output_units(output, &parameters)?;
         catalogue::insert_derived_item(
             &transaction,
@@ -404,7 +444,7 @@ pub(crate) fn record_definition(
                 id: &item_id,
                 definition_id: &definition_id,
                 output_key: output.key,
-                quantity: quantity.key(),
+                quantity: quantity_key,
                 units: &units,
                 custom_name: name,
                 created_at: &now,

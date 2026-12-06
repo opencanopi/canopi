@@ -21,6 +21,7 @@ import { createTestCanvasRuntimeSurfaces } from '../../__tests__/support/canvas-
 import type { SceneLayerFactory } from './scene-layer-factory'
 import type { WorkspaceMapContributionSnapshot } from './workspace-map-contribution-adapter'
 import type { RasterDisplay, RasterDisplayLayer } from '../../maplibre/raster-display/adapter'
+import { createVectorResultsDisplay } from '../../maplibre/vector-results/adapter'
 import type { SiteMapOverlay } from '../../maplibre/site-overlay'
 import type { UserLocationReading } from '../../maplibre/user-location-overlay'
 import { setStoryPresentationHidesEditingAids } from '../story-presentation/overrides'
@@ -163,6 +164,7 @@ function fixture(loadTerrainSupport = vi.fn(async () => terrainSupport), siteHov
     onFailure: failure, loadTerrainSupport, onMapLifetimeChange: (state) => states.push(state), logError, siteHover, userLocation,
     userLocationOverlay: USER_LOCATION_OVERLAY_PORT,
     createRasterDisplay: (_map, options) => { raster = new FakeRasterDisplay(map, options.onLayersChanged!); return raster },
+    createVectorResultsDisplay: (targetMap, options) => createVectorResultsDisplay(targetMap, options),
   })
   manager.attach({ map, maplibre: {} as MapLibreApi, lifetime: { on() {}, off() {}, addCleanup() {} }, isCurrent: () => active })
   return { identity, map, states, failure, manager, loadTerrainSupport, logError, raster, siteHover, userLocation, expire: () => { active = false } }
@@ -647,6 +649,14 @@ describe('WorkspaceMapContributions', () => {
       f.manager.admitStyle()
       expect(f.manager.handleMapError({ error: new Error('map engine failed') })).toBe(false)
       expect(f.manager.handleMapError({ layer: { id: 'canopi-shared-scene' }, error: new Error('scene draw failed') })).toBe(false)
+    })
+
+    it('syncs lidarVectors and queries vector features cleanly', () => {
+      const f = fixture()
+      f.manager.update(snapshot(f.identity, { lidarVectors: [{ id: 'vec-1', itemId: 'item-1', feature: 'Contours', data: { type: 'FeatureCollection', features: [] }, opacity: 0.8 }] }))
+      f.manager.admitStyle()
+      expect([Boolean(f.map.getSource('canopi-vector-vec-1')), f.manager.queryVectorFeatureAt([10, 20])]).toEqual([true, null])
+      f.manager.dispose(); expect(f.map.getSource('canopi-vector-vec-1')).toBeUndefined()
     })
   })
 

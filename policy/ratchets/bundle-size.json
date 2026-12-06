@@ -224,9 +224,9 @@
       "tolerance": 0.05
     },
     "desktop chunk: item-text": {
-      "ceiling": 9924,
+      "ceiling": 11000,
       "tolerance": 0.05,
-      "bead": "canopi-f47t.52.11"
+      "bead": "canopi-5ys2.3"
     },
     "desktop chunk: job": {
       "ceiling": 607757,
@@ -249,8 +249,9 @@
       "tolerance": 0.05
     },
     "desktop chunk: library-navigation": {
-      "ceiling": 18908,
-      "tolerance": 0.05
+      "ceiling": 26000,
+      "tolerance": 0.05,
+      "bead": "canopi-5ys2.3"
     },
     "desktop chunk: lzw": {
       "ceiling": 33813,

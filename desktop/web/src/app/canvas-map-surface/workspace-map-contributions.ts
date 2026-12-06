@@ -7,6 +7,7 @@ import { applyTerrainPaintUpdates, classifyTerrainSync, clearTerrain, rebuildTer
 import { TERRAIN_CONTOUR_LAYER_IDS, TERRAIN_CONTOUR_SOURCE_ID, TERRAIN_DEM_SOURCE_ID, TERRAIN_HILLSHADE_LAYER_ID, type TerrainLayerState } from '../../maplibre/terrain'
 import { mapErrorResourceId, RASTER_DISPLAY_SOURCE_PREFIX } from '../../maplibre/map-error-owner'
 import type { RasterDisplay, RasterDisplayLayer } from '../../maplibre/raster-display/adapter'
+import type { VectorDisplayLayer, VectorFeatureHit, VectorResultsDisplay } from '../../maplibre/vector-results/adapter'
 import {
   clearCanvasMapSurfaceSiteHover,
   clearCanvasMapSurfaceSiteOverlay,
@@ -37,6 +38,7 @@ export interface WorkspaceMapContributionsOptions {
   readonly userLocationOverlay?: UserLocationOverlayPort
   readonly loadTerrainSupport?: WorkspaceMapContributionAdapter['loadTerrainSupport']
   readonly createRasterDisplay?: WorkspaceMapContributionAdapter['createRasterDisplay']
+  readonly createVectorResultsDisplay?: WorkspaceMapContributionAdapter['createVectorResultsDisplay']
   readonly attempt?: number
   readonly onMapLifetimeChange?: (state: MapLifetimeState) => void
   readonly logError?: (message?: unknown, ...args: unknown[]) => void
@@ -51,8 +53,10 @@ export class WorkspaceMapContributions {
   private terrainLayerStatus: LayerStatus | null = null
   private readonly rasterStatuses = new Map<string, LayerStatus>()
   private ready = false
-  /** Map-lifetime owner of the upstream raster renderer (Desktop only). */
+  /** Map-lifetime owner of the upstream raster renderer (Desktop & Web). */
   private raster: RasterDisplay | null = null
+  /** Map-lifetime owner of derived vector results (Contours, Streams, Catchments; Desktop & Web). */
+  private vectors: VectorResultsDisplay | null = null
   private terrain: TerrainLayerState | null = null
   private terrainTouched = false
   private terrainUnavailable = false
@@ -98,6 +102,9 @@ export class WorkspaceMapContributions {
         else this.rasterStatuses.set(id, status)
         if (this.ready) this.emitReady()
       },
+    }) ?? null
+    this.vectors = this.options.createVectorResultsDisplay?.(context.map, {
+      onLayersChanged: () => this.restack(),
     }) ?? null
     this.siteHover = this.options.siteHover?.current() ?? null
     this.unsubscribeSiteHover = this.options.siteHover?.subscribe((hover) => this.setSiteHover(hover)) ?? null
@@ -234,7 +241,16 @@ export class WorkspaceMapContributions {
     const raster = this.raster
     this.raster = null
     this.attemptCall('Failed to dispose the raster display:', () => raster?.dispose())
+    const vectors = this.vectors
+    this.vectors = null
+    this.attemptCall('Failed to dispose the vector display:', () => vectors?.dispose())
     this.context = null
+  }
+
+  /** Query the topmost rendered vector result feature (Contour, Stream, Catchment) at a screen point. */
+  queryVectorFeatureAt(point: readonly [number, number]): VectorFeatureHit | null {
+    if (this.disposed || !this.vectors) return null
+    return this.vectors.queryFeatureAt(point)
   }
 
   private live(): boolean {
@@ -262,6 +278,7 @@ export class WorkspaceMapContributions {
         const map = this.guardedMap(revision)
         try {
           this.syncRaster(map, snapshot.lidar)
+          this.syncVectors(map, snapshot.lidarVectors, snapshot.terrain.isDark)
           this.syncSiteOverlay(map, snapshot.overlays.site, snapshot.overlays.paintTokens)
           this.syncSiteHover(map)
           this.syncUserLocation(map)
@@ -477,7 +494,18 @@ export class WorkspaceMapContributions {
     // Only layers the renderer has actually added take part; a layer still
     // loading its header is placed when it arrives.
     const present = this.raster?.layerIds() ?? []
-    reconcileMapLayerStack(map, createMapLayerStackDescriptors(snapshot.lidar.map((layer) => layer.id).filter((id) => present.includes(id))))
+    const vectorIds = this.vectors?.layerIds() ?? []
+    const lidarIds = [
+      ...snapshot.lidar.map((layer) => layer.id).filter((id) => present.includes(id)),
+      ...vectorIds,
+    ]
+    reconcileMapLayerStack(map, createMapLayerStackDescriptors(lidarIds))
+  }
+
+  private syncVectors(map: MapLibreMapInstance, layers: readonly VectorDisplayLayer[] | undefined, darkBackdrop: boolean): void {
+    if (!this.vectors) return
+    const anchor = rasterAnchor(map)
+    this.attemptCall('Failed to sync map vector results:', () => this.vectors?.sync(layers ?? [], anchor, { darkBackdrop }))
   }
 
   private clear(): void {
@@ -488,6 +516,7 @@ export class WorkspaceMapContributions {
       this.attemptCall('Failed to clear the user location map overlay:', () => this.options.userLocationOverlay?.clear(map))
       this.attemptCall('Failed to clear map terrain:', () => clearTerrain(map))
       this.attemptCall('Failed to clear map rasters:', () => this.raster?.sync([], undefined))
+      this.attemptCall('Failed to clear map vector results:', () => this.vectors?.sync([], undefined))
     }
     if (this.revision !== revision) return
     this.terrain = null

@@ -32,11 +32,17 @@ pub enum RasterQuantity {
     Aspect,
     /// Local depression depth indicating frost pockets, in metres (derived only).
     FrostPockets,
+    /// Upslope contributing drainage area, in square metres (derived only).
+    UpslopeArea,
+    /// Topographic wetness index (derived only).
+    WetnessIndex,
+    /// Ponding depth inside terrain sinks, in metres (derived only).
+    PondingDepth,
 }
 
 impl RasterQuantity {
     /// Every quantity, in declaration order.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 10] = [
         Self::GroundElevation,
         Self::SurfaceElevation,
         Self::AboveGroundHeight,
@@ -44,6 +50,9 @@ impl RasterQuantity {
         Self::Slope,
         Self::Aspect,
         Self::FrostPockets,
+        Self::UpslopeArea,
+        Self::WetnessIndex,
+        Self::PondingDepth,
     ];
 
     /// The stable catalogue and registry key.
@@ -56,6 +65,9 @@ impl RasterQuantity {
             Self::Slope => "slope",
             Self::Aspect => "aspect",
             Self::FrostPockets => "frost-pockets",
+            Self::UpslopeArea => "upslope-area",
+            Self::WetnessIndex => "wetness-index",
+            Self::PondingDepth => "ponding-depth",
         }
     }
 
@@ -77,6 +89,9 @@ impl RasterQuantity {
             Self::Slope => "Slope",
             Self::Aspect => "Aspect",
             Self::FrostPockets => "FrostPockets",
+            Self::UpslopeArea => "UpslopeArea",
+            Self::WetnessIndex => "WetnessIndex",
+            Self::PondingDepth => "PondingDepth",
         }
     }
 
@@ -93,6 +108,8 @@ impl RasterQuantity {
     }
 }
 
+pub use crate::library_vector::VectorFeature;
+
 /// The type of one library item.
 ///
 /// Point clouds and vector results join this union with the analyses that
@@ -105,6 +122,7 @@ impl RasterQuantity {
 )]
 pub enum LibraryItemType {
     Raster { quantity: RasterQuantity },
+    Vector { feature: VectorFeature },
 }
 
 // Whether an item was imported or produced by an analysis; also the kind a

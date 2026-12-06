@@ -317,7 +317,7 @@ describe('generated registry texts', () => {
     const misspelt: AnalysisOptionGroup['labelKey'] = 'analyses.groups.terain'
     const groups = analysisOptions(subject(), context(), 'en', ANALYSIS_REGISTRY)
 
-    expect(groups.map((group) => t(group.labelKey))).toEqual(['Terrain'])
+    expect(groups.map((group) => t(group.labelKey))).toEqual(['Terrain', 'Water'])
     expect(misspelt).toBe('analyses.groups.terain')
   })
 

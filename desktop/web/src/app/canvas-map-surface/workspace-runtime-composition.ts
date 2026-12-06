@@ -149,6 +149,7 @@ export function createWorkspaceRuntimeComposition(
     contributions: {
       loadTerrainSupport: options.mapContributions.loadTerrainSupport,
       createRasterDisplay: options.mapContributions.createRasterDisplay,
+      createVectorResultsDisplay: options.mapContributions.createVectorResultsDisplay,
       siteHover: siteHover ?? undefined,
       userLocation: userLocation ?? undefined,
       userLocationOverlay: options.mapContributions.userLocationOverlay,
