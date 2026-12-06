@@ -3,6 +3,8 @@
 //! Adapted from `opengeos/whitebox-wasm` (`wbtools_oss`: `extract_streams`,
 //! `strahler_stream_order`, `raster_streams_to_vector`; ADR 0002, ADR 0023).
 
+use std::collections::VecDeque;
+
 use crate::engines::hydrology::{HydrologyGridMeta, StreamLine, d8_code_to_offset};
 use crate::error::LibraryFailure;
 
@@ -55,21 +57,20 @@ pub fn strahler_stream_order(
     let mut order = vec![0_u32; n];
     let mut max_in = vec![0_u32; n];
     let mut max_in_count = vec![0_u8; n];
-    let mut queue = Vec::new();
+    let mut queue = VecDeque::new();
     for idx in 0..n {
         if is_stream[idx] && in_degree[idx] == 0 {
             order[idx] = 1;
-            queue.push(idx);
+            queue.push_back(idx);
         }
     }
 
-    let mut head = 0usize;
-    while head < queue.len() {
-        if head.is_multiple_of(4096) && is_cancelled() {
+    let mut processed = 0usize;
+    while let Some(idx) = queue.pop_front() {
+        if processed.is_multiple_of(4096) && is_cancelled() {
             return Ok(None);
         }
-        let idx = queue[head];
-        head += 1;
+        processed = processed.wrapping_add(1);
         let ord = order[idx];
         let next = downstream[idx];
         if next != usize::MAX {
@@ -86,7 +87,7 @@ pub fn strahler_stream_order(
                 } else {
                     max_in[next].max(1)
                 };
-                queue.push(next);
+                queue.push_back(next);
             }
         }
     }

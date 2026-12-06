@@ -5,6 +5,8 @@
 //! `raster_streams_to_vector`, `wetness_index`, `depth_in_sink`) for zero-dependency portability
 //! across native Rust and `wasm32-unknown-unknown`.
 
+use std::collections::VecDeque;
+
 use crate::engines::terrain::{SlopeUnit, slope_window};
 use crate::engines::whole_grid::{WholeGridBudget, admit_whole_grid};
 use crate::error::LibraryFailure;
@@ -308,30 +310,29 @@ pub fn d8_flow_accum(
         }
     }
 
-    let mut queue = Vec::new();
+    let mut queue = VecDeque::new();
     let mut accum_cells = vec![0_u64; n];
     for idx in 0..n {
         if pointer[idx] != D8_NODATA {
             accum_cells[idx] = 1;
             if in_degree[idx] == 0 {
-                queue.push(idx);
+                queue.push_back(idx);
             }
         }
     }
 
-    let mut head = 0usize;
-    while head < queue.len() {
-        if head.is_multiple_of(4096) && is_cancelled() {
+    let mut processed = 0usize;
+    while let Some(idx) = queue.pop_front() {
+        if processed.is_multiple_of(4096) && is_cancelled() {
             return Ok(None);
         }
-        let idx = queue[head];
-        head += 1;
+        processed = processed.wrapping_add(1);
         let next = downstream[idx];
         if next != usize::MAX {
             accum_cells[next] = accum_cells[next].saturating_add(accum_cells[idx]);
             in_degree[next] = in_degree[next].saturating_sub(1);
             if in_degree[next] == 0 {
-                queue.push(next);
+                queue.push_back(next);
             }
         }
     }
