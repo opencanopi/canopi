@@ -138,8 +138,7 @@ where
     }
     on_stage(WholeGridStage::Admitted);
     let step = window_rows.max(1);
-    let mut row = 0;
-    while row < height {
+    for row in (0..height).step_by(step) {
         if is_cancelled() {
             let _ = sink.cleanup();
             on_stage(WholeGridStage::Cancelled);
@@ -170,9 +169,8 @@ where
             on_stage(WholeGridStage::Failed);
             return Err(err);
         }
-        row += count;
         on_stage(WholeGridStage::Staging {
-            rows_staged: row,
+            rows_staged: row + count,
             total_rows: height,
         });
     }
