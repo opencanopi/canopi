@@ -146,6 +146,25 @@ describe('zone overlay labels', () => {
     expect(layer.root.children).toHaveLength(1)
     layer.dispose()
     expect(layer.root.children).toHaveLength(0)
+
+    // Unnamed / degenerate zones and zero-length edges are skipped cleanly.
+    const { unitSystem: _u, locale: _l, ...rest } = baseSnapshot({
+      plantDisplay: normalizePlantDisplay({ showZoneLabels: true, showZoneArea: true, showZoneDimensions: true }),
+    })
+    const edgeCaseSnap: SceneRendererSnapshot = rest
+    edgeCaseSnap.scene.zones.push({
+      kind: 'zone',
+      id: 'z-degenerate',
+      name: null,
+      zoneType: 'line',
+      points: [{ x: 1, y: 1 }, { x: 1, y: 1 }],
+      rotationDeg: 0,
+      fillColor: '#000',
+      opacity: 0.5,
+      notes: null,
+      locked: false,
+    })
+    expect(buildZoneOverlayLabels(edgeCaseSnap).some((l) => l.id.includes('z-degenerate'))).toBe(false)
   })
 })
 
