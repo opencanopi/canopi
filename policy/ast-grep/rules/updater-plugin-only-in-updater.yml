@@ -9,7 +9,6 @@ files:
   - "{desktop,canopi-types,canopi-redact,canopi-support,canopi-format,canopi-format-wasm,canopi-search-text,canopi-page-rules-wasm,canopi-library,canopi-library-wasm,canopi-store,bindings-gen}/src/**/*.rs"
   - "policy/fixtures/rules/*/{desktop,canopi-types,canopi-redact,canopi-support,canopi-format,canopi-format-wasm,canopi-search-text,canopi-page-rules-wasm,canopi-library,canopi-library-wasm,canopi-store,bindings-gen}/src/**/*.rs"
 ignores:
-  - "desktop/src/host/updater.rs"
   - "desktop/src/host/updater/**"
 rule:
   kind: identifier
