@@ -67,6 +67,7 @@ ignores:
   - "canopi-format/src/schema/tests.rs"
   - "canopi-format/src/v10/read_types_tests.rs"
   - "canopi-format-wasm/src/tests.rs"
+  - "canopi-library/src/engines/hydrology_tests.rs"
   - "bindings-gen/src/plan_support.rs"
   - "bindings-gen/src/species_search_normalization/tests.rs"
   - "canopi-types/src/failure/**"

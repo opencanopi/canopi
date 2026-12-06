@@ -3,6 +3,10 @@
 //! No `Path`, `std::fs`, or Tauri dependency; builds for both native and
 //! `wasm32-unknown-unknown`.
 
+pub mod catchments;
 pub mod contours;
+pub mod hydrology;
+mod hydrology_conditioning;
+mod hydrology_streams;
 pub mod terrain;
 pub mod whole_grid;
