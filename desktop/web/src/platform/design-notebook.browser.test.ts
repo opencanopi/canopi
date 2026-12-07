@@ -17,18 +17,15 @@ describe('browser Design Notebook store (ED-06)', () => {
     const draftHomeKey = 'draft:2b5d2b3c-1111-4222-8333-444455556666'
     const store = createBrowserDesignNotebookStore(storage, () => '2026-12-03T03:00:00.000Z')
 
-    const added = await store.put({
-      homeKey: draftHomeKey,
-      name: 'South Slope Orchard',
-      notes: 'Mulch pear guild in autumn',
-    })
-    expect(added.homeKey).toBe(draftHomeKey)
+    await store.addDesignReference(draftHomeKey, { name: 'South Slope Orchard' } as never)
 
     // Fresh store instance over the same storage simulates reopening after reload.
     const reopenedStore = createBrowserDesignNotebookStore(storage)
-    const reopened = await reopenedStore.getByHomeKey(draftHomeKey)
-    expect(reopened).toEqual(added)
-    expect((await reopenedStore.list()).map((entry) => entry.homeKey)).toEqual([draftHomeKey])
+    const snapshot = await reopenedStore.loadSnapshot()
+    expect(snapshot.entries.map((entry) => entry.path)).toEqual([draftHomeKey])
+    expect(snapshot.entries[0]?.grant).toBe(draftHomeKey)
+    expect(snapshot.entries[0]?.name).toBe('South Slope Orchard')
+    expect(snapshot.entries[0]?.updated_at).toBe('2026-12-03T03:00:00.000Z')
   })
 
   it('updates an existing home key in place, moves it to the top, and removes cleanly', async () => {
@@ -36,14 +33,19 @@ describe('browser Design Notebook store (ED-06)', () => {
     let tick = 1
     const store = createBrowserDesignNotebookStore(storage, () => `2026-12-03T03:00:0${tick++}.000Z`)
 
-    await store.put({ homeKey: 'draft:1', name: 'First', notes: 'Initial' })
-    await store.put({ homeKey: 'draft:2', name: 'Second' })
-    const updated = await store.put({ homeKey: 'draft:1', name: 'First (renamed)' })
+    await store.addDesignReference('draft:1', { name: 'First' } as never)
+    await store.addDesignReference('draft:2', { name: 'Second' } as never)
+    await store.addDesignReference('draft:1', { name: 'First (renamed)' } as never)
 
-    expect(updated.notes).toBe('Initial')
-    expect((await store.list()).map((entry) => entry.homeKey)).toEqual(['draft:1', 'draft:2'])
-    expect(await store.remove('missing')).toBe(false)
-    expect(await store.remove('draft:1')).toBe(true)
-    expect(await store.getByHomeKey('draft:1')).toBeNull()
+    const beforeRemove = await store.loadSnapshot()
+    expect(beforeRemove.entries.map((entry) => entry.path)).toEqual(['draft:1', 'draft:2'])
+    expect(beforeRemove.entries[0]?.name).toBe('First (renamed)')
+    expect(beforeRemove.entries[1]?.name).toBe('Second')
+    await store.removeEntry('missing')
+    expect((await store.loadSnapshot()).entries).toHaveLength(2)
+    await store.removeEntry('draft:1')
+    const afterRemove = await store.loadSnapshot()
+    expect(afterRemove.entries.map((entry) => entry.path)).toEqual(['draft:2'])
+    expect(afterRemove.entries[0]?.name).toBe('Second')
   })
 })

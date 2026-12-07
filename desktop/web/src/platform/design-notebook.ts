@@ -7,19 +7,7 @@ import type {
   DesignSummary,
 } from '../types/design'
 
-export interface DesignNotebookEntry {
-  readonly homeKey: string
-  readonly name: string
-  readonly notes: string
-  readonly createdAt: string
-  readonly updatedAt: string
-}
-
 export interface DesignNotebookStorePort {
-  list(): Promise<DesignNotebookEntry[]>
-  getByHomeKey(homeKey: string): Promise<DesignNotebookEntry | null>
-  put(entry: { readonly homeKey: string; readonly name: string; readonly notes?: string }): Promise<DesignNotebookEntry>
-  remove(homeKey: string): Promise<boolean>
   loadSnapshot(): Promise<DesignNotebookSnapshot>
   loadRecentDesigns(): Promise<DesignSummary[]>
   addDesignReference(path: string, design: CanopiFile): Promise<void>
