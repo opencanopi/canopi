@@ -3,6 +3,7 @@ import type { CanvasQuerySurface } from '../../canvas/runtime/runtime'
 import { createPixiScenePainter } from '../../canvas/runtime/renderers/pixi-scene-painter'
 import type { SceneRendererSnapshot } from '../../canvas/runtime/renderers/scene-types'
 import { createSceneHostLayer } from '../../maplibre/scene-host-layer'
+import type { MapLibreApi } from '../../maplibre/loader'
 import type { RasterDisplay, RasterDisplayLayer, RasterDisplayMap } from '../../maplibre/raster-display/adapter'
 import type { VectorDisplayLayer } from '../../maplibre/vector-results/adapter'
 import {
@@ -112,14 +113,20 @@ export function savedViewPresentedLabels(view: Pick<SavedView, 'labels'>): Plant
   return view.labels ?? currentPlantDisplay.peek().labels
 }
 
-let owner: ViewSnapshotMap<SceneRendererSnapshot> | null = null
-let rasterDisplayFactory: ((map: RasterDisplayMap, options: { readonly maplibre: { readonly addProtocol: Parameters<typeof createViewSnapshotMap>[0]['loadMapLibre'] extends never ? never : any; readonly removeProtocol: any } }) => RasterDisplay) | null = null
+type SnapshotRasterDisplayFactory = (
+  map: RasterDisplayMap,
+  options: { readonly maplibre: Pick<MapLibreApi, 'addProtocol' | 'removeProtocol'> },
+) => RasterDisplay
 
-export function setSnapshotRasterDisplayFactory(
-  factory: (map: RasterDisplayMap, options: { readonly maplibre: { readonly addProtocol: any; readonly removeProtocol: any } }) => RasterDisplay,
-): void {
-  rasterDisplayFactory = factory
+const snapshotBridge: { rasterDisplayFactory: SnapshotRasterDisplayFactory | null } = {
+  rasterDisplayFactory: null,
 }
+
+export function setSnapshotRasterDisplayFactory(factory: SnapshotRasterDisplayFactory): void {
+  snapshotBridge.rasterDisplayFactory = factory
+}
+
+let owner: ViewSnapshotMap<SceneRendererSnapshot> | null = null
 
 /**
  * Captures a saved view of the open Design as an image, off-screen: the
@@ -144,8 +151,8 @@ export async function captureSavedViewSnapshot(
     readSatelliteConfig,
     loadTerrainSupport: loadMapLibreTerrainSupport,
     createSceneLayer: (layerOptions) => createSceneHostLayer({ ...layerOptions, painter: createPixiScenePainter() }),
-    ...(rasterDisplayFactory ? {
-      createRasterDisplay: (map, maplibre) => rasterDisplayFactory!(map as RasterDisplayMap, {
+    ...(snapshotBridge.rasterDisplayFactory ? {
+      createRasterDisplay: (map, maplibre) => snapshotBridge.rasterDisplayFactory!(map as RasterDisplayMap, {
         maplibre: {
           addProtocol: maplibre.addProtocol,
           removeProtocol: maplibre.removeProtocol ?? (() => undefined),

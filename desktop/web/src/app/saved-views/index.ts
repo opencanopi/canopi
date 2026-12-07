@@ -24,11 +24,12 @@ export {
   type SaveViewDialogRequest,
 } from './dialogs'
 export { savedViewMenuActions } from './menu'
-export { useSavedViewThumbnail } from './thumbnails'
+export { setSavedViewSiteDataReader, useSavedViewThumbnail } from './thumbnails'
 export {
   captureSavedViewSnapshot,
   describeSavedViewSnapshot,
   savedViewPresentedLabels,
+  setSnapshotRasterDisplayFactory,
   VIEW_SNAPSHOT_THUMBNAIL,
   type SavedViewSnapshot,
 } from './snapshot'
