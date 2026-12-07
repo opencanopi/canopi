@@ -29,18 +29,24 @@ import type { DecodedRasterGrid } from './library-geotiff'
 import { createOpfsLibraryStorage, type OpfsLibraryStorage } from './library-opfs'
 import { createWasmTerrainWorkerBackend } from './library-wasm-backend'
 import { isWholeGridAnalysis, runWebWholeGridAnalysis } from './library-whole-grid'
-import { profileRole, terrainAnalysisQuantity } from '../../app/data-library/item-types'
+import { terrainAnalysisQuantity } from '../../app/data-library/item-types'
+import { ANALYSIS_REGISTRY } from '../../generated/analysis-registry'
 import { writeStoreHealth } from '../../failures/health'
 
-function webOffersForQuantity(quantity: RasterQuantity): AnalysisOffer[] {
-  if (profileRole({ kind: 'Raster', quantity }) !== 'elevation') return []
-  return ['slope', 'aspect', 'frost_pockets', 'contours', 'water_flow', 'watershed'].map((analysis_id) => ({ analysis_id, unavailable: null }))
+function webOffersForQuantity(quantity: RasterQuantity, units: string): AnalysisOffer[] {
+  const isMetres = units === 'm' || units === 'metre' || units === 'metres'
+  return ANALYSIS_REGISTRY.map((entry) => {
+    const mismatch = entry.inputs.find((inp) => !inp.accepts.some((a) => a.kind === 'Raster' && a.quantity === quantity))
+    if (mismatch) return { analysis_id: entry.id, unavailable: { reason: 'WrongInput', expected: [...mismatch.accepts] } }
+    if (entry.inputs.some((inp) => inp.requires.includes('metre-values')) && !isMetres) return { analysis_id: entry.id, unavailable: { reason: 'ValuesNotMetres', units } }
+    return { analysis_id: entry.id, unavailable: null }
+  })
 }
 
 function frostRadiusCells(kind: string, parameters: AnalysisRequest['parameters'], resolutionM: number): number {
   if (kind !== 'frost_pockets') return 1
   const raw = parameters.find((p) => p.key === 'radius_m')?.value
-  const radiusM = raw && typeof raw === 'object' && 'Float' in raw ? Number(raw.Float) : 0
+  const radiusM = raw && typeof raw === 'object' ? ('Number' in raw ? raw.Number : 'Integer' in raw ? raw.Integer : 0) : 0
   return Number.isFinite(radiusM) && radiusM > 0 ? Math.max(1, Math.round(radiusM / Math.max(1e-3, resolutionM))) : 1
 }
 
@@ -171,7 +177,7 @@ export function createBrowserDataLibraryPort(options?: {
     if (!bytes) return existingGrid ?? null
     const geotiff = await loadGeotiff()
     let decoded = existingGrid ?? null
-    if (!decoded) {
+    if (!decoded && entry.item.item_type.kind !== 'Vector') {
       try {
         decoded = await geotiff.decodeGeoTiffBytes(bytes)
         grids.set(itemId, decoded)
@@ -363,7 +369,7 @@ export function createBrowserDataLibraryPort(options?: {
       const derivedId = createUuid()
       const nowIso = now()
       const sourceEntry = request.inputs.map((inp) => items.get(inp.item_id)).find((c) => c !== undefined)
-      if (!sourceEntry) throw new Error('Cannot run analysis: requested source raster item not found in Web Data library.')
+      if (!sourceEntry) throw new Error('Cannot run analysis: no source raster item matching requested input found in Web Data library.')
       const sourceGrid = await ensureLoaded(sourceEntry.item.id)
       if (!sourceGrid) throw new Error(`Cannot run analysis: source item "${sourceEntry.item.id}" has no decoded raster grid.`)
       const persistDerived = async (id: string, item: LibraryItemSummary, bytes: Uint8Array) => {
@@ -459,13 +465,7 @@ export function createBrowserDataLibraryPort(options?: {
 
     async layerCollection(layerId: string): Promise<LidarLayerCollection> {
       const entry = items.get(layerId)
-      return {
-        layer_id: layerId,
-        head_generation_id: entry?.item.generation_id ?? null,
-        member_count: entry ? 1 : 0,
-        sources: [],
-        next_member_cursor: null,
-      }
+      return { layer_id: layerId, head_generation_id: entry?.item.generation_id ?? null, member_count: entry ? 1 : 0, sources: [], next_member_cursor: null }
     },
 
     async displayDescriptor(request: LidarDisplayRequest): Promise<LidarDisplayDescriptor> {
@@ -550,7 +550,7 @@ export function createBrowserDataLibraryPort(options?: {
         provenance: null,
         freshness: { state: 'Current' },
         run: null,
-        offers: webOffersForQuantity(quantity),
+        offers: webOffersForQuantity(quantity, unit ? (unit.unknown ? '' : (unit.label ?? 'm')) : 'm'),
         dependents: 0,
         created_at: timestamp,
       }
