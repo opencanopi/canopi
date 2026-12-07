@@ -17,12 +17,15 @@ vi.mock('../../../../../canopi-library-wasm/glue.js', () => ({
     return out
   }),
   frost_pockets_window: vi.fn((elevs: Float32Array) => new Float32Array(elevs.length).fill(1.5)),
+  contours_whole_grid: vi.fn(() => '{"type":"FeatureCollection","op":"contours","features":[]}'),
+  water_flow_whole_grid: vi.fn(() => '{"type":"FeatureCollection","op":"water_flow","features":[]}'),
+  catchments_whole_grid: vi.fn(() => '{"type":"FeatureCollection","op":"catchments","features":[]}'),
 }))
 
 describe('library-terrain.worker.ts (2.1.3 N5d)', () => {
   it('retries after a transient init failure, maps aspect -1.0 to NaN, and handles slope/frost_pockets', async () => {
     const listeners: Array<(event: MessageEvent) => void> = []
-    const posted: Array<{ data: { id: number; ok: boolean; values?: Float32Array; error?: string }; transfer?: unknown }> = []
+    const posted: Array<{ data: { id: number; ok: boolean; values?: Float32Array; geojson?: string; error?: string }; transfer?: unknown }> = []
 
     vi.stubGlobal('self', {
       addEventListener: (type: string, fn: EventListenerOrEventListenerObject) => {
@@ -68,6 +71,20 @@ describe('library-terrain.worker.ts (2.1.3 N5d)', () => {
       // Slope with default cellX/cellY
       await send({ id: 5, op: 'slope', elevations: new Float32Array(4), width: 2, height: 2 })
       expect(posted[4]!.data.ok).toBe(true)
+
+      // Whole-grid contours, water_flow, catchments (with and without options/outletsXy)
+      await send({ id: 6, op: 'contours', elevations: new Float32Array(4), width: 2, height: 2, options: new Float64Array(11) })
+      expect(posted[5]!.data.geojson).toContain('"contours"')
+      await send({ id: 7, op: 'contours', elevations: new Float32Array(4), width: 2, height: 2 })
+      expect(posted[6]!.data.ok).toBe(true)
+      await send({ id: 8, op: 'water_flow', elevations: new Float32Array(4), width: 2, height: 2, options: new Float64Array(10) })
+      expect(posted[7]!.data.geojson).toContain('"water_flow"')
+      await send({ id: 9, op: 'water_flow', elevations: new Float32Array(4), width: 2, height: 2 })
+      expect(posted[8]!.data.ok).toBe(true)
+      await send({ id: 10, op: 'catchments', elevations: new Float32Array(4), width: 2, height: 2, options: new Float64Array(10), outletsXy: new Float64Array([1, 2]) })
+      expect(posted[9]!.data.geojson).toContain('"catchments"')
+      await send({ id: 11, op: 'catchments', elevations: new Float32Array(4), width: 2, height: 2 })
+      expect(posted[10]!.data.ok).toBe(true)
     } finally {
       vi.unstubAllGlobals()
     }

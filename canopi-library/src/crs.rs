@@ -30,6 +30,9 @@ pub fn web_mercator_to_lonlat(x_m: f64, y_m: f64) -> [f64; 2] {
     [lon_deg, lat_deg]
 }
 
+/// Canonical WGS84 EPSG authority reference.
+pub const WGS84_REFERENCE: &str = "EPSG:4326";
+
 #[cfg(test)]
 mod tests {
     use super::*;

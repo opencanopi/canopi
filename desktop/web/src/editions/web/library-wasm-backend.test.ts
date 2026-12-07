@@ -155,4 +155,60 @@ describe('Web Data library WASM child-worker terrain backend (2.1.3 N5c)', () =>
     )
     fallbackBackend.dispose()
   })
+
+  it('dispatches contours, water_flow, and catchments whole-grid ops and surfaces over_web_limit errors', async () => {
+    const listeners = new Map<string, Set<(event: MessageEvent | ErrorEvent) => void>>()
+    const ops: string[] = []
+    const backend = createWasmTerrainWorkerBackend(() => ({
+      addEventListener(type, fn) {
+        let set = listeners.get(type)
+        if (!set) {
+          set = new Set()
+          listeners.set(type, set)
+        }
+        set.add(fn)
+      },
+      removeEventListener(type, fn) {
+        listeners.get(type)?.delete(fn)
+      },
+      postMessage(message) {
+        ops.push(message.op)
+        queueMicrotask(() => {
+          for (const fn of listeners.get('message') ?? []) {
+            if (message.op === 'water_flow' && (message.options?.[9] ?? 0) < message.width * message.height) {
+              fn({ data: { id: message.id, ok: false, error: 'over_web_limit{limit=10}' } } as MessageEvent)
+            } else {
+              fn({
+                data: {
+                  id: message.id,
+                  ok: true,
+                  geojson: `{"type":"FeatureCollection","op":"${message.op}","features":[]}`,
+                },
+              } as MessageEvent)
+            }
+          }
+        })
+      },
+      terminate() {},
+    }))
+
+    const dem = new Float32Array(16)
+    const c = await backend.contoursWholeGrid(dem, 4, 4, new Float64Array(11))
+    expect(c).toContain('"op":"contours"')
+    const w = await backend.waterFlowWholeGrid(dem, 4, 4, new Float64Array([0, 0, 1, 1, Number.NaN, 3857, 1, 10, 5, 100]))
+    expect(w).toContain('"op":"water_flow"')
+    const ws = await backend.catchmentsWholeGrid(
+      dem,
+      4,
+      4,
+      new Float64Array([0, 0, 1, 1, Number.NaN, 3857, 1, 10, 5, 100]),
+      new Float64Array([2, 2]),
+    )
+    expect(ws).toContain('"op":"catchments"')
+    await expect(
+      backend.waterFlowWholeGrid(dem, 4, 4, new Float64Array([0, 0, 1, 1, Number.NaN, 3857, 1, 10, 5, 10])),
+    ).rejects.toThrow('over_web_limit{limit=10}')
+    expect(ops).toEqual(['contours', 'water_flow', 'catchments', 'water_flow'])
+    backend.dispose()
+  })
 })

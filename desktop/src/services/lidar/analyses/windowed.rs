@@ -169,6 +169,7 @@ pub(super) fn run(
         bounds_3857: head.bounds_3857.clone(),
         coverage_cells,
         value_range,
+        vector_sha256: None,
     })
 }
 
@@ -391,6 +392,112 @@ pub(super) fn admit_storage(
         total,
         "the windowed analysis working set",
     )
+}
+
+/// Loaded bounded whole-grid DEM with grid metadata and occupied chunk coordinates.
+pub(super) struct LoadedWholeGridDem {
+    pub(super) elevations: Vec<f32>,
+    pub(super) width: usize,
+    pub(super) height: usize,
+    pub(super) min_cx: i64,
+    pub(super) min_cy: i64,
+    pub(super) blocks: Vec<(i64, i64)>,
+    pub(super) origin_x: f64,
+    pub(super) origin_y: f64,
+    pub(super) cell_x_m: f64,
+    pub(super) cell_y_m: f64,
+    pub(super) crs_ref: String,
+    pub(super) crs_class: String,
+    pub(super) bounds_3857: String,
+    pub(super) grid: RasterGrid,
+}
+
+/// Writes a whole-grid raster output into chunk COGs and registers unpublished chunks.
+pub(super) fn stage_whole_grid_raster(
+    context: &RunContext<'_>,
+    dem: &LoadedWholeGridDem,
+    output_key: &'static str,
+    values: &[f32],
+) -> Result<StagedRaster, String> {
+    let side = generation::CHUNK_SIDE;
+    let cs = side as usize;
+    let engine = context.library.inner.engine.as_ref();
+    let paths = &context.library.inner.paths;
+    let generation_id = new_id("dgen");
+    let mut rows = Vec::new();
+    let mut coverage_cells = 0_u64;
+    let (mut min_value, mut max_value) = (f64::INFINITY, f64::NEG_INFINITY);
+    for &(cx, cy) in &dem.blocks {
+        let (src_col0, src_row0) = (
+            ((cx - dem.min_cx) * side) as usize,
+            ((cy - dem.min_cy) * side) as usize,
+        );
+        let mut block = vec![f32::NAN; cs * cs];
+        let mut valid_cells = 0_i64;
+        let (mut bmin, mut bmax, mut bsum) = (f64::INFINITY, f64::NEG_INFINITY, 0.0_f64);
+        for r in 0..cs {
+            let (src_start, dst_start) = ((src_row0 + r) * dem.width + src_col0, r * cs);
+            for c in 0..cs {
+                let v = values[src_start + c];
+                if v.is_finite() {
+                    block[dst_start + c] = v;
+                    valid_cells += 1;
+                    bmin = bmin.min(f64::from(v));
+                    bmax = bmax.max(f64::from(v));
+                    bsum += f64::from(v);
+                }
+            }
+        }
+        if valid_cells == 0 {
+            continue;
+        }
+        coverage_cells = coverage_cells.saturating_add(valid_cells as u64);
+        min_value = min_value.min(bmin);
+        max_value = max_value.max(bmax);
+        let core_grid = generation::chunk_grid(&dem.grid, cx, cy);
+        let asset = raster_assets::write_cog_asset(
+            engine,
+            context.cancel,
+            paths,
+            context.scratch,
+            &format!("{output_key}-{cx}-{cy}"),
+            &core_grid,
+            &dem.crs_ref,
+            Some(f32::NAN),
+            &block,
+        )?;
+        let connection = context.library.catalogue()?;
+        catalogue::insert_raster_asset(
+            &connection,
+            &generation::asset_row(paths, &asset, &dem.crs_ref)?,
+        )?;
+        rows.push(catalogue::GenerationChunkRow {
+            role: generation::RESULT_ROLE.to_string(),
+            chunk_x: cx,
+            chunk_y: cy,
+            asset_sha256: asset.sha256,
+            valid_cells,
+            min_value: bmin,
+            max_value: bmax,
+            sum_value: bsum,
+        });
+    }
+    if !rows.is_empty() {
+        let connection = context.library.catalogue()?;
+        catalogue::insert_unpublished_chunks(&connection, &generation_id, &rows)?;
+    }
+    Ok(StagedRaster {
+        output_key,
+        generation_id,
+        grid: dem.grid.clone(),
+        crs_ref: dem.crs_ref.clone(),
+        crs_class: dem.crs_class.clone(),
+        bounds_3857: dem.bounds_3857.clone(),
+        coverage_cells,
+        value_range: (min_value.is_finite() && max_value.is_finite())
+            .then_some((min_value, max_value)),
+        vector_sha256: None,
+    })
 }
 
 #[cfg(test)]
