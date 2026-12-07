@@ -203,7 +203,8 @@ export function createBrowserDataLibraryPort(options?: {
   }
 
   let opened = false
-  const openLibrary = async (openOpts?: { readonly steal?: boolean }): Promise<string[]> => {
+  const openLibrary = async (openOpts?: { readonly steal?: boolean; readonly reportHealth?: boolean }): Promise<string[]> => {
+    const reportHealth = openOpts?.reportHealth !== false
     try {
       if (!hasExplicitMaxImportBytes) {
         const probe = await probeWebLibraryLimit()
@@ -213,15 +214,13 @@ export function createBrowserDataLibraryPort(options?: {
       await storage.acquireLock(openOpts)
       const persisted = await storage.readIndex<Array<{ item: LibraryItemSummary; byteLength: number }>>()
       items.clear()
-      if (Array.isArray(persisted)) {
-        for (const entry of persisted) if (entry?.item?.id) items.set(entry.item.id, entry)
-      }
+      if (Array.isArray(persisted)) for (const entry of persisted) if (entry?.item?.id) items.set(entry.item.id, entry)
       const swept = await storage.sweepUnclaimed(new Set(items.keys()))
       opened = true
-      writeStoreHealth('library_catalogue', { status: { kind: 'ready' }, notice: null })
+      if (reportHealth) writeStoreHealth('library_catalogue', { status: { kind: 'ready' }, notice: null })
       return swept
     } catch (error) {
-      writeStoreHealth('library_catalogue', { status: { kind: 'unavailable', code: { kind: 'unavailable' } }, notice: null })
+      if (reportHealth) writeStoreHealth('library_catalogue', { status: { kind: 'unavailable', code: { kind: 'unavailable' } }, notice: null })
       throw error
     }
   }
@@ -230,7 +229,7 @@ export function createBrowserDataLibraryPort(options?: {
     ...base,
     open: openLibrary,
     async listLibrary(): Promise<LibrarySnapshot> {
-      if (storage && !opened) try { await openLibrary() } catch (openErr) { void openErr }
+      if (storage && !opened) try { await openLibrary({ reportHealth: false }) } catch (openErr) { void openErr }
       return {
         items: [...items.values()].map((entry) => entry.item),
         engines: {
