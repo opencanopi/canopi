@@ -3,13 +3,18 @@
 // Notebook on Web reopens by its Design home key across reloads.
 
 import type { BrowserStorage } from './browser-record'
-import type { DesignNotebookEntry, DesignNotebookStorePort } from './design-notebook'
+import type { DesignNotebookStorePort } from './design-notebook'
 import type { DesignNotebookSection } from '../types/design'
 
 const DESIGN_NOTEBOOK_RECORD_KEY = 'canopi:web-app-data:v4:notebook'
 const DESIGN_NOTEBOOK_RECORD_VERSION = 1
 
-interface StoredNotebookEntry extends DesignNotebookEntry {
+interface StoredNotebookEntry {
+  readonly homeKey: string
+  readonly name: string
+  readonly notes: string
+  readonly createdAt: string
+  readonly updatedAt: string
   readonly sectionId?: string | null
   readonly sortOrder?: number
 }
@@ -58,41 +63,6 @@ export function createBrowserDesignNotebookStore(
   now: () => string = () => new Date().toISOString(),
 ): DesignNotebookStorePort {
   return {
-    async list(): Promise<DesignNotebookEntry[]> {
-      return readRecord(storage).entries
-    },
-
-    async getByHomeKey(homeKey: string): Promise<DesignNotebookEntry | null> {
-      return readRecord(storage).entries.find((entry) => entry.homeKey === homeKey) ?? null
-    },
-
-    async put(input: { readonly homeKey: string; readonly name: string; readonly notes?: string }): Promise<DesignNotebookEntry> {
-      const { entries, sections } = readRecord(storage)
-      const timestamp = now()
-      const existingIndex = entries.findIndex((entry) => entry.homeKey === input.homeKey)
-      const existing = existingIndex >= 0 ? entries[existingIndex] : undefined
-      const saved: StoredNotebookEntry = {
-        homeKey: input.homeKey,
-        name: input.name,
-        notes: input.notes ?? existing?.notes ?? '',
-        createdAt: existing?.createdAt ?? timestamp,
-        updatedAt: timestamp,
-        ...(existing?.sectionId !== undefined ? { sectionId: existing.sectionId } : {}),
-      }
-      if (existingIndex >= 0) entries.splice(existingIndex, 1)
-      entries.unshift(saved)
-      writeRecord(storage, entries, sections)
-      return saved
-    },
-
-    async remove(homeKey: string): Promise<boolean> {
-      const { entries, sections } = readRecord(storage)
-      const next = entries.filter((entry) => entry.homeKey !== homeKey)
-      if (next.length === entries.length) return false
-      writeRecord(storage, next, sections)
-      return true
-    },
-
     async loadSnapshot() {
       const { entries, sections } = readRecord(storage)
       return {
@@ -122,11 +92,29 @@ export function createBrowserDesignNotebookStore(
     },
 
     async addDesignReference(path: string, design) {
-      await this.put({ homeKey: path, name: design.name || path })
+      const { entries, sections } = readRecord(storage)
+      const timestamp = now()
+      const existingIndex = entries.findIndex((entry) => entry.homeKey === path)
+      const existing = existingIndex >= 0 ? entries[existingIndex] : undefined
+      const saved: StoredNotebookEntry = {
+        homeKey: path,
+        name: design.name || path,
+        notes: existing?.notes ?? '',
+        createdAt: existing?.createdAt ?? timestamp,
+        updatedAt: timestamp,
+        ...(existing?.sectionId !== undefined ? { sectionId: existing.sectionId } : {}),
+      }
+      if (existingIndex >= 0) entries.splice(existingIndex, 1)
+      entries.unshift(saved)
+      writeRecord(storage, entries, sections)
     },
 
     async removeEntry(path: string) {
-      await this.remove(path)
+      const { entries, sections } = readRecord(storage)
+      const next = entries.filter((entry) => entry.homeKey !== path)
+      if (next.length !== entries.length) {
+        writeRecord(storage, next, sections)
+      }
     },
 
     async createSection(name: string): Promise<DesignNotebookSection> {

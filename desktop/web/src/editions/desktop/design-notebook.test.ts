@@ -32,15 +32,12 @@ import { createDesktopDesignNotebookStore } from './design-notebook'
 import { createDesktopSavedStampStore } from './saved-stamps'
 
 describe('desktop design-notebook and saved-stamps adapters', () => {
-  it('delegates list, getByHomeKey, put, and remove through ipc/design', async () => {
+  it('delegates loadSnapshot, loadRecentDesigns, and removeEntry through ipc/design', async () => {
     const store = createDesktopDesignNotebookStore()
-    const list = await store.list()
-    expect(list.map((e) => e.homeKey)).toEqual(['g-1'])
-    expect((await store.getByHomeKey('g-1'))?.name).toBe('A')
-    expect(await store.getByHomeKey('missing')).toBeNull()
-    const put = await store.put({ homeKey: 'g-2', name: 'B' })
-    expect(put.homeKey).toBe('g-2')
-    expect(await store.remove('g-1')).toBe(true)
+    const snapshot = await store.loadSnapshot()
+    expect(snapshot.entries.map((e) => e.grant)).toEqual(['g-1'])
+    expect(await store.loadRecentDesigns()).toEqual([])
+    await expect(store.removeEntry('/a.canopi')).resolves.toBeUndefined()
   })
 
   it('delegates reorder, restore, exportCanopiFile, and importCanopiFile through ipc/saved-object-stamps', async () => {

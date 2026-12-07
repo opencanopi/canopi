@@ -268,7 +268,6 @@ flowchart LR
   canopi_support --> canopi_types
   canopi_library --> canopi_types
   canopi_library --> canopi_support
-  canopi_store --> canopi_types
   canopi_store --> canopi_support
   canopi_types --> canopi_redact
   canopi_format_wasm --> canopi_types
