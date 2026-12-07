@@ -357,7 +357,6 @@ function drawPlantSymbolGlyph(
     ctx.arc(x, y, Math.max(2, Math.min(3.5, entry.radiusScreenPx * 0.14)) / viewportScale, 0, Math.PI * 2)
     ctx.fill()
   }
-  ctx.fill('nonzero')
 }
 
 function drawStackBadge(

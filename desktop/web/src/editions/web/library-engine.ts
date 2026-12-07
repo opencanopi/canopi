@@ -46,7 +46,7 @@ interface WebAnalysisJobResult {
 }
 
 const DEFAULT_MAX_IMPORT_BYTES = 100 * 1024 * 1024
-const DEFAULT_MAX_WHOLE_GRID_CELLS = 25_000_000
+const DEFAULT_MAX_WHOLE_GRID_CELLS = 4_000_000
 
 /**
  * Probes the browser's available storage quota and computes the effective Web

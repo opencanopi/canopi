@@ -1,5 +1,6 @@
 import { effect, signal, untracked } from '@preact/signals'
 import type { RasterDisplayLayer } from '../../maplibre/raster-display/adapter'
+import type { VectorDisplayLayer } from '../../maplibre/vector-results/adapter'
 import { editionPorts } from '../../platform/edition-ports'
 import type { LidarDisplayDescriptor } from '../../platform/library'
 import type { LibraryItemRole } from '../../generated/contracts'
@@ -325,6 +326,7 @@ export function lidarDisplayLayers(
   const layers: RasterDisplayLayer[] = []
   for (const item of items) {
     if (!mapShown(item, presentedIds) || item.availability !== 'present' || !item.generationId) continue
+    if (item.itemType?.kind === 'Vector') continue
     const variant = entryVariant(item)
     const descriptor = descriptors.get(displayKey(item.kind, item.id, item.generationId, variant))
     if (!descriptor || descriptor.state !== 'Ready' || descriptor.generation_id !== item.generationId) continue
@@ -349,6 +351,36 @@ export function lidarDisplayLayers(
       rescale: style.rescale,
       colormap: style.colormap,
       reversed: style.reversed,
+    })
+  }
+  return layers
+}
+
+/**
+ * Project visible derived Vector items (`Contours`, `Streams`, `Catchments`)
+ * into `VectorDisplayLayer` entries for the MapLibre vector-results renderer.
+ */
+export function lidarVectorDisplayLayers(
+  items: readonly LidarPresentationItem[],
+  descriptors: ReadonlyMap<string, LidarDisplayDescriptor>,
+  presentedIds: ReadonlySet<string> | null,
+  toAssetUrl: (path: string) => string = resolveDisplayAssetUrl,
+): VectorDisplayLayer[] {
+  const layers: VectorDisplayLayer[] = []
+  for (const item of items) {
+    if (!mapShown(item, presentedIds) || item.availability !== 'present' || !item.generationId) continue
+    if (item.itemType?.kind !== 'Vector') continue
+    const variant = entryVariant(item)
+    const descriptor = descriptors.get(displayKey(item.kind, item.id, item.generationId, variant))
+    if (!descriptor || descriptor.state !== 'Ready' || descriptor.generation_id !== item.generationId) continue
+    const primary = descriptor.assets[0]
+    if (!primary) continue
+    layers.push({
+      id: `${item.id}-${item.generationId}`,
+      itemId: item.id,
+      feature: item.itemType.feature,
+      data: toAssetUrl(primary.path),
+      opacity: item.opacity,
     })
   }
   return layers

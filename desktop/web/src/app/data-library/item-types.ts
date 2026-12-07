@@ -225,6 +225,7 @@ export function kindRamps(itemType: LibraryItemType): readonly LidarRamp[] {
 
 /** The ramp an entry draws: its own when its kind offers it, else the kind's default, so the per-kind lists keep blue for water. */
 function resolvedRamp(itemType: LibraryItemType, ramp: LidarRamp | null): LidarRamp {
+  if (itemType.kind === 'Vector') return itemType.feature === 'Contours' ? 'Gray' : 'Blues'
   const ramps = kindRamps(itemType)
   return ramp !== null && ramps.includes(ramp) ? ramp : ramps[0]!
 }

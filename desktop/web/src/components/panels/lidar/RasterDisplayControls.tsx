@@ -34,7 +34,7 @@ export function RasterDisplayControls({ item }: { readonly item: LidarPresentati
   const relief = style?.ramp === 'Relief'
   return (
     <div className={styles.controls}>
-      {style && item.itemType && (
+      {style && item.itemType && item.itemType.kind !== 'Vector' && (
         <>
           <Colors item={item} ramps={kindRamps(item.itemType)} chosen={style.ramp} />
           {!relief && <Legend ramp={style.ramp} reversed={style.reversed} range={style.rescale} data={item.displayRange} units={style.units} stretch={style.stretch} />}

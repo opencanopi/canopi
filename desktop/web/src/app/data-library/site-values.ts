@@ -15,6 +15,7 @@ import { siteDataLines } from './analysis-groups'
 import { isReadableSiteDataItem, readCurrentLidarPresentation } from './library-store'
 import { referenceRows } from './reference-tree'
 import { siteSampler } from './sampler'
+import { catchmentPick, catchmentPickState } from './catchment-pick'
 import { pin, setPin } from './site-transients'
 
 /** One row's value: a number in the item's own units, no data at that point, or a failed read. */
@@ -180,5 +181,11 @@ effect(() => {
  */
 function pinSiteDataPoint(point: { readonly x: number; readonly y: number }): void {
   const plane = currentCanvasQuerySurface.peek()?.sessionPlane.peek()
-  if (plane) setPin(plane.toGeo(point))
+  if (!plane) return
+  const geo = plane.toGeo(point)
+  if (catchmentPickState.peek().kind === 'picking') {
+    catchmentPick.add({ point: geo })
+    return
+  }
+  setPin(geo)
 }

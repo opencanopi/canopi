@@ -38,7 +38,8 @@ One gate, `node policy/gate/cli.mjs <lane>`: `policy/gate/table.ts` holds each a
 - **Merge** with `gh pr merge --auto`, never `--admin`: the required checks decide. Then watch the non-required lanes the diff touches.
 - **Non-required lanes**, each its own workflow, report and never gate (2.1-M240, 2.1-M331, 2.1-M344): `Performance`, `Seed`, `Mutation` (PR label `mutation`), and `advisories.yml` (OSV on lockfile/table/scanner changes, weekly, and push to `main`).
 - **Scratch runs**: `ci-watch.sh scratch-up <branch> <title>` opens a draft PR of a tip, `ci-watch.sh <sha> <branch>` waits for green, `scratch-down` closes it. A merge touching the renderer, camera, input or map runs the whole browser suite this way.
-- **Snapshots**: screenshots and aria snapshots regenerate in the pinned Playwright image, `docker run --rm --init --ipc=host --user 1000:1000 -e HOME=/tmp`; Chromium and WebKit run `npx playwright test ... --update-snapshots`, Firefox the same under `xvfb-run -a -s '-screen 0 1920x1200x24'`. Without `--init`, xvfb-run hangs.
+- **Snapshots**: regenerate in the pinned Playwright image (`docker run --rm --init --ipc=host --user 1000:1000 -e HOME=/tmp`); Chromium/WebKit run `npx playwright test ... --update-snapshots`, Firefox under `xvfb-run -a -s '-screen 0 1920x1200x24'`.
+- **Whole-release audit**: before any multi-PR RC, run a read-only cross-PR audit over the combined diff.
 
 ## Design check
 

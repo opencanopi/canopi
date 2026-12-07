@@ -53,7 +53,7 @@ A guide changes only when a rule or boundary changes, and is rewritten, never ap
 2. Bead closed with a receipt; follow-up beads filed.
 3. Affected guide, pattern, ADR or release notes updated, or the handoff says none needed it.
 4. Committed, rebased, pushed (once per step); `git status --short --branch` clean and up to date.
-5. Final message: each queue item's outcome, bead id, commit, branch, gates run or skipped, user-owned files left untouched, and what to try in `cargo tauri dev`.
+5. Final message: each queue item's outcome, bead id, commit, branch, gates run or skipped, user-owned files left untouched, and what to try in `cargo tauri dev`. Before cutting any multi-PR RC, run a read-only Cross-PR Whole-Release Integration & Simplification Audit over the combined diff.
 
 <!-- okf:begin -->
 <!-- Managed by `okf agents install` (okfkit 0.1.0). Edits inside this block are overwritten. -->
