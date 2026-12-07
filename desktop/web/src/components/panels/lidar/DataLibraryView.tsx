@@ -307,7 +307,7 @@ export function DataLibraryView({ focusId }: { readonly focusId: string | null }
           {t('canvas.lidar.library.itemCount', { count })}
           {diskUsage !== null && ` · ${t('canvas.lidar.library.onThisComputer', { size: formatByteSize(diskUsage, locale.value) })}`}
         </span>
-        {hasEditionPorts() && editionPorts().capabilities.has('file-home') && (
+        {(!hasEditionPorts() || editionPorts().capabilities.has('file-home')) && (
           <button type="button" className={`${styles.dialogButton} ${styles.ghost}`} onClick={() => void run(showDataLibraryFolder)}>
             {t('canvas.lidar.library.showInFolder')}
           </button>
