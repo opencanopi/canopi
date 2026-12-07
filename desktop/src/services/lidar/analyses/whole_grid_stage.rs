@@ -52,6 +52,31 @@ pub(crate) fn stage_display_vector(
     })
 }
 
+/// Enforces both the Desktop 25M-cell cap and the recipe's `max_cells` before allocating.
+pub(super) fn admit_whole_grid_dims(
+    width: usize,
+    height: usize,
+    max_cells: u64,
+) -> Result<(), String> {
+    canopi_library::engines::whole_grid::admit_whole_grid(
+        width,
+        height,
+        canopi_library::engines::whole_grid::WholeGridBudget::desktop(),
+    )
+    .and_then(|_| {
+        let cells = (width as u64).saturating_mul(height as u64);
+        if cells > max_cells {
+            Err(canopi_library::error::LibraryFailure::OverWholeGridLimit {
+                cells,
+                limit: max_cells,
+            })
+        } else {
+            Ok(())
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
 pub(super) fn whole_grid_provenance(tools: Vec<&str>) -> canopi_types::library::ToolProvenance {
     canopi_types::library::ToolProvenance {
         engine: "canopi-library-whole-grid".to_string(),

@@ -202,23 +202,7 @@ fn load_whole_grid_dem(context: &RunContext<'_>) -> Result<windowed::LoadedWhole
     let side = crate::services::lidar::generation::CHUNK_SIDE;
     let width = ((max_cx - min_cx + 1) * side) as usize;
     let height = ((max_cy - min_cy + 1) * side) as usize;
-    canopi_library::engines::whole_grid::admit_whole_grid(
-        width,
-        height,
-        canopi_library::engines::whole_grid::WholeGridBudget::desktop(),
-    )
-    .and_then(|_| {
-        let cells = (width as u64).saturating_mul(height as u64);
-        if cells > max_cells {
-            Err(canopi_library::error::LibraryFailure::OverWholeGridLimit {
-                cells,
-                limit: max_cells,
-            })
-        } else {
-            Ok(())
-        }
-    })
-    .map_err(|e| e.to_string())?;
+    super::whole_grid_stage::admit_whole_grid_dims(width, height, max_cells)?;
     let mut elevations = vec![f32::NAN; width.saturating_mul(height)];
     let cs = side as usize;
     for &(cx, cy) in &blocks {
