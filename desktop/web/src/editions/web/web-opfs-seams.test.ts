@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fromArrayBuffer } from 'geotiff'
 import { ANALYSIS_REGISTRY } from '../../generated/analysis-registry'
 import { createBrowserDataLibraryPort } from './data-library'
-import { decodeGeoTiffBytes, encodeSimpleGeoTiff } from './library-geotiff'
+import { decodeGeoTiffBytes, encodeSimpleGeoTiff, sampleGridPoint } from './library-geotiff'
 import { createOpfsLibraryStorage } from './library-opfs'
 import { lidarFailureMessage } from '../../app/data-library/lidar-failures'
 import { storeHealth } from '../../failures/health'
@@ -236,6 +236,40 @@ describe('Wave 3 Web OPFS seams', () => {
     })).rejects.toThrow('index write failed')
     expect(receivedRadius[0]).toBeGreaterThan(1)
     expect(deleteItemBytes).toHaveBeenCalledTimes(1)
+    expect(await port.diskUsage()).toBeGreaterThan(0)
+    expect(await port.deleteImpact(itemId)).toEqual({ dependent_item_ids: [] })
+    expect((await port.layerCollection(itemId)).member_count).toBe(1)
+    expect((await port.processingHistory('def-1')).runs).toEqual([])
+    expect((await port.rerunAnalysis('def-1')).definition_id).toBe('def-1')
+    await port.cancelImport('job-1')
+    await port.cancelAnalysisJob('job-1')
+    await port.retryImport(itemId)
+    await port.renameItem(itemId, 'Renamed DEM')
+    await port.displayDescriptor({ kind: 'Source', entity_id: itemId, expected_generation_id: null, relief: false })
+    await port.samplePoints({ targets: [{ kind: 'Source', entity_id: itemId, expected_generation_id: '' }], points: [[2.0001, 48.0001]] })
+    port.registerDisplayAsset('custom://x', { kind: 'url', url: 'https://example.test/x' })
+    expect(port.resolveAssetUrl('custom://x')).toBe('https://example.test/x')
+    expect(port.resolveAssetUrl('https://example.test/y')).toBe('https://example.test/y')
+    expect((await port.importCoverage(['missing'])).unreadable_files).toBe(1)
+    port.attachBfcacheHandlers({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as Window)()
     port.dispose()
+  })
+
+  it('reprojects projected EPSG:3857 GeoTIFF corners to WGS84 and inverse-projects sampleGridPoint', async () => {
+    const values = new Float32Array([10, 20, 30, 40])
+    const tif = encodeSimpleGeoTiff(values, 2, 2, [222638.98, 6106854.83, 222738.98, 6106954.83])
+    // Patch GeoKeyDirectoryTag in the encoded TIFF from Geographic EPSG:4326 to Projected EPSG:3857:
+    // geoKeys sits at ifdOffset(8) + ifdSize(2+15*12+4=186) + scale(24) + tiepoint(48) = 266.
+    const view = new DataView(tif.buffer, tif.byteOffset, tif.byteLength)
+    const geoKeysOffset = 266
+    view.setUint16(geoKeysOffset + 7 * 2, 1, true) // GTModelTypeGeoKey = 1 (ModelTypeProjected)
+    view.setUint16(geoKeysOffset + 12 * 2, 3072, true) // ProjectedCSTypeGeoKey
+    view.setUint16(geoKeysOffset + 15 * 2, 3857, true) // EPSG:3857
+    const grid = await decodeGeoTiffBytes(tif)
+    expect(grid.proj4Def).toBeTruthy()
+    expect(grid.bounds[0]).toBeCloseTo(2.0, 2)
+    expect(grid.bounds[1]).toBeCloseTo(48.0, 2)
+    expect(sampleGridPoint(grid, 2.0002, 48.0005)).toBe(10)
+    expect(sampleGridPoint(grid, 2.0007, 48.0001)).toBe(40)
   })
 })

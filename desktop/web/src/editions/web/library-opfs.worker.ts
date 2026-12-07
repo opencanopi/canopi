@@ -118,6 +118,18 @@ async function writeChunkToHandle(
   await writable.close()
 }
 
+async function hasExistingCatalogueDir(): Promise<boolean> {
+  if (typeof navigator === 'undefined' || typeof navigator.storage?.getDirectory !== 'function') return true
+  try {
+    const root = await navigator.storage.getDirectory()
+    await root.getDirectoryHandle('canopi-library-sqlite', { create: false })
+    return true
+  } catch (noCatalogue) {
+    void noCatalogue
+    return false
+  }
+}
+
 async function handleRequest(req: WorkerRequest): Promise<unknown> {
   switch (req.op) {
     case 'open':
@@ -127,6 +139,7 @@ async function handleRequest(req: WorkerRequest): Promise<unknown> {
       await closeDb()
       return true
     case 'readIndex':
+      if (!activeDb && !(await hasExistingCatalogueDir())) return null
       return readV26ItemEntries(await openDb())
     case 'writeIndex':
       writeV26ItemEntries(await openDb(), req.value)
