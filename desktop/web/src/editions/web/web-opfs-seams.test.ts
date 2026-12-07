@@ -192,4 +192,50 @@ describe('Wave 3 Web OPFS seams', () => {
     await expect(storage.writeIndex([])).rejects.toMatchObject({ code: 'quota_refused' })
     expect(spawned).toBe(2)
   })
+
+  it('honours frost_pockets radius_m Number param and rolls back OPFS blob if writeIndex fails', async () => {
+    const deleteItemBytes = vi.fn(async () => undefined)
+    let writes = 0
+    const storage = {
+      isLockHeld: true,
+      acquireLock: vi.fn(async () => undefined),
+      releaseLock: vi.fn(),
+      readIndex: vi.fn(async () => [] as never),
+      writeIndex: vi.fn(async () => {
+        writes += 1
+        if (writes === 2) throw new Error('index write failed')
+      }),
+      writeItemBytes: vi.fn(async () => undefined),
+      writeItemStream: vi.fn(async () => 0),
+      readItemBytes: vi.fn(async () => null),
+      readItemRange: vi.fn(async () => null),
+      deleteItemBytes,
+      sweepUnclaimed: vi.fn(async () => []),
+      attachBfcacheHandlers: () => () => undefined,
+    }
+    const receivedRadius: number[] = []
+    const port = createBrowserDataLibraryPort({
+      storage,
+      terrainBackend: {
+        slopeWindow: (_e, w, h) => new Float32Array(w * h).fill(1),
+        aspectWindow: (_e, w, h) => new Float32Array(w * h).fill(1),
+        frostPocketsWindow: (_e, w, h, radiusCells) => {
+          receivedRadius.push(radiusCells)
+          return new Float32Array(w * h).fill(1)
+        },
+      },
+    })
+    const bytes = encodeSimpleGeoTiff(new Float32Array([10, 20, 30, 40]), 2, 2, [2.0, 48.0, 2.0002, 48.0002])
+    const { itemId } = await port.admitImportBytes('Site DEM', bytes, 'GroundElevation')
+    await expect(port.createAnalysis({
+      analysis_id: 'terrain.frost-pockets',
+      name: 'Frost',
+      inputs: [{ key: 'dem', item_id: itemId }],
+      parameters: [{ key: 'radius_m', value: { Number: 30 } }],
+      outputs: ['frost_pockets'],
+    })).rejects.toThrow('index write failed')
+    expect(receivedRadius[0]).toBeGreaterThan(1)
+    expect(deleteItemBytes).toHaveBeenCalledTimes(1)
+    port.dispose()
+  })
 })
