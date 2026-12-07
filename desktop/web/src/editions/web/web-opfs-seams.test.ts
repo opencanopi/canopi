@@ -25,7 +25,31 @@ describe('Wave 3 Web OPFS seams', () => {
     }
     expect(other.units).toBe('pH')
     expect(other.offers.every((o) => o.unavailable?.reason === 'WrongInput')).toBe(true)
+
+    const { itemId: feetId } = await port.admitImportBytes('Feet DEM', bytes, 'GroundElevation', { label: 'ft', unknown: false })
+    const { itemId: unknownId } = await port.admitImportBytes('Unknown DEM', bytes, 'GroundElevation', { label: null, unknown: true })
+    const snap2 = await port.listLibrary()
+    const feetDem = snap2.items.find((i) => i.id === feetId)!
+    const unknownDem = snap2.items.find((i) => i.id === unknownId)!
+    expect(feetDem.offers.some((o) => o.unavailable?.reason === 'ValuesNotMetres')).toBe(true)
+    expect(unknownDem.units).toBe('')
     port.dispose()
+  })
+
+  it('encodes multi-tile GeoTIFF (>256px wide) and samples projected grids via inverse projection', async () => {
+    const multi = encodeSimpleGeoTiff(new Float32Array(270 * 2).fill(42), 270, 2, [2.0, 48.0, 2.1, 48.01])
+    const decoded = await decodeGeoTiffBytes(multi)
+    expect(decoded.width).toBe(270)
+    expect(decoded.values[269]).toBeCloseTo(42, 3)
+
+    const { sampleGridPoint } = await import('./library-geotiff')
+    const projectedGrid = {
+      ...decoded,
+      proj4Def: '+proj=merc +a=6378137 +b=6378137 +lat_ts=0 +lon_0=0 +x_0=0 +y_0=0 +k=1 +units=m +nadgrids=@null +no_defs',
+      rawBounds: [222638, 6106854, 233770, 6108520] as [number, number, number, number],
+    }
+    expect(sampleGridPoint(projectedGrid, 2.05, 48.005)).toBeCloseTo(42, 3)
+    expect(sampleGridPoint(projectedGrid, -10, -10)).toBeNull()
   })
 
   it('refuses missing input IDs in createAnalysis instead of falling back', async () => {
