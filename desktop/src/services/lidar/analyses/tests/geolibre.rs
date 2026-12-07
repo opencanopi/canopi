@@ -562,6 +562,9 @@ fn assert_whole_grid_e2e_outputs(
             .path
             .ends_with(&format!("display-vector/{sha}.geojson"))
     );
+    let [west, south, east, north] = desc.assets[0].bounds;
+    assert!((-5.0..=10.0).contains(&west) && (41.0..=52.0).contains(&south));
+    assert!(west < east && south < north);
     let stale = library
         .display_descriptor(&canopi_types::lidar::LidarDisplayRequest {
             kind: canopi_types::library::LibraryItemRole::Derived,

@@ -927,7 +927,7 @@ pub(super) fn prune_display_derivatives(library: &LidarLibrary) -> Result<(), St
             .collect::<Result<HashSet<_>, _>>()
             .map_err(|e| e.to_string())?
     };
-    let referenced_vectors = catalogue::referenced_asset_digests(&library.catalogue()?)?;
+    let referenced_vectors = catalogue::referenced_asset_digests(&*library.catalogue()?)?;
     let stale_paths = std::fs::read_dir(library.inner.paths.display_cog_dir())
         .into_iter()
         .flatten()

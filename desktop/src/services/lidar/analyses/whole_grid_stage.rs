@@ -145,13 +145,15 @@ pub(crate) fn vector_display_descriptor(
             Vec::new(),
         )
     } else {
-        let bounds = serde_json::from_str::<[f64; 4]>(bounds_3857_json).unwrap_or([0.0; 4]);
+        let b3857 = serde_json::from_str::<[f64; 4]>(bounds_3857_json).unwrap_or([0.0; 4]);
+        let [west, south] = canopi_library::crs::web_mercator_to_lonlat(b3857[0], b3857[1]);
+        let [east, north] = canopi_library::crs::web_mercator_to_lonlat(b3857[2], b3857[3]);
         (
             LidarDisplayState::Ready,
             None,
             vec![LidarDisplayAsset {
                 path: path.display().to_string(),
-                bounds,
+                bounds: [west, south, east, north],
             }],
         )
     };

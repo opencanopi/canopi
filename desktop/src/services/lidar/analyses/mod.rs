@@ -11,7 +11,7 @@
 //! generation's chunks are revoked, and the job stays as processing history.
 
 mod terrain;
-mod whole_grid_stage;
+pub(super) mod whole_grid_stage;
 mod windowed;
 
 use super::LidarLibrary;

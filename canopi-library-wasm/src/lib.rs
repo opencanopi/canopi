@@ -316,13 +316,13 @@ fn project_fn_for_grid(
                     "unsupported WASM CRS EPSG:{other} (expected 3857, 4326, or projected grid with WGS84 bounds)"
                 ));
             };
-            let span_x = (meta.width.saturating_sub(1).max(1) as f64) * meta.cell_x_m;
-            let span_y = (meta.height.saturating_sub(1).max(1) as f64) * meta.cell_y_m;
-            let origin_x = meta.origin_x;
-            let origin_y = meta.origin_y;
+            let min_x = meta.origin_x - 0.5 * meta.cell_x_m;
+            let max_y = meta.origin_y + 0.5 * meta.cell_y_m;
+            let span_x = (meta.width.max(1) as f64) * meta.cell_x_m;
+            let span_y = (meta.height.max(1) as f64) * meta.cell_y_m;
             Ok(Box::new(move |x, y| {
-                let u = (x - origin_x) / span_x;
-                let v = (origin_y - y) / span_y;
+                let u = (x - min_x) / span_x;
+                let v = (max_y - y) / span_y;
                 [west + u * (east - west), north - v * (north - south)]
             }))
         }
