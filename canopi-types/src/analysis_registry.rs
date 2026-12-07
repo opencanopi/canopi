@@ -277,6 +277,28 @@ fn check_value(spec: &AnalysisParamSpec, value: &ParamValue) -> Result<(), Strin
             }
         }
         (AnalysisParamKind::Boolean, ParamValue::Boolean(_)) => Ok(()),
+        (AnalysisParamKind::Points { min, max }, ParamValue::Choice(json)) => {
+            let points: Vec<[f64; 2]> = serde_json::from_str(json)
+                .map_err(|_| format!("'{key}' must be a JSON array of [lon, lat] points"))?;
+            let count = points.len();
+            if count < min as usize || count > max as usize {
+                return Err(format!(
+                    "'{key}' must contain between {min} and {max} points"
+                ));
+            }
+            for [lon, lat] in points {
+                if !lon.is_finite()
+                    || !lat.is_finite()
+                    || !(-180.0..=180.0).contains(&lon)
+                    || !(-90.0..=90.0).contains(&lat)
+                {
+                    return Err(format!(
+                        "'{key}' contains a point outside valid WGS84 bounds"
+                    ));
+                }
+            }
+            Ok(())
+        }
         (_, _) => Err(format!("'{key}' has the wrong type of value")),
     }
 }
@@ -519,5 +541,22 @@ mod tests {
         assert_eq!(output_units(&FIXTURE.outputs[1], &percent).unwrap(), "m");
         assert!(output_units(&FIXTURE.outputs[0], &[]).is_err());
         assert_eq!(choice(&percent, "unit"), Some("percent"));
+    }
+
+    #[test]
+    fn points_param_validates_count_and_wgs84_bounds() {
+        let spec = AnalysisParamSpec {
+            key: "outlets",
+            kind: AnalysisParamKind::Points { min: 1, max: 2 },
+            default: ParamDefault::Choice("[]"),
+            advanced: false,
+            visible_when: None,
+        };
+        assert!(check_value(&spec, &ParamValue::Choice("[[2.35,48.85]]".into())).is_ok());
+        assert!(check_value(&spec, &ParamValue::Choice("[]".into())).is_err());
+        assert!(check_value(&spec, &ParamValue::Choice("[[0,0],[1,1],[2,2]]".into())).is_err());
+        assert!(check_value(&spec, &ParamValue::Choice("[[181.0,48.0]]".into())).is_err());
+        assert!(check_value(&spec, &ParamValue::Choice("[[2.0,91.0]]".into())).is_err());
+        assert!(check_value(&spec, &ParamValue::Choice("not-json".into())).is_err());
     }
 }

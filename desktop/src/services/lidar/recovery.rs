@@ -463,7 +463,7 @@ fn insert_definition(connection: &Connection, analysis: &AnalysisMeta) -> Result
     if analysis
         .items
         .iter()
-        .any(|item| super::analyses::parse_quantity(&item.quantity).is_err())
+        .any(|item| super::analyses::parse_item_type(&item.quantity).is_err())
     {
         return Ok(false);
     }

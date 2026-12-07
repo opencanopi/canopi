@@ -169,6 +169,7 @@ pub(super) fn run(
         bounds_3857: head.bounds_3857.clone(),
         coverage_cells,
         value_range,
+        vector_sha256: None,
     })
 }
 

@@ -144,5 +144,6 @@ pub(super) fn stage_whole_grid_raster(
         bounds_3857: dem.bounds_3857.clone(),
         coverage_cells,
         value_range,
+        vector_sha256: None,
     })
 }

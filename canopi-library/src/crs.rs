@@ -33,22 +33,6 @@ pub fn web_mercator_to_lonlat(x_m: f64, y_m: f64) -> [f64; 2] {
 /// Canonical WGS84 EPSG authority reference.
 pub const WGS84_REFERENCE: &str = "EPSG:4326";
 
-/// Function projecting `(x, y)` in a supported grid CRS to WGS84 `[lon, lat]` degrees.
-pub type Wgs84ProjectFn = fn(f64, f64) -> [f64; 2];
-
-/// Resolves a portable WGS84 projection function for `crs_ref` (`EPSG:3857` or `EPSG:4326`).
-pub fn project_to_wgs84_fn(crs_ref: &str) -> Result<Wgs84ProjectFn, String> {
-    if crs_ref.eq_ignore_ascii_case("EPSG:4326") {
-        return Ok(|x, y| [x, y]);
-    }
-    if crs_ref.eq_ignore_ascii_case("EPSG:3857") {
-        return Ok(web_mercator_to_lonlat);
-    }
-    Err(format!(
-        "unsupported whole-grid CRS '{crs_ref}' (expected EPSG:3857 or EPSG:4326)"
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

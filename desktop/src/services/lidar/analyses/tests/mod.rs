@@ -128,6 +128,7 @@ fn stage_fake(library: &LidarLibrary, digest: &str) -> StagedRaster {
         bounds_3857: "[0,0,1,1]".to_string(),
         coverage_cells: 4,
         value_range: Some((1.0, 3.0)),
+        vector_sha256: None,
     }
 }
 

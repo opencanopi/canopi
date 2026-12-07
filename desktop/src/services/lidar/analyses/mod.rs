@@ -81,6 +81,7 @@ pub(crate) struct StagedRaster {
     pub bounds_3857: String,
     pub coverage_cells: u64,
     pub value_range: Option<(f64, f64)>,
+    pub vector_sha256: Option<String>,
 }
 
 /// Everything an executor produced, and the tool that produced it.
@@ -169,8 +170,11 @@ pub(crate) struct DerivedManifest {
     pub grid: RasterGrid,
     /// CRS of the lattice, so the item can be sampled without its input.
     pub crs_ref: String,
-    /// `chunks`: sparse result and quality chunks.
+    /// `chunks`: sparse result and quality chunks; `vector`: canonical GeoJSON asset.
     pub storage: String,
+    /// Content-addressed SHA-256 digest of `assets/<sha256>/features.geojson` for vector items.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vector_sha256: Option<String>,
 }
 
 pub(crate) fn read_derived_manifest(json: &str) -> Result<DerivedManifest, String> {
@@ -205,16 +209,26 @@ pub(crate) fn item_facts(
         }));
     }
     if let Some(item) = catalogue::get_derived_item(connection, item_id)? {
-        let quantity = parse_quantity(&item.quantity)?;
+        let item_type = parse_item_type(&item.quantity)?;
         let head =
             catalogue::derived_head(connection, item_id)?.map(|head| (head.id, head.crs_class));
         return Ok(Some(ItemFacts {
-            item_type: LibraryItemType::Raster { quantity },
+            item_type,
             units: item.units,
             head,
         }));
     }
     Ok(None)
+}
+
+pub(crate) fn parse_item_type(key: &str) -> Result<LibraryItemType, String> {
+    if let Some(quantity) = RasterQuantity::from_key(key) {
+        return Ok(LibraryItemType::Raster { quantity });
+    }
+    if let Some(feature) = canopi_types::library::VectorFeature::from_key(key) {
+        return Ok(LibraryItemType::Vector { feature });
+    }
+    Err(format!("the library records an unknown quantity '{key}'"))
 }
 
 pub(crate) fn parse_quantity(key: &str) -> Result<RasterQuantity, String> {
@@ -720,7 +734,12 @@ fn publish(
                 output_key: output.output_key.to_string(),
                 grid: output.grid.clone(),
                 crs_ref: output.crs_ref.clone(),
-                storage: "chunks".to_string(),
+                storage: if output.vector_sha256.is_some() {
+                    "vector".to_string()
+                } else {
+                    "chunks".to_string()
+                },
+                vector_sha256: output.vector_sha256.clone(),
             };
             let (min_value, max_value) = output.value_range.unzip();
             connection

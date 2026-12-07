@@ -24,7 +24,7 @@ use canopi_types::library::{AnalysisParamValue, ParamValue, ToolProvenance};
 use super::whole_grid_stage::{stage_display_vector, stage_whole_grid_raster};
 use super::{AnalysisExecutor, ExecutorOutcome, RunContext, StagedRaster};
 use crate::services::lidar::catalogue::{self, new_id};
-use crate::services::lidar::rust_engine::wgs84::projector_to_wgs84;
+use crate::services::lidar::rust_engine::wgs84::{projector_from_wgs84, projector_to_wgs84};
 use crate::services::lidar::{collection, generation, import};
 
 /// Whole-grid engine provenance identifier.
@@ -254,7 +254,7 @@ impl AnalysisExecutor for ContoursExecutor {
         let geojson =
             canonicalise_contours_geojson(&lines, project, None).map_err(|e| e.to_string())?;
         let locks = crate::target_locks::temporary_target_locks();
-        let _staged = stage_display_vector(context.library.inner.paths.root(), locks, &geojson)?;
+        let staged = stage_display_vector(context.library.inner.paths.root(), locks, &geojson)?;
 
         Ok(ExecutorOutcome {
             outputs: vec![StagedRaster {
@@ -266,6 +266,7 @@ impl AnalysisExecutor for ContoursExecutor {
                 bounds_3857: dem.bounds_3857,
                 coverage_cells: lines.len() as u64,
                 value_range: None,
+                vector_sha256: Some(staged.sha256),
             }],
             tool: provenance(vec!["contours_from_raster"]),
         })
@@ -335,8 +336,7 @@ impl AnalysisExecutor for WaterFlowExecutor {
             let geojson =
                 canonicalise_streams_geojson(streams, project, None).map_err(|e| e.to_string())?;
             let locks = crate::target_locks::temporary_target_locks();
-            let _staged =
-                stage_display_vector(context.library.inner.paths.root(), locks, &geojson)?;
+            let staged = stage_display_vector(context.library.inner.paths.root(), locks, &geojson)?;
             outputs.push(StagedRaster {
                 output_key: "streams",
                 generation_id: new_id("dgen"),
@@ -346,6 +346,7 @@ impl AnalysisExecutor for WaterFlowExecutor {
                 bounds_3857: dem.bounds_3857.clone(),
                 coverage_cells: streams.len() as u64,
                 value_range: None,
+                vector_sha256: Some(staged.sha256),
             });
         }
 
@@ -376,14 +377,18 @@ impl AnalysisExecutor for CatchmentExecutor {
         let dem = load_whole_grid_dem(context)?;
         let conditioning = conditioning_from_params(context.parameters, dem.cell_x_m);
         let snap_m = param_number(context.parameters, "snap_m", 5.0);
+        let from_wgs84 = projector_from_wgs84(&dem.crs_ref)?;
         let raw_outlets = param_points(context.parameters, "outlets");
         let outlets: Vec<PourPoint> = raw_outlets
             .into_iter()
             .enumerate()
-            .map(|(i, [x, y])| PourPoint {
-                outlet: format!("outlet-{}", i + 1),
-                x,
-                y,
+            .map(|(i, [lon, lat])| {
+                let [x, y] = from_wgs84(lon, lat);
+                PourPoint {
+                    outlet: format!("outlet-{}", i + 1),
+                    x,
+                    y,
+                }
             })
             .collect();
         let stop_flag = context.cancel;
@@ -415,7 +420,7 @@ impl AnalysisExecutor for CatchmentExecutor {
         let geojson = canonicalise_watersheds_geojson(&res.watersheds, project, None)
             .map_err(|e| e.to_string())?;
         let locks = crate::target_locks::temporary_target_locks();
-        let _staged = stage_display_vector(context.library.inner.paths.root(), locks, &geojson)?;
+        let staged = stage_display_vector(context.library.inner.paths.root(), locks, &geojson)?;
 
         Ok(ExecutorOutcome {
             outputs: vec![StagedRaster {
@@ -427,6 +432,7 @@ impl AnalysisExecutor for CatchmentExecutor {
                 bounds_3857: dem.bounds_3857,
                 coverage_cells: res.watersheds.len() as u64,
                 value_range: None,
+                vector_sha256: Some(staged.sha256),
             }],
             tool: provenance(res.executed_tools),
         })

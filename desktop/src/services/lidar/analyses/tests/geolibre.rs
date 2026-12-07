@@ -341,3 +341,203 @@ fn in_process_terrain_analyses_match_analytic_surfaces_across_a_1024_chunk_seam(
     drop(library);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn run_whole_grid_req(
+    library: &LidarLibrary,
+    analysis_id: &str,
+    layer_id: &str,
+    parameters: Vec<AnalysisParamValue>,
+    outputs: &[&str],
+    name: &str,
+) -> AnalysisReceipt {
+    let receipt = record(
+        library,
+        &AnalysisRequest {
+            analysis_id: analysis_id.to_string(),
+            inputs: vec![canopi_types::library::AnalysisInputBinding {
+                key: "dem".to_string(),
+                item_id: layer_id.to_string(),
+            }],
+            parameters,
+            outputs: outputs.iter().map(|s| (*s).to_string()).collect(),
+            name: Some(name.to_string()),
+        },
+    );
+    run_job(library, &receipt.job_id, &AtomicBool::new(false)).unwrap();
+    receipt
+}
+
+fn epsg_2154_raster(
+    library: &LidarLibrary,
+    root: &Path,
+    name: &str,
+    samples: &[f32],
+    width: u32,
+    height: u32,
+) -> PathBuf {
+    let raw = root.join(format!("{name}.bin"));
+    let source = root.join(format!("{name}.tif"));
+    let mut bytes = Vec::with_capacity(samples.len() * 4);
+    for &s in samples {
+        bytes.extend_from_slice(&s.to_le_bytes());
+    }
+    std::fs::write(&raw, &bytes).unwrap();
+    import::raw_to_tif(
+        library.inner.engine.as_ref(),
+        &AtomicBool::new(false),
+        &raw,
+        &source,
+        &RasterGrid {
+            width,
+            height,
+            geotransform: [600_000.0, 1.0, 0.0, 6_700_000.0, 0.0, -1.0],
+        },
+        "EPSG:2154",
+        -9999.0,
+    )
+    .unwrap();
+    let _ = std::fs::remove_file(&raw);
+    source
+}
+
+/// End-to-end Desktop whole-grid test over a real EPSG:2154 DEM: runs `terrain.contours`,
+/// `hydrology.water-flow` (all 4 outputs), and `hydrology.catchment` (WGS84 outlet), verifies
+/// `library_snapshot()`, raster chunks + `value_range`, `DerivedManifest.vector_sha256`,
+/// `assets/<sha256>/features.geojson` + `display-vector/<sha256>.geojson`, and reopen survival.
+#[test]
+fn whole_grid_e2e_runs_contours_water_flow_and_catchment_on_epsg_2154_dem_and_survives_reopen() {
+    let root = scratch_root("whole-grid-e2e");
+    let library = LidarLibrary::open(&root).unwrap();
+    let (width, height) = (16u32, 16u32);
+    let mut dem = vec![0.0f32; (width * height) as usize];
+    for r in 0..height as usize {
+        for c in 0..width as usize {
+            dem[r * width as usize + c] = 100.0 - r as f32 * 2.0 + (c as f32 - 8.0).abs() * 3.0;
+        }
+    }
+    dem[5 * width as usize + 3] -= 15.0;
+    let layer_id = import_layer(
+        &library,
+        &[epsg_2154_raster(&library, &root, "vg", &dem, width, height)],
+    );
+
+    let contours_receipt = run_whole_grid_req(
+        &library,
+        "terrain.contours",
+        &layer_id,
+        vec![
+            AnalysisParamValue {
+                key: "interval".to_string(),
+                value: ParamValue::Number(2.0),
+            },
+            AnalysisParamValue {
+                key: "smooth".to_string(),
+                value: ParamValue::Integer(1),
+            },
+        ],
+        &["contours"],
+        "Contours",
+    );
+    let flow_receipt = run_whole_grid_req(
+        &library,
+        "hydrology.water-flow",
+        &layer_id,
+        vec![
+            AnalysisParamValue {
+                key: "depressions".to_string(),
+                value: ParamValue::Choice("fill".to_string()),
+            },
+            AnalysisParamValue {
+                key: "stream_area_m2".to_string(),
+                value: ParamValue::Number(100.0),
+            },
+        ],
+        &["upslope_area", "streams", "wetness", "ponding"],
+        "WaterFlow",
+    );
+    let to_wgs84 =
+        crate::services::lidar::rust_engine::wgs84::projector_to_wgs84("EPSG:2154").unwrap();
+    let [outlet_lon, outlet_lat] = to_wgs84(600_008.5, 6_700_000.0 - 15.5);
+    let catch_receipt = run_whole_grid_req(
+        &library,
+        "hydrology.catchment",
+        &layer_id,
+        vec![
+            AnalysisParamValue {
+                key: "outlets".to_string(),
+                value: ParamValue::Choice(format!("[[{outlet_lon},{outlet_lat}]]")),
+            },
+            AnalysisParamValue {
+                key: "snap_m".to_string(),
+                value: ParamValue::Number(5.0),
+            },
+        ],
+        &["catchments"],
+        "Catchments",
+    );
+
+    let snapshot = library.library_snapshot().unwrap();
+    assert_eq!(
+        summary(&snapshot.items, &contours_receipt.item_ids[0]).item_type,
+        LibraryItemType::Vector {
+            feature: canopi_types::library::VectorFeature::Contours,
+        }
+    );
+    assert!(
+        summary(&snapshot.items, &flow_receipt.item_ids[0])
+            .value_range
+            .is_some()
+    );
+    assert_eq!(
+        summary(&snapshot.items, &flow_receipt.item_ids[1]).item_type,
+        LibraryItemType::Vector {
+            feature: canopi_types::library::VectorFeature::Streams,
+        }
+    );
+    assert!(
+        summary(&snapshot.items, &flow_receipt.item_ids[2])
+            .value_range
+            .is_some()
+    );
+    assert!(
+        summary(&snapshot.items, &flow_receipt.item_ids[3])
+            .value_range
+            .is_some()
+    );
+    assert_eq!(
+        summary(&snapshot.items, &catch_receipt.item_ids[0]).item_type,
+        LibraryItemType::Vector {
+            feature: canopi_types::library::VectorFeature::Catchments,
+        }
+    );
+
+    let conn = library.catalogue().unwrap();
+    let catch_head = catalogue::derived_head(&conn, &catch_receipt.item_ids[0])
+        .unwrap()
+        .unwrap();
+    assert!(catch_head.coverage_cells > Some(0));
+    let sha = read_derived_manifest(&catch_head.manifest_json)
+        .unwrap()
+        .vector_sha256
+        .expect("vector_sha256 recorded");
+    let lib_root = library.inner.paths.root().to_path_buf();
+    let asset_path = lib_root.join(format!("assets/{sha}/features.geojson"));
+    let geojson_text = std::fs::read_to_string(&asset_path).unwrap();
+    assert!(geojson_text.contains("\"area_m2\""));
+    assert!(
+        lib_root
+            .join(format!("display-vector/{sha}.geojson"))
+            .is_file()
+    );
+    drop(conn);
+    drop(library);
+
+    let reopened = LidarLibrary::open(&root).unwrap();
+    assert!(
+        asset_path.is_file(),
+        "reopen must preserve referenced vector asset"
+    );
+    let _ = reopened.library_snapshot().unwrap();
+    drop(reopened);
+    let _ = std::fs::remove_dir_all(&root);
+}

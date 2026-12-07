@@ -129,9 +129,7 @@ pub fn library_snapshot(
             }),
             None => None,
         };
-        let item_type = LibraryItemType::Raster {
-            quantity: analyses::parse_quantity(&item.quantity)?,
-        };
+        let item_type = analyses::parse_item_type(&item.quantity)?;
         let facts = ItemFacts {
             item_type,
             units: item.units.clone(),

@@ -1071,7 +1071,10 @@ pub fn referenced_asset_digests(
     let mut statement = connection
         .prepare(
             "SELECT asset_sha256 FROM lidar_interpretation_cogs
-             UNION SELECT asset_sha256 FROM lidar_generation_chunks",
+             UNION SELECT asset_sha256 FROM lidar_generation_chunks
+             UNION SELECT json_extract(manifest_json, '$.vector_sha256')
+                   FROM lidar_derived_generations
+                   WHERE json_extract(manifest_json, '$.vector_sha256') IS NOT NULL",
         )
         .map_err(|e| format!("Failed to read asset references: {e}"))?;
     statement
