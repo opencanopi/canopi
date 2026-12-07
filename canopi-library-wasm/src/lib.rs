@@ -499,8 +499,19 @@ mod tests {
         )
         .expect_err("over web limit refused");
         assert!(err.contains("over_web_limit{limit=50}"));
+    }
 
-        // Extended options: output_mask = 1|2|4|8 + projected-metre EPSG:2154 with WGS84 bounds.
+    #[test]
+    fn water_flow_whole_grid_returns_selected_rasters_and_projects_metre_grid() {
+        let (w, h) = (11usize, 11usize);
+        let mut dem = vec![0.0_f32; w * h];
+        for r in 0..h {
+            for c in 0..w {
+                let dx = (c as f32 - 5.0).abs();
+                let dy = (h - 1 - r) as f32;
+                dem[r * w + c] = 100.0 + dx * 2.0 + dy * 0.5;
+            }
+        }
         let bundle_json = water_flow_whole_grid(
             &dem,
             w,
