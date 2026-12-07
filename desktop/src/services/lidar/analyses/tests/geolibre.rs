@@ -476,6 +476,22 @@ fn whole_grid_e2e_runs_contours_water_flow_and_catchment_on_epsg_2154_dem_and_su
         "Catchments",
     );
 
+    assert_whole_grid_e2e_outputs(
+        &library,
+        &root,
+        &contours_receipt,
+        &flow_receipt,
+        &catch_receipt,
+    );
+}
+
+fn assert_whole_grid_e2e_outputs(
+    library: &LidarLibrary,
+    root: &Path,
+    contours_receipt: &AnalysisReceipt,
+    flow_receipt: &AnalysisReceipt,
+    catch_receipt: &AnalysisReceipt,
+) {
     let snapshot = library.library_snapshot().unwrap();
     assert_eq!(
         summary(&snapshot.items, &contours_receipt.item_ids[0]).item_type,
@@ -530,14 +546,13 @@ fn whole_grid_e2e_runs_contours_water_flow_and_catchment_on_epsg_2154_dem_and_su
             .is_file()
     );
     drop(conn);
-    drop(library);
 
-    let reopened = LidarLibrary::open(&root).unwrap();
+    let reopened = LidarLibrary::open(root).unwrap();
     assert!(
         asset_path.is_file(),
         "reopen must preserve referenced vector asset"
     );
     let _ = reopened.library_snapshot().unwrap();
     drop(reopened);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(root);
 }

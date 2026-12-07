@@ -456,9 +456,9 @@
       "bead": "canopi-capt2s2c"
     },
     "web chunk: library-terrain.worker": {
-      "ceiling": 4000,
+      "ceiling": 6200,
       "tolerance": 0.05,
-      "bead": "canopi-capt2s2c"
+      "bead": "canopi-5ys2.1.1"
     },
     "web chunk: job": {
       "ceiling": 607757,

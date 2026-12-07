@@ -11,7 +11,6 @@
 //! generation's chunks are revoked, and the job stays as processing history.
 
 mod terrain;
-mod whole_grid;
 mod whole_grid_stage;
 mod windowed;
 
@@ -149,9 +148,9 @@ static EXECUTORS: &[&dyn AnalysisExecutor] = &[
     &terrain::SLOPE,
     &terrain::ASPECT,
     &terrain::FROST_POCKETS,
-    &whole_grid::CONTOURS,
-    &whole_grid::WATER_FLOW,
-    &whole_grid::CATCHMENT,
+    &terrain::CONTOURS,
+    &terrain::WATER_FLOW,
+    &terrain::CATCHMENT,
 ];
 
 /// The executor of one registered analysis.
