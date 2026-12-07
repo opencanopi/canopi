@@ -540,19 +540,53 @@ fn assert_whole_grid_e2e_outputs(
     let asset_path = lib_root.join(format!("assets/{sha}/features.geojson"));
     let geojson_text = std::fs::read_to_string(&asset_path).unwrap();
     assert!(geojson_text.contains("\"area_m2\""));
-    assert!(
-        lib_root
-            .join(format!("display-vector/{sha}.geojson"))
-            .is_file()
-    );
+    let display_vector_path = lib_root.join(format!("display-vector/{sha}.geojson"));
+    assert!(display_vector_path.is_file());
     drop(conn);
-
+    assert_vector_display_and_sampling(library, &catch_receipt.item_ids[0], &catch_head.id, &sha);
     let reopened = LidarLibrary::open(root).unwrap();
-    assert!(
-        asset_path.is_file(),
-        "reopen must preserve referenced vector asset"
-    );
+    assert!(asset_path.is_file() && display_vector_path.is_file());
     let _ = reopened.library_snapshot().unwrap();
     drop(reopened);
     let _ = std::fs::remove_dir_all(root);
+}
+
+fn assert_vector_display_and_sampling(lib: &LidarLibrary, id: &str, gen_id: &str, sha: &str) {
+    use canopi_types::library::LibraryItemRole::Derived;
+    use canopi_types::lidar::*;
+    let req = |exp: Option<&str>| LidarDisplayRequest {
+        kind: Derived,
+        entity_id: id.to_string(),
+        expected_generation_id: exp.map(str::to_string),
+        relief: false,
+        retry: false,
+    };
+    let desc = lib.display_descriptor(&req(None)).unwrap();
+    assert_eq!(
+        (desc.state, desc.prepared_assets, desc.total_assets),
+        (LidarDisplayState::Ready, 1, 1)
+    );
+    assert!(
+        Path::new(&desc.assets[0].path)
+            .ends_with(Path::new("display-vector").join(format!("{sha}.geojson")))
+    );
+    let [w, s, e, n] = desc.assets[0].bounds;
+    assert!((-5.0..=10.0).contains(&w) && (41.0..=52.0).contains(&s) && w < e && s < n);
+    let stale = lib.display_descriptor(&req(Some("stale"))).unwrap();
+    assert_eq!(stale.state, LidarDisplayState::Stale);
+    let target = LidarSampleTarget {
+        kind: Derived,
+        entity_id: id.to_string(),
+        expected_generation_id: gen_id.to_string(),
+    };
+    let s = lib
+        .sample_points(&LidarSamplePointsRequest {
+            targets: vec![target],
+            points: vec![[1.6, 47.4]],
+        })
+        .unwrap();
+    assert!(matches!(
+        s.as_slice(),
+        [LidarSampleSeries::Unavailable { .. }]
+    ));
 }

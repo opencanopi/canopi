@@ -51,6 +51,7 @@ impl LidarPaths {
             self_prepared_dir(&root),
             root.join("display-cog"),
             root.join("display-cog-staging"),
+            root.join("display-vector"),
             root.join("assets"),
             root.join("jobs"),
             root.join("engine-logs"),
@@ -138,6 +139,17 @@ impl LidarPaths {
     /// never readable. A file is renamed into `display_cog_dir` only once complete.
     pub fn display_cog_staging_dir(&self) -> PathBuf {
         self.root.join("display-cog-staging")
+    }
+
+    /// Published canonical WGS84 GeoJSON vector display files the WebView reads
+    /// through the scoped asset protocol (`$APPDATA/lidar/display-vector/<sha256>.geojson`).
+    pub fn display_vector_dir(&self) -> PathBuf {
+        self.root.join("display-vector")
+    }
+
+    /// One published vector display file by content digest.
+    pub fn display_vector_file(&self, sha256: &str) -> PathBuf {
+        self.display_vector_dir().join(format!("{sha256}.geojson"))
     }
 
     pub fn jobs_dir(&self) -> PathBuf {

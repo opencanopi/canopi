@@ -86,10 +86,6 @@ struct SampleTarget {
 }
 
 /// Resolve the target entity's current head.
-///
-/// Source and result targets share only the currency rule; their manifests and
-/// readers differ, so each is resolved on its own contract rather than being
-/// forced through one shape.
 fn resolve_target(
     library: &LidarLibrary,
     target: &LidarSampleTarget,
@@ -109,8 +105,6 @@ fn resolve_target(
             }))
         }
         LibraryItemRole::Derived => {
-            // The item owns its result, so an item that no longer exists has no
-            // generation to sample even if a row survived.
             if catalogue::get_derived_item(&connection, &target.entity_id)?.is_none() {
                 return Ok(None);
             }
@@ -118,6 +112,9 @@ fn resolve_target(
                 return Ok(None);
             };
             let manifest = analyses::read_derived_manifest(&row.manifest_json)?;
+            if manifest.storage == "vector" || manifest.vector_sha256.is_some() {
+                return Ok(None);
+            }
             Ok(Some(SampleTarget {
                 generation_id: row.id,
                 grid: manifest.grid,

@@ -540,6 +540,7 @@ mod tests {
 
         for served in [
             lidar.join("display-cog").join("eon8-probe-3857.tif"),
+            lidar.join("display-vector").join("eon8-probe.geojson"),
             data_dir.join("image-cache").join("eon8-probe.jpg"),
             data_dir
                 .join("image-cache")
@@ -557,6 +558,11 @@ mod tests {
                 .join("nested")
                 .join("eon8-probe.tif"),
             lidar.join("display-cog").join("eon8-probe.json"),
+            lidar
+                .join("display-vector")
+                .join("nested")
+                .join("eon8-probe.geojson"),
+            lidar.join("display-vector").join("eon8-probe.tif"),
             lidar.join("assets").join("eon8-probe").join("cog.tif"),
             lidar.join("lidar-library.sqlite"),
             data_dir.join("user.db"),

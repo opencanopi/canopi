@@ -1,28 +1,8 @@
-//! Display derivatives for the upstream WASM raster renderer.
+//! Display derivatives for the upstream WASM raster renderer and published vector GeoJSONs.
 //!
-//! Numeric COGs deliberately keep one uncompressed base level, which the
-//! numeric readers require. The renderer instead needs tiled, compressed files
-//! with overviews, so each displayed entity gets **display derivatives**: a
-//! versioned profile of DEFLATE, 256-pixel blocks and averaged valid-data
-//! overviews, warped to EPSG:3857 on one global lattice by the engine, so the
-//! renderer does no coordinate work (U31). They are regenerable display data
-//! only — never a source member, a head or a result — and every read of
-//! physical values keeps using the exact numeric generation.
-//!
-//! One derivative is produced per display source, in the entity's saved
-//! priority order (top-first):
-//!
-//! - an ordered-collection source occurrence converts its own immutable COG,
-//!   keyed by content digest, so reuse across items and Designs is free;
-//! - a derived item's resolved chunks are read through their exact numeric
-//!   reader in bounded windows, grouped into parts of at most
-//!   `PART_CHUNKS`² occupied chunks. Empty space between distant chunks is never
-//!   allocated.
-//!
-//! Files are written in a staging directory outside the WebView's asset scope
-//! and renamed into `display-cog/` only when complete, so the renderer can never
-//! read a partial derivative. Keys include the generation or content identity
-//! and the profile, so a newer generation never reuses an older URL.
+//! Raster display derivatives are regenerable EPSG:3857 DEFLATE tiled COGs with overviews (U31),
+//! staged outside the asset scope and atomically renamed into `display-cog/`. Vector derived
+//! items serve their canonical WGS84 GeoJSON directly from `display-vector/<sha256>.geojson`.
 
 use super::engine::{DISPLAY_NODATA, RasterGeoref, RasterInput};
 use super::grid::RasterGrid;
@@ -36,9 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Versioned display profile; every derivative key starts with it, and the
-/// startup prune drops derivatives of any other. v2: derivatives are warped
-/// to EPSG:3857 (U31), so every earlier one regenerates once.
+/// Versioned display profile (v2: EPSG:3857 warp, U31); startup prune drops older profiles.
 pub(super) const DISPLAY_PROFILE: &str = "display-cog-3857-v2";
 /// SHA-256 of what places and draws this profile's pixels beyond each CRS
 /// row's own definition (proj4rs, the Web Mercator and WGS84 rows, the
@@ -108,6 +86,7 @@ impl DisplayPlan {
 
 enum Planned {
     Plan(Arc<DisplayPlan>),
+    Vector(String, PathBuf, String),
     Unavailable(Option<String>, String),
 }
 
@@ -249,6 +228,13 @@ fn build_plan(
                 ));
             };
             let manifest = super::analyses::read_derived_manifest(&result.manifest_json)?;
+            if let Some(sha) = manifest.vector_sha256.as_deref() {
+                return Ok(Planned::Vector(
+                    result.id,
+                    library.inner.paths.display_vector_file(sha),
+                    result.bounds_3857,
+                ));
+            }
             let coordinates = {
                 let connection = library.catalogue()?;
                 catalogue::published_chunk_coordinates(
@@ -441,6 +427,17 @@ impl LidarLibrary {
                     LidarDisplayState::Unavailable,
                     Some(message),
                 ));
+            }
+            Planned::Vector(generation_id, path, bounds_3857) => {
+                return Ok(
+                    super::analyses::whole_grid_stage::vector_display_descriptor(
+                        request,
+                        DISPLAY_PROFILE,
+                        generation_id,
+                        &path,
+                        &bounds_3857,
+                    ),
+                );
             }
             Planned::Plan(plan) => plan,
         };
@@ -930,15 +927,21 @@ pub(super) fn prune_display_derivatives(library: &LidarLibrary) -> Result<(), St
             .collect::<Result<HashSet<_>, _>>()
             .map_err(|e| e.to_string())?
     };
-    for entry in std::fs::read_dir(library.inner.paths.display_cog_dir())
+    let referenced_vectors = catalogue::referenced_asset_digests(&*library.catalogue()?)?;
+    let stale_paths = std::fs::read_dir(library.inner.paths.display_cog_dir())
         .into_iter()
         .flatten()
         .flatten()
-    {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if !owned.contains(&name) {
-            let _ = std::fs::remove_file(entry.path());
-        }
+        .filter(|e| !owned.contains(e.file_name().to_string_lossy().as_ref()))
+        .map(|e| e.path())
+        .chain(
+            super::analyses::whole_grid_stage::stale_display_vector_paths(
+                &library.inner.paths.display_vector_dir(),
+                &referenced_vectors,
+            ),
+        );
+    for path in stale_paths {
+        let _ = std::fs::remove_file(path);
     }
     Ok(())
 }
@@ -1149,6 +1152,7 @@ impl LidarLibrary {
         {
             match build_plan(self, kind, entity_id, variant, &cancel)? {
                 Planned::Plan(plan) => self.prepare_display_plan(&plan, &cancel)?,
+                Planned::Vector(..) => {}
                 Planned::Unavailable(_, message) => return Err(message),
             }
         }

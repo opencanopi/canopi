@@ -6,8 +6,6 @@
 //! - Hard ceilings: `<= 64 MiB` encoded JSON and `<= 200,000` features.
 //! - On native targets, durable publication to `assets/<sha256>/features.geojson`.
 
-use serde::Serialize;
-
 use crate::engines::catchments::WatershedPolygon;
 use crate::engines::contours::ContourLine;
 use crate::engines::hydrology::StreamLine;
@@ -21,29 +19,6 @@ pub const MAX_VECTOR_FEATURES: usize = 200_000;
 
 /// Coordinate rounding scale (`1e-7°` ≈ 1.1 cm at equator).
 const COORD_SCALE: f64 = 10_000_000.0;
-
-/// Whitelisted properties allowed on canonicalised Canopi vector features.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(untagged)]
-pub enum VectorFeatureProperties {
-    /// Contour line elevation in metres (`terrain.contours@1`).
-    Contour {
-        /// Contour elevation in metres.
-        elevation_m: f64,
-    },
-    /// Stream network Strahler/Shreve order (`hydrology.streams@1`).
-    Stream {
-        /// Stream order.
-        order: u32,
-    },
-    /// Watershed polygon (`hydrology.watershed@1`).
-    Watershed {
-        /// Outlet identifier.
-        outlet: String,
-        /// Catchment area in square metres.
-        area_m2: f64,
-    },
-}
 
 /// WGS84 bounding box in degrees for source-item bounds validation.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -116,6 +91,62 @@ pub fn canonicalise_contours_geojson(
     )
 }
 
+fn canonicalise_geojson_collection<T>(
+    items: &[T],
+    bytes_per_item_hint: usize,
+    max_features: usize,
+    max_bytes: usize,
+    project_to_wgs84: impl Fn(f64, f64) -> [f64; 2],
+    source_bounds: Option<(Wgs84Bounds, f64)>,
+    mut write_feature: impl FnMut(
+        &mut String,
+        &T,
+        &mut dyn FnMut(&mut String, &[[f64; 2]]) -> Result<(), LibraryFailure>,
+    ) -> Result<(), LibraryFailure>,
+) -> Result<Vec<u8>, LibraryFailure> {
+    if items.len() > max_features {
+        return Err(LibraryFailure::VectorLimitExceeded {
+            reason: format!(
+                "feature count {} exceeds maximum {max_features}",
+                items.len()
+            ),
+        });
+    }
+    let mut json = String::with_capacity(items.len().saturating_mul(bytes_per_item_hint) + 64);
+    json.push_str("{\"type\":\"FeatureCollection\",\"features\":[");
+    let mut write_coords = |out: &mut String, pts: &[[f64; 2]]| -> Result<(), LibraryFailure> {
+        for (pidx, &[x, y]) in pts.iter().enumerate() {
+            if pidx > 0 {
+                out.push(',');
+            }
+            let [lon, lat] = project_to_wgs84(x, y);
+            let [r_lon, r_lat] = canonicalise_wgs84_coord(lon, lat, source_bounds)?;
+            out.push('[');
+            push_fixed_decimal(out, r_lon, 10_000_000, 7, false);
+            out.push(',');
+            push_fixed_decimal(out, r_lat, 10_000_000, 7, false);
+            out.push(']');
+        }
+        Ok(())
+    };
+    for (idx, item) in items.iter().enumerate() {
+        if idx > 0 {
+            json.push(',');
+        }
+        write_feature(&mut json, item, &mut write_coords)?;
+        if json.len() + 2 > max_bytes {
+            return Err(LibraryFailure::VectorLimitExceeded {
+                reason: format!(
+                    "GeoJSON byte size {} exceeds maximum {max_bytes}",
+                    json.len() + 2
+                ),
+            });
+        }
+    }
+    json.push_str("]}");
+    Ok(json.into_bytes())
+}
+
 /// Like [`canonicalise_contours_geojson`] with caller-supplied feature and byte ceilings (for tests).
 pub fn canonicalise_contours_geojson_with_limits(
     lines: &[ContourLine],
@@ -124,56 +155,22 @@ pub fn canonicalise_contours_geojson_with_limits(
     max_features: usize,
     max_bytes: usize,
 ) -> Result<Vec<u8>, LibraryFailure> {
-    if lines.len() > max_features {
-        return Err(LibraryFailure::VectorLimitExceeded {
-            reason: format!(
-                "feature count {} exceeds maximum {max_features}",
-                lines.len()
-            ),
-        });
-    }
-    let mut json = String::with_capacity(lines.len().saturating_mul(128) + 64);
-    json.push_str("{\"type\":\"FeatureCollection\",\"features\":[");
-    for (idx, line) in lines.iter().enumerate() {
-        if idx > 0 {
-            json.push(',');
-        }
-        json.push_str("{\"type\":\"Feature\",\"properties\":{\"elevation_m\":");
-        push_fixed_decimal(&mut json, line.elevation_m, 1_000, 3, true);
-        json.push_str("},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
-        for (pidx, &[x, y]) in line.points.iter().enumerate() {
-            if pidx > 0 {
-                json.push(',');
-            }
-            let [lon, lat] = project_to_wgs84(x, y);
-            let [r_lon, r_lat] = canonicalise_wgs84_coord(lon, lat, source_bounds)?;
-            json.push('[');
-            push_fixed_decimal(&mut json, r_lon, 10_000_000, 7, false);
-            json.push(',');
-            push_fixed_decimal(&mut json, r_lat, 10_000_000, 7, false);
-            json.push(']');
-        }
-        json.push_str("]}}");
-        if json.len() > max_bytes {
-            return Err(LibraryFailure::VectorLimitExceeded {
-                reason: format!(
-                    "GeoJSON byte size {} exceeds maximum {max_bytes}",
-                    json.len()
-                ),
-            });
-        }
-    }
-    json.push_str("]}");
-    let bytes = json.into_bytes();
-    if bytes.len() > max_bytes {
-        return Err(LibraryFailure::VectorLimitExceeded {
-            reason: format!(
-                "GeoJSON byte size {} exceeds maximum {max_bytes}",
-                bytes.len()
-            ),
-        });
-    }
-    Ok(bytes)
+    canonicalise_geojson_collection(
+        lines,
+        128,
+        max_features,
+        max_bytes,
+        project_to_wgs84,
+        source_bounds,
+        |json, line, write_coords| {
+            json.push_str("{\"type\":\"Feature\",\"properties\":{\"elevation_m\":");
+            push_fixed_decimal(json, line.elevation_m, 1_000, 3, true);
+            json.push_str("},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
+            write_coords(json, &line.points)?;
+            json.push_str("]}}");
+            Ok(())
+        },
+    )
 }
 
 /// Projects, rounds, validates, and serialises `streams` into canonicalised WGS84 GeoJSON bytes (`Stream { order }`).
@@ -182,47 +179,22 @@ pub fn canonicalise_streams_geojson(
     project_to_wgs84: impl Fn(f64, f64) -> [f64; 2],
     source_bounds: Option<(Wgs84Bounds, f64)>,
 ) -> Result<Vec<u8>, LibraryFailure> {
-    if streams.len() > MAX_VECTOR_FEATURES {
-        return Err(LibraryFailure::VectorLimitExceeded {
-            reason: format!(
-                "feature count {} exceeds maximum {MAX_VECTOR_FEATURES}",
-                streams.len()
-            ),
-        });
-    }
-    let mut json = String::with_capacity(streams.len().saturating_mul(128) + 64);
-    json.push_str("{\"type\":\"FeatureCollection\",\"features\":[");
-    for (idx, stream) in streams.iter().enumerate() {
-        if idx > 0 {
-            json.push(',');
-        }
-        json.push_str("{\"type\":\"Feature\",\"properties\":{\"order\":");
-        push_u64(&mut json, u64::from(stream.order));
-        json.push_str("},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
-        for (pidx, &[x, y]) in stream.points.iter().enumerate() {
-            if pidx > 0 {
-                json.push(',');
-            }
-            let [lon, lat] = project_to_wgs84(x, y);
-            let [r_lon, r_lat] = canonicalise_wgs84_coord(lon, lat, source_bounds)?;
-            json.push('[');
-            push_fixed_decimal(&mut json, r_lon, 10_000_000, 7, false);
-            json.push(',');
-            push_fixed_decimal(&mut json, r_lat, 10_000_000, 7, false);
-            json.push(']');
-        }
-        json.push_str("]}}");
-        if json.len() + 2 > MAX_VECTOR_GEOJSON_BYTES {
-            return Err(LibraryFailure::VectorLimitExceeded {
-                reason: format!(
-                    "GeoJSON byte size {} exceeds maximum {MAX_VECTOR_GEOJSON_BYTES}",
-                    json.len()
-                ),
-            });
-        }
-    }
-    json.push_str("]}");
-    Ok(json.into_bytes())
+    canonicalise_geojson_collection(
+        streams,
+        128,
+        MAX_VECTOR_FEATURES,
+        MAX_VECTOR_GEOJSON_BYTES,
+        project_to_wgs84,
+        source_bounds,
+        |json, stream, write_coords| {
+            json.push_str("{\"type\":\"Feature\",\"properties\":{\"order\":");
+            push_u64(json, u64::from(stream.order));
+            json.push_str("},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
+            write_coords(json, &stream.points)?;
+            json.push_str("]}}");
+            Ok(())
+        },
+    )
 }
 
 /// Projects, rounds, validates, and serialises `watersheds` into canonicalised WGS84 GeoJSON bytes (`Watershed { outlet, area_m2 }`).
@@ -231,49 +203,24 @@ pub fn canonicalise_watersheds_geojson(
     project_to_wgs84: impl Fn(f64, f64) -> [f64; 2],
     source_bounds: Option<(Wgs84Bounds, f64)>,
 ) -> Result<Vec<u8>, LibraryFailure> {
-    if watersheds.len() > MAX_VECTOR_FEATURES {
-        return Err(LibraryFailure::VectorLimitExceeded {
-            reason: format!(
-                "feature count {} exceeds maximum {MAX_VECTOR_FEATURES}",
-                watersheds.len()
-            ),
-        });
-    }
-    let mut json = String::with_capacity(watersheds.len().saturating_mul(256) + 64);
-    json.push_str("{\"type\":\"FeatureCollection\",\"features\":[");
-    for (idx, ws) in watersheds.iter().enumerate() {
-        if idx > 0 {
-            json.push(',');
-        }
-        json.push_str("{\"type\":\"Feature\",\"properties\":{\"outlet\":");
-        push_json_escaped_str(&mut json, &ws.outlet);
-        json.push_str(",\"area_m2\":");
-        push_fixed_decimal(&mut json, ws.area_m2, 100, 2, true);
-        json.push_str("},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[");
-        for (pidx, &[x, y]) in ws.ring.iter().enumerate() {
-            if pidx > 0 {
-                json.push(',');
-            }
-            let [lon, lat] = project_to_wgs84(x, y);
-            let [r_lon, r_lat] = canonicalise_wgs84_coord(lon, lat, source_bounds)?;
-            json.push('[');
-            push_fixed_decimal(&mut json, r_lon, 10_000_000, 7, false);
-            json.push(',');
-            push_fixed_decimal(&mut json, r_lat, 10_000_000, 7, false);
-            json.push(']');
-        }
-        json.push_str("]]}}");
-        if json.len() + 2 > MAX_VECTOR_GEOJSON_BYTES {
-            return Err(LibraryFailure::VectorLimitExceeded {
-                reason: format!(
-                    "GeoJSON byte size {} exceeds maximum {MAX_VECTOR_GEOJSON_BYTES}",
-                    json.len()
-                ),
-            });
-        }
-    }
-    json.push_str("]}");
-    Ok(json.into_bytes())
+    canonicalise_geojson_collection(
+        watersheds,
+        256,
+        MAX_VECTOR_FEATURES,
+        MAX_VECTOR_GEOJSON_BYTES,
+        project_to_wgs84,
+        source_bounds,
+        |json, ws, write_coords| {
+            json.push_str("{\"type\":\"Feature\",\"properties\":{\"outlet\":");
+            push_json_escaped_str(json, &ws.outlet);
+            json.push_str(",\"area_m2\":");
+            push_fixed_decimal(json, ws.area_m2, 100, 2, true);
+            json.push_str("},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[");
+            write_coords(json, &ws.ring)?;
+            json.push_str("]]}}");
+            Ok(())
+        },
+    )
 }
 
 fn push_json_escaped_str(out: &mut String, s: &str) {

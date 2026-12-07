@@ -4,7 +4,7 @@ use super::*;
 /// Main valley along col 7 sloping south (z decreases with row), plus a side valley
 /// from the west joining col 7 at row 7, producing two Strahler order-1 branches merging
 /// into a Strahler order-2 mainstem.
-fn synthetic_confluence_dem() -> (Vec<f32>, HydrologyGridMeta) {
+fn synthetic_confluence_dem() -> (Vec<f32>, GridMeta) {
     let (w, h) = (15, 15);
     let mut dem = vec![0.0_f32; w * h];
     for r in 0..h {
@@ -23,7 +23,7 @@ fn synthetic_confluence_dem() -> (Vec<f32>, HydrologyGridMeta) {
             dem[r * w + c] = z;
         }
     }
-    let meta = HydrologyGridMeta {
+    let meta = GridMeta {
         width: w,
         height: h,
         origin_x: 0.0,
@@ -80,7 +80,7 @@ fn ponding_depth_detects_known_depression_and_skips_flow_steps() {
     let (w, h) = (9, 9);
     let mut dem = vec![10.0_f32; w * h];
     dem[4 * w + 4] = 6.5; // 3.5 m deep sink in the centre
-    let meta = HydrologyGridMeta {
+    let meta = GridMeta {
         width: w,
         height: h,
         origin_x: 0.0,
@@ -157,7 +157,7 @@ fn breach_without_fill_maps_explicit_nodata_to_nan_before_wetness_index() {
         }
     }
     dem[0] = -9999.0;
-    let meta = HydrologyGridMeta {
+    let meta = GridMeta {
         width: w,
         height: h,
         origin_x: 0.0,
@@ -201,7 +201,7 @@ fn breach_without_fill_maps_explicit_nodata_to_nan_before_wetness_index() {
 fn flat_plain_with_fix_flats_does_not_report_false_ponding_depth() {
     let (w, h) = (11, 11);
     let dem = vec![20.0_f32; w * h];
-    let meta = HydrologyGridMeta {
+    let meta = GridMeta {
         width: w,
         height: h,
         origin_x: 0.0,
