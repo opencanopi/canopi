@@ -10,3 +10,5 @@ mod hydrology_conditioning;
 mod hydrology_streams;
 pub mod terrain;
 pub mod whole_grid;
+
+pub use whole_grid::GridMeta;

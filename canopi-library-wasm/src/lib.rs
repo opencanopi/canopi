@@ -1,8 +1,10 @@
-//! Data library WASM module (`canopi-library-wasm`; ADR 0023, N5, `2.1-M151`).
+//! Data library WASM module (`canopi-library-wasm`; ADR 0023, ADR 0030, N5, `2.1-M151`).
 //!
-//! Exports the portable `canopi-library` leaves and windowed terrain engines
+//! Exports the portable `canopi-library` leaves, windowed terrain engines
 //! (`slope_window`, `aspect_window`, `frost_pockets_window`, `allocate_unique_name`,
-//! `advise_supported_crs`) behind `wasm-bindgen`.
+//! `advise_supported_crs`), and bounded whole-grid terrain/hydrology engines
+//! (`contours_whole_grid`, `water_flow_whole_grid`, `catchments_whole_grid`)
+//! behind `wasm-bindgen`.
 
 #![deny(missing_docs)]
 
@@ -78,8 +80,9 @@ pub fn advise_supported_crs(extent_json: &str) -> String {
 /// Extract canonicalised WGS84 GeoJSON contours from a bounded DEM grid (`terrain.contours@1`).
 ///
 /// `options` is an 11-element slice `[origin_x, origin_y, cell_x, cell_y, nodata_or_nan,
-/// crs_epsg, interval_m, base_m, smooth, tolerance_deg, max_web_cells]`. Refuses grids
-/// exceeding `max_web_cells` (`over_web_limit{limit}`, ADR 0030) with zero silent downsampling.
+/// crs_epsg, interval_m, base_m, smooth, tolerance_deg, max_web_cells]`, optionally followed by
+/// 4 WGS84 bounds `[west, south, east, north]` for affine projection of projected-metre grids.
+/// Refuses grids exceeding `max_web_cells` (`over_web_limit{limit}`, ADR 0030) with zero silent downsampling.
 #[wasm_bindgen]
 pub fn contours_whole_grid(
     elevations: &[f32],
@@ -87,19 +90,17 @@ pub fn contours_whole_grid(
     height: usize,
     options: &[f64],
 ) -> Result<String, String> {
-    if options.len() != 11 {
+    if options.len() != 11 && options.len() != 15 {
         return Err(format!(
-            "invalid contour options length: expected 11, got {}",
+            "invalid contour options length: expected 11 or 15, got {}",
             options.len()
         ));
     }
-    let nodata = if options[4].is_finite() {
-        Some(options[4] as f32)
-    } else {
-        None
-    };
+    let meta = parse_grid_meta(width, height, options);
     let crs_epsg = options[5] as u32;
     let max_web_cells = options[10].max(0.0) as u64;
+    let wgs84_bounds =
+        (options.len() == 15).then(|| [options[11], options[12], options[13], options[14]]);
     canopi_library::engines::whole_grid::admit_whole_grid(
         width,
         height,
@@ -108,15 +109,7 @@ pub fn contours_whole_grid(
     .map_err(|e| e.to_string())?;
     let lines = canopi_library::engines::contours::generate_contours(
         elevations,
-        canopi_library::engines::contours::ContourGridMeta {
-            width,
-            height,
-            origin_x: options[0],
-            origin_y: options[1],
-            cell_x_m: options[2],
-            cell_y_m: options[3],
-            nodata,
-        },
+        meta,
         canopi_library::engines::contours::ContourParams {
             interval_m: options[6],
             base_m: options[7],
@@ -127,25 +120,23 @@ pub fn contours_whole_grid(
     )
     .map_err(|e| e.to_string())?
     .unwrap_or_default();
-    let project: fn(f64, f64) -> [f64; 2] = match crs_epsg {
-        3857 => canopi_library::crs::web_mercator_to_lonlat,
-        4326 => |x, y| [x, y],
-        other => {
-            return Err(format!(
-                "unsupported WASM contour CRS EPSG:{other} (expected 3857 or 4326)"
-            ));
-        }
-    };
+    let project = project_fn_for_grid(crs_epsg, meta, wgs84_bounds)?;
     let bytes =
         canopi_library::vector_geojson::canonicalise_contours_geojson(&lines, project, None)
             .map_err(|e| e.to_string())?;
     String::from_utf8(bytes).map_err(|e| e.to_string())
 }
 
-/// Run bounded whole-grid Water Flow (`canopi-5ys2.1.1`) and return canonicalised WGS84 streams GeoJSON.
+/// Run bounded whole-grid Water Flow (`canopi-5ys2.1.1`).
 ///
 /// `options` is a 10-element slice `[origin_x, origin_y, cell_x, cell_y, nodata_or_nan,
-/// crs_epsg, conditioning_mode (0=breach, 1=fill), max_dist, stream_area_m2, max_web_cells]`.
+/// crs_epsg, conditioning_mode (0=breach, 1=fill), max_dist, stream_area_m2, max_web_cells]`,
+/// optionally extended with:
+/// - `options[10]`: output bitmask (`1=upslope_area_m2`, `2=streams`, `4=wetness_index`, `8=ponding_depth_m`),
+///   returning a JSON object with the selected outputs (`streams_geojson` and raster float arrays);
+/// - `options[11..15]`: optional WGS84 bounds `[west, south, east, north]` for projected-metre grids.
+///
+/// When `options.len() == 10`, returns canonicalised WGS84 streams GeoJSON directly.
 /// Refuses grids exceeding `max_web_cells` (`over_web_limit{limit}`, ADR 0030) with zero silent downsampling.
 #[wasm_bindgen]
 pub fn water_flow_whole_grid(
@@ -154,42 +145,35 @@ pub fn water_flow_whole_grid(
     height: usize,
     options: &[f64],
 ) -> Result<String, String> {
-    if options.len() != 10 {
+    if options.len() != 10 && options.len() != 11 && options.len() != 15 {
         return Err(format!(
-            "invalid water_flow options length: expected 10, got {}",
+            "invalid water_flow options length: expected 10, 11, or 15, got {}",
             options.len()
         ));
     }
-    let nodata = if options[4].is_finite() {
-        Some(options[4] as f32)
-    } else {
-        None
-    };
+    let meta = parse_grid_meta(width, height, options);
     let crs_epsg = options[5] as u32;
-    let conditioning = if options[6] as u32 == 1 {
-        canopi_library::engines::hydrology::ConditioningMethod::FillDepressions { fix_flats: true }
-    } else {
-        canopi_library::engines::hydrology::ConditioningMethod::BreachLeastCost {
-            max_dist: options[7].max(0.0) as usize,
-            fill_deps: true,
-        }
-    };
+    let conditioning = parse_conditioning(options[6], options[7]);
     let max_web_cells = options[9].max(0.0) as u64;
+    let output_mask = (options.len() >= 11).then(|| options[10].max(0.0) as u32);
+    let wgs84_bounds =
+        (options.len() == 15).then(|| [options[11], options[12], options[13], options[14]]);
+    let outputs = match output_mask {
+        Some(mask) => canopi_library::engines::hydrology::WaterFlowOutputs {
+            upslope_area: (mask & 1) != 0,
+            streams: (mask & 2) != 0,
+            wetness_index: (mask & 4) != 0,
+            ponding_depth: (mask & 8) != 0,
+        },
+        None => canopi_library::engines::hydrology::WaterFlowOutputs::default(),
+    };
     let result = canopi_library::engines::hydrology::run_water_flow(
         elevations,
-        canopi_library::engines::hydrology::HydrologyGridMeta {
-            width,
-            height,
-            origin_x: options[0],
-            origin_y: options[1],
-            cell_x_m: options[2],
-            cell_y_m: options[3],
-            nodata,
-        },
+        meta,
         canopi_library::engines::hydrology::WaterFlowParams {
             conditioning,
             stream_area_m2: options[8],
-            outputs: canopi_library::engines::hydrology::WaterFlowOutputs::default(),
+            outputs,
         },
         canopi_library::engines::whole_grid::WholeGridBudget::web(max_web_cells),
         || false,
@@ -202,18 +186,35 @@ pub fn water_flow_whole_grid(
         wetness_index: None,
         ponding_depth_m: None,
     });
-    let project = project_fn_for_epsg(crs_epsg)?;
-    let streams = result.streams.unwrap_or_default();
-    let bytes =
-        canopi_library::vector_geojson::canonicalise_streams_geojson(&streams, project, None)
+    let project = project_fn_for_grid(crs_epsg, meta, wgs84_bounds)?;
+    let streams_geojson = match result.streams.as_deref() {
+        Some(streams) => {
+            let bytes = canopi_library::vector_geojson::canonicalise_streams_geojson(
+                streams, project, None,
+            )
             .map_err(|e| e.to_string())?;
-    String::from_utf8(bytes).map_err(|e| e.to_string())
+            Some(String::from_utf8(bytes).map_err(|e| e.to_string())?)
+        }
+        None => None,
+    };
+    if output_mask.is_none() {
+        return Ok(streams_geojson
+            .unwrap_or_else(|| "{\"type\":\"FeatureCollection\",\"features\":[]}".to_string()));
+    }
+    let payload = serde_json::json!({
+        "streams_geojson": streams_geojson,
+        "upslope_area_m2": result.upslope_area_m2,
+        "wetness_index": result.wetness_index,
+        "ponding_depth_m": result.ponding_depth_m,
+    });
+    serde_json::to_string(&payload).map_err(|e| e.to_string())
 }
 
 /// Run bounded whole-grid Catchments (`canopi-5ys2.1.2`) and return canonicalised WGS84 watershed polygons GeoJSON.
 ///
 /// `options` is a 10-element slice `[origin_x, origin_y, cell_x, cell_y, nodata_or_nan,
-/// crs_epsg, conditioning_mode (0=breach, 1=fill), max_dist, snap_m, max_web_cells]`.
+/// crs_epsg, conditioning_mode (0=breach, 1=fill), max_dist, snap_m, max_web_cells]`, optionally
+/// followed by 4 WGS84 bounds `[west, south, east, north]` for affine projection of projected-metre grids.
 /// `outlets_xy` is a flat `[x0, y0, x1, y1, ...]` slice of `1..=16` outlet coordinates in grid CRS.
 #[wasm_bindgen]
 pub fn catchments_whole_grid(
@@ -223,9 +224,9 @@ pub fn catchments_whole_grid(
     options: &[f64],
     outlets_xy: &[f64],
 ) -> Result<String, String> {
-    if options.len() != 10 {
+    if options.len() != 10 && options.len() != 14 {
         return Err(format!(
-            "invalid catchments options length: expected 10, got {}",
+            "invalid catchments options length: expected 10 or 14, got {}",
             options.len()
         ));
     }
@@ -235,21 +236,12 @@ pub fn catchments_whole_grid(
             outlets_xy.len()
         ));
     }
-    let nodata = if options[4].is_finite() {
-        Some(options[4] as f32)
-    } else {
-        None
-    };
+    let meta = parse_grid_meta(width, height, options);
     let crs_epsg = options[5] as u32;
-    let conditioning = if options[6] as u32 == 1 {
-        canopi_library::engines::hydrology::ConditioningMethod::FillDepressions { fix_flats: true }
-    } else {
-        canopi_library::engines::hydrology::ConditioningMethod::BreachLeastCost {
-            max_dist: options[7].max(0.0) as usize,
-            fill_deps: true,
-        }
-    };
+    let conditioning = parse_conditioning(options[6], options[7]);
     let max_web_cells = options[9].max(0.0) as u64;
+    let wgs84_bounds =
+        (options.len() == 14).then(|| [options[10], options[11], options[12], options[13]]);
     let outlets: Vec<canopi_library::engines::catchments::PourPoint> = outlets_xy
         .chunks_exact(2)
         .enumerate()
@@ -261,15 +253,7 @@ pub fn catchments_whole_grid(
         .collect();
     let result = canopi_library::engines::catchments::run_catchments(
         elevations,
-        canopi_library::engines::hydrology::HydrologyGridMeta {
-            width,
-            height,
-            origin_x: options[0],
-            origin_y: options[1],
-            cell_x_m: options[2],
-            cell_y_m: options[3],
-            nodata,
-        },
+        meta,
         canopi_library::engines::catchments::CatchmentsParams {
             conditioning,
             snap_m: options[8],
@@ -279,7 +263,7 @@ pub fn catchments_whole_grid(
         || false,
     )
     .map_err(|e| e.to_string())?;
-    let project = project_fn_for_epsg(crs_epsg)?;
+    let project = project_fn_for_grid(crs_epsg, meta, wgs84_bounds)?;
     let watersheds = result.map(|r| r.watersheds).unwrap_or_default();
     let bytes =
         canopi_library::vector_geojson::canonicalise_watersheds_geojson(&watersheds, project, None)
@@ -287,15 +271,61 @@ pub fn catchments_whole_grid(
     String::from_utf8(bytes).map_err(|e| e.to_string())
 }
 
-type ProjectFn = fn(f64, f64) -> [f64; 2];
+fn parse_grid_meta(
+    width: usize,
+    height: usize,
+    options: &[f64],
+) -> canopi_library::engines::GridMeta {
+    let nodata = options[4].is_finite().then_some(options[4] as f32);
+    canopi_library::engines::GridMeta {
+        width,
+        height,
+        origin_x: options[0],
+        origin_y: options[1],
+        cell_x_m: options[2],
+        cell_y_m: options[3],
+        nodata,
+    }
+}
 
-fn project_fn_for_epsg(crs_epsg: u32) -> Result<ProjectFn, String> {
+fn parse_conditioning(
+    mode: f64,
+    max_dist: f64,
+) -> canopi_library::engines::hydrology::ConditioningMethod {
+    if mode as u32 == 1 {
+        canopi_library::engines::hydrology::ConditioningMethod::FillDepressions { fix_flats: true }
+    } else {
+        canopi_library::engines::hydrology::ConditioningMethod::BreachLeastCost {
+            max_dist: max_dist.max(0.0) as usize,
+            fill_deps: true,
+        }
+    }
+}
+
+fn project_fn_for_grid(
+    crs_epsg: u32,
+    meta: canopi_library::engines::GridMeta,
+    wgs84_bounds: Option<[f64; 4]>,
+) -> Result<Box<dyn Fn(f64, f64) -> [f64; 2]>, String> {
     match crs_epsg {
-        3857 => Ok(canopi_library::crs::web_mercator_to_lonlat),
-        4326 => Ok(|x, y| [x, y]),
-        other => Err(format!(
-            "unsupported WASM CRS EPSG:{other} (expected 3857 or 4326)"
-        )),
+        3857 => Ok(Box::new(canopi_library::crs::web_mercator_to_lonlat)),
+        4326 => Ok(Box::new(|x, y| [x, y])),
+        other => {
+            let Some([west, south, east, north]) = wgs84_bounds else {
+                return Err(format!(
+                    "unsupported WASM CRS EPSG:{other} (expected 3857, 4326, or projected grid with WGS84 bounds)"
+                ));
+            };
+            let span_x = (meta.width.saturating_sub(1).max(1) as f64) * meta.cell_x_m;
+            let span_y = (meta.height.saturating_sub(1).max(1) as f64) * meta.cell_y_m;
+            let origin_x = meta.origin_x;
+            let origin_y = meta.origin_y;
+            Ok(Box::new(move |x, y| {
+                let u = (x - origin_x) / span_x;
+                let v = (origin_y - y) / span_y;
+                [west + u * (east - west), north - v * (north - south)]
+            }))
+        }
     }
 }
 
@@ -467,5 +497,40 @@ mod tests {
         )
         .expect_err("over web limit refused");
         assert!(err.contains("over_web_limit{limit=50}"));
+
+        // Extended options: output_mask = 1|2|4|8 + projected-metre EPSG:2154 with WGS84 bounds.
+        let bundle_json = water_flow_whole_grid(
+            &dem,
+            w,
+            h,
+            &[
+                600_000.0,
+                6_700_000.0,
+                10.0,
+                10.0,
+                f64::NAN,
+                2154.0,
+                1.0,
+                20.0,
+                200.0,
+                1000.0,
+                15.0,
+                1.5,
+                47.3,
+                1.6,
+                47.4,
+            ],
+        )
+        .expect("water_flow bundle with projected-metre CRS");
+        let bundle: serde_json::Value = serde_json::from_str(&bundle_json).expect("valid json");
+        assert!(
+            bundle["streams_geojson"]
+                .as_str()
+                .unwrap()
+                .contains("\"FeatureCollection\"")
+        );
+        assert_eq!(bundle["upslope_area_m2"].as_array().unwrap().len(), w * h);
+        assert_eq!(bundle["wetness_index"].as_array().unwrap().len(), w * h);
+        assert_eq!(bundle["ponding_depth_m"].as_array().unwrap().len(), w * h);
     }
 }

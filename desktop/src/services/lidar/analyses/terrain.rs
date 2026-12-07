@@ -273,7 +273,7 @@ impl AnalysisExecutor for ContoursExecutor {
         let stop_flag = context.cancel;
         let Some(lines) = canopi_library::engines::contours::generate_contours(
             &dem.elevations,
-            canopi_library::engines::contours::ContourGridMeta {
+            canopi_library::engines::GridMeta {
                 width: dem.width,
                 height: dem.height,
                 origin_x: dem.origin_x,
@@ -348,7 +348,7 @@ impl AnalysisExecutor for WaterFlowExecutor {
         let stop_flag = context.cancel;
         let Some(res) = canopi_library::engines::hydrology::run_water_flow(
             &dem.elevations,
-            canopi_library::engines::hydrology::HydrologyGridMeta {
+            canopi_library::engines::GridMeta {
                 width: dem.width,
                 height: dem.height,
                 origin_x: dem.origin_x,
@@ -474,7 +474,7 @@ impl AnalysisExecutor for CatchmentExecutor {
         let stop_flag = context.cancel;
         let Some(res) = canopi_library::engines::catchments::run_catchments(
             &dem.elevations,
-            canopi_library::engines::hydrology::HydrologyGridMeta {
+            canopi_library::engines::GridMeta {
                 width: dem.width,
                 height: dem.height,
                 origin_x: dem.origin_x,

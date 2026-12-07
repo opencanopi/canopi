@@ -17,7 +17,7 @@ fn parity_v_valley_dem() -> (Vec<f32>, usize, usize, f64, f64, f64) {
 #[test]
 fn desktop_rust_and_web_wasm_contours_parity() {
     let (dem, w, h, ox, oy, cell) = parity_v_valley_dem();
-    let meta = canopi_library::engines::contours::ContourGridMeta {
+    let meta = canopi_library::engines::GridMeta {
         width: w,
         height: h,
         origin_x: ox,
@@ -66,7 +66,7 @@ fn desktop_rust_and_web_wasm_contours_parity() {
 #[test]
 fn desktop_rust_and_web_wasm_streams_parity() {
     let (dem, w, h, ox, oy, cell) = parity_v_valley_dem();
-    let meta = canopi_library::engines::hydrology::HydrologyGridMeta {
+    let meta = canopi_library::engines::GridMeta {
         width: w,
         height: h,
         origin_x: ox,
@@ -122,7 +122,7 @@ fn desktop_rust_and_web_wasm_streams_parity() {
 fn desktop_rust_and_web_wasm_catchments_parity() {
     let (dem, w, h, ox, oy, cell) = parity_v_valley_dem();
     let (outlet_x, outlet_y) = (ox + 50.0, oy - 90.0);
-    let meta = canopi_library::engines::hydrology::HydrologyGridMeta {
+    let meta = canopi_library::engines::GridMeta {
         width: w,
         height: h,
         origin_x: ox,

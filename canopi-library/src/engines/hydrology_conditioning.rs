@@ -5,7 +5,7 @@
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
-use crate::engines::hydrology::{D8_OFFSETS, HydrologyGridMeta, validate_dem};
+use crate::engines::hydrology::{D8_OFFSETS, GridMeta, validate_dem};
 use crate::error::LibraryFailure;
 
 #[derive(Debug, Clone, Copy)]
@@ -41,7 +41,7 @@ impl PartialOrd for HeapCell {
 /// Priority-flood depression filling (`fill_depressions`, Barnes et al. 2014 / Whitebox).
 pub fn fill_depressions(
     dem: &[f32],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     fix_flats: bool,
     mut is_cancelled: impl FnMut() -> bool,
 ) -> Result<Option<Vec<f32>>, LibraryFailure> {
@@ -119,7 +119,7 @@ pub fn fill_depressions(
 /// Least-cost depression breaching (`breach_depressions_least_cost`, Whitebox).
 pub fn breach_depressions_least_cost(
     dem: &[f32],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     max_dist: usize,
     fill_deps: bool,
     mut is_cancelled: impl FnMut() -> bool,
@@ -163,13 +163,7 @@ pub fn breach_depressions_least_cost(
     }
 }
 
-fn breach_single_pit(
-    dem: &mut [f32],
-    meta: HydrologyGridMeta,
-    pit_r: usize,
-    pit_c: usize,
-    max_dist: usize,
-) {
+fn breach_single_pit(dem: &mut [f32], meta: GridMeta, pit_r: usize, pit_c: usize, max_dist: usize) {
     let w = meta.width;
     let h = meta.height;
     let pit_idx = pit_r * w + pit_c;

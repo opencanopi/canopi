@@ -5,8 +5,8 @@
 //! native Rust and `wasm32-unknown-unknown`.
 
 use crate::engines::hydrology::{
-    ConditioningMethod, D8_NODATA, HydrologyGridMeta, breach_depressions_least_cost,
-    d8_code_to_offset, d8_flow_accum, d8_pointer, fill_depressions,
+    ConditioningMethod, D8_NODATA, GridMeta, breach_depressions_least_cost, d8_code_to_offset,
+    d8_flow_accum, d8_pointer, fill_depressions,
 };
 use crate::engines::whole_grid::{WholeGridBudget, admit_whole_grid};
 use crate::error::LibraryFailure;
@@ -71,7 +71,7 @@ pub struct CatchmentsResult {
 pub fn snap_pour_points(
     outlets: &[PourPoint],
     ca_m2: &[f32],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     snap_m: f64,
 ) -> Vec<Option<(usize, usize)>> {
     let w = meta.width;
@@ -135,7 +135,7 @@ pub fn snap_pour_points(
 pub fn watershed(
     pointer: &[i16],
     snapped: &[Option<(usize, usize)>],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     mut is_cancelled: impl FnMut() -> bool,
 ) -> Result<Option<Vec<u16>>, LibraryFailure> {
     let w = meta.width;
@@ -201,7 +201,7 @@ pub fn watershed(
 pub fn raster_to_vector_polygons(
     labels: &[u16],
     outlets: &[PourPoint],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     mut is_cancelled: impl FnMut() -> bool,
 ) -> Result<Option<Vec<WatershedPolygon>>, LibraryFailure> {
     let w = meta.width;
@@ -255,7 +255,7 @@ pub fn raster_to_vector_polygons(
 
 type CornerEdge = ((usize, usize), (usize, usize));
 
-fn trace_largest_ring(edges: &[CornerEdge], meta: HydrologyGridMeta) -> Option<Vec<[f64; 2]>> {
+fn trace_largest_ring(edges: &[CornerEdge], meta: GridMeta) -> Option<Vec<[f64; 2]>> {
     let mut sorted: Vec<CornerEdge> = edges.to_vec();
     sorted.sort_unstable();
     let mut used = vec![false; sorted.len()];
@@ -300,7 +300,7 @@ fn trace_largest_ring(edges: &[CornerEdge], meta: HydrologyGridMeta) -> Option<V
     best
 }
 
-fn corner_to_xy((r, c): (usize, usize), meta: HydrologyGridMeta) -> [f64; 2] {
+fn corner_to_xy((r, c): (usize, usize), meta: GridMeta) -> [f64; 2] {
     [
         meta.origin_x + (c as f64 - 0.5) * meta.cell_x_m,
         meta.origin_y - (r as f64 - 0.5) * meta.cell_y_m,
@@ -311,7 +311,7 @@ fn corner_to_xy((r, c): (usize, usize), meta: HydrologyGridMeta) -> [f64; 2] {
 /// outlets and `WholeGridBudget`, and recording executed tool IDs for provenance.
 pub fn run_catchments(
     dem: &[f32],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     params: CatchmentsParams,
     budget: WholeGridBudget,
     mut is_cancelled: impl FnMut() -> bool,
@@ -391,7 +391,7 @@ mod tests {
                 dem[r * w + c] = 50.0 - r as f32 * 2.0 + dist * 3.0;
             }
         }
-        let meta = HydrologyGridMeta {
+        let meta = GridMeta {
             width: w,
             height: h,
             origin_x: 0.0,
@@ -455,7 +455,7 @@ mod tests {
 
     #[test]
     fn catchments_refuses_empty_or_too_many_outlets_and_over_web_limit() {
-        let meta = HydrologyGridMeta {
+        let meta = GridMeta {
             width: 5,
             height: 5,
             origin_x: 0.0,

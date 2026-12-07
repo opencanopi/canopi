@@ -19,7 +19,8 @@
         "enable": true,
         "scope": [
           "$APPDATA/image-cache/**",
-          "$APPDATA/lidar/display-cog/*.tif"
+          "$APPDATA/lidar/display-cog/*.tif",
+          "$APPDATA/lidar/display-vector/*.geojson"
         ]
       },
       "csp": {

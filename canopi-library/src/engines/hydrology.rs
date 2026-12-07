@@ -32,47 +32,7 @@ pub const D8_OFFSETS: [(isize, isize, i16); 8] = [
     (-1, 0, 128),
 ];
 
-/// Grid metadata for whole-grid hydrology and catchment analyses.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct HydrologyGridMeta {
-    /// Grid width in cells.
-    pub width: usize,
-    /// Grid height in cells.
-    pub height: usize,
-    /// Top-left cell-centre X coordinate in grid CRS.
-    pub origin_x: f64,
-    /// Top-left cell-centre Y coordinate in grid CRS.
-    pub origin_y: f64,
-    /// Positive cell width in metres (or grid units).
-    pub cell_x_m: f64,
-    /// Positive cell height in metres (or grid units).
-    pub cell_y_m: f64,
-    /// Optional explicit NoData sentinel value (in addition to non-finite values).
-    pub nodata: Option<f32>,
-}
-
-impl HydrologyGridMeta {
-    /// Returns true if `value` is valid (finite and not equal to `self.nodata`).
-    #[must_use]
-    pub fn is_valid(self, value: f32) -> bool {
-        if !value.is_finite() {
-            return false;
-        }
-        match self.nodata {
-            Some(nd) if nd.is_finite() => (value - nd).abs() > f32::EPSILON,
-            _ => true,
-        }
-    }
-
-    /// Converts `(row, col)` cell centre to grid CRS `[x, y]`.
-    #[must_use]
-    pub fn cell_to_xy(self, row: usize, col: usize) -> [f64; 2] {
-        [
-            self.origin_x + col as f64 * self.cell_x_m,
-            self.origin_y - row as f64 * self.cell_y_m,
-        ]
-    }
-}
+pub use crate::engines::GridMeta;
 
 /// DEM depression conditioning method.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -185,7 +145,7 @@ pub fn d8_code_to_offset(code: i16) -> Option<(isize, isize)> {
     }
 }
 
-pub(crate) fn validate_dem(dem: &[f32], meta: HydrologyGridMeta) -> Result<(), LibraryFailure> {
+pub(crate) fn validate_dem(dem: &[f32], meta: GridMeta) -> Result<(), LibraryFailure> {
     let expected = meta.width.saturating_mul(meta.height);
     if dem.len() != expected {
         return Err(LibraryFailure::Io {
@@ -208,7 +168,7 @@ pub(crate) fn validate_dem(dem: &[f32], meta: HydrologyGridMeta) -> Result<(), L
 /// Computes D8 flow direction pointer (`d8_pointer`, Int16, `D8_NODATA = -32768`, `0..=128`).
 pub fn d8_pointer(
     conditioned: &[f32],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     mut is_cancelled: impl FnMut() -> bool,
 ) -> Result<Option<Vec<i16>>, LibraryFailure> {
     validate_dem(conditioned, meta)?;
@@ -269,7 +229,7 @@ pub type FlowAccumPair = (Vec<f32>, Vec<f32>);
 /// Computes D8 flow accumulation (`d8_flow_accum`): returns `(ca_m2, sca)`.
 pub fn d8_flow_accum(
     pointer: &[i16],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     mut is_cancelled: impl FnMut() -> bool,
 ) -> Result<Option<FlowAccumPair>, LibraryFailure> {
     let n = meta.width.saturating_mul(meta.height);
@@ -356,7 +316,7 @@ pub fn d8_flow_accum(
 pub fn wetness_index(
     sca: &[f32],
     conditioned: &[f32],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     mut is_cancelled: impl FnMut() -> bool,
 ) -> Result<Option<Vec<f32>>, LibraryFailure> {
     if is_cancelled() {
@@ -390,7 +350,7 @@ pub fn wetness_index(
 pub fn depth_in_sink(
     raw: &[f32],
     filled: &[f32],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     mut is_cancelled: impl FnMut() -> bool,
 ) -> Result<Option<Vec<f32>>, LibraryFailure> {
     let mut depth = vec![f32::NAN; raw.len()];
@@ -410,7 +370,7 @@ pub fn depth_in_sink(
 
 fn condition_dem(
     dem: &[f32],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     method: ConditioningMethod,
     executed_tools: &mut Vec<&'static str>,
     is_cancelled: &mut impl FnMut() -> bool,
@@ -434,7 +394,7 @@ fn condition_dem(
 /// the steps required by `params.outputs` and recording executed tool IDs for provenance.
 pub fn run_water_flow(
     dem: &[f32],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     params: WaterFlowParams,
     budget: WholeGridBudget,
     mut is_cancelled: impl FnMut() -> bool,

@@ -118,3 +118,74 @@ pub(super) fn wg_conditioning(
         }
     }
 }
+
+/// Builds a [`canopi_types::lidar::LidarDisplayDescriptor`] for a published vector derived item.
+pub(crate) fn vector_display_descriptor(
+    request: &canopi_types::lidar::LidarDisplayRequest,
+    profile: &str,
+    generation_id: String,
+    path: &Path,
+    bounds_3857_json: &str,
+) -> canopi_types::lidar::LidarDisplayDescriptor {
+    use canopi_types::lidar::{LidarDisplayAsset, LidarDisplayDescriptor, LidarDisplayState};
+    let (state, message, assets) = if !path.is_file() {
+        (
+            LidarDisplayState::Unavailable,
+            Some("vector display file is missing".to_string()),
+            Vec::new(),
+        )
+    } else if request
+        .expected_generation_id
+        .as_deref()
+        .is_some_and(|expected| expected != generation_id)
+    {
+        (
+            LidarDisplayState::Stale,
+            Some("the item changed since it was requested".to_string()),
+            Vec::new(),
+        )
+    } else {
+        let bounds = serde_json::from_str::<[f64; 4]>(bounds_3857_json).unwrap_or([0.0; 4]);
+        (
+            LidarDisplayState::Ready,
+            None,
+            vec![LidarDisplayAsset {
+                path: path.display().to_string(),
+                bounds,
+            }],
+        )
+    };
+    let count = u32::try_from(assets.len()).unwrap_or(0);
+    LidarDisplayDescriptor {
+        kind: request.kind,
+        entity_id: request.entity_id.clone(),
+        generation_id: Some(generation_id),
+        profile: profile.to_string(),
+        relief: request.relief,
+        state,
+        message,
+        assets,
+        prepared_assets: count,
+        total_assets: count,
+    }
+}
+
+/// Returns unreferenced `display-vector/` entries to prune at startup.
+pub(crate) fn stale_display_vector_paths(
+    display_vector_dir: &Path,
+    referenced_digests: &std::collections::HashSet<String>,
+) -> Vec<std::path::PathBuf> {
+    std::fs::read_dir(display_vector_dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .strip_suffix(".geojson")
+                .is_none_or(|digest| !referenced_digests.contains(digest))
+        })
+        .map(|entry| entry.path())
+        .collect()
+}

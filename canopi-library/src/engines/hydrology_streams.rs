@@ -5,7 +5,7 @@
 
 use std::collections::VecDeque;
 
-use crate::engines::hydrology::{HydrologyGridMeta, StreamLine, d8_code_to_offset};
+use crate::engines::hydrology::{GridMeta, StreamLine, d8_code_to_offset};
 use crate::error::LibraryFailure;
 
 /// Extracts stream cells where upslope contributing area `>= stream_area_m2` (`extract_streams`).
@@ -22,7 +22,7 @@ pub fn extract_streams(ca_m2: &[f32], stream_area_m2: f64) -> Vec<bool> {
 pub fn strahler_stream_order(
     pointer: &[i16],
     is_stream: &[bool],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     mut is_cancelled: impl FnMut() -> bool,
 ) -> Result<Option<Vec<u32>>, LibraryFailure> {
     let n = meta.width.saturating_mul(meta.height);
@@ -99,7 +99,7 @@ pub fn strahler_stream_order(
 pub fn raster_streams_to_vector(
     pointer: &[i16],
     order: &[u32],
-    meta: HydrologyGridMeta,
+    meta: GridMeta,
     mut is_cancelled: impl FnMut() -> bool,
 ) -> Result<Option<Vec<StreamLine>>, LibraryFailure> {
     let n = meta.width.saturating_mul(meta.height);

@@ -33,24 +33,7 @@ impl Default for ContourParams {
     }
 }
 
-/// Grid georeferencing metadata for streaming contour extraction.
-#[derive(Debug, Clone, Copy)]
-pub struct ContourGridMeta {
-    /// Grid width in cells.
-    pub width: usize,
-    /// Grid height in cells.
-    pub height: usize,
-    /// Projected X coordinate of cell `(0, 0)` centre.
-    pub origin_x: f64,
-    /// Projected Y coordinate of cell `(0, 0)` centre.
-    pub origin_y: f64,
-    /// Horizontal cell spacing in metres (`> 0.0`).
-    pub cell_x_m: f64,
-    /// Vertical cell spacing in metres (`> 0.0`; rows step southward by `-cell_y_m`).
-    pub cell_y_m: f64,
-    /// Optional nodata sentinel value.
-    pub nodata: Option<f32>,
-}
+pub use crate::engines::GridMeta;
 
 /// A single extracted contour polyline in projected coordinates.
 #[derive(Debug, Clone, PartialEq)]
@@ -65,7 +48,7 @@ type Segment2D = ([f64; 2], [f64; 2]);
 
 /// Streaming single-pass (`O(width)` RAM, `O(W × H)` time) marching-squares extractor.
 pub struct StreamingContourExtractor {
-    meta: ContourGridMeta,
+    meta: GridMeta,
     params: ContourParams,
     prev_row: Option<Vec<f32>>,
     segments: Vec<(i64, Segment2D)>,
@@ -73,7 +56,7 @@ pub struct StreamingContourExtractor {
 
 impl StreamingContourExtractor {
     /// Creates a new streaming contour extractor after validating `params`.
-    pub fn new(meta: ContourGridMeta, params: ContourParams) -> Result<Self, LibraryFailure> {
+    pub fn new(meta: GridMeta, params: ContourParams) -> Result<Self, LibraryFailure> {
         if !params.interval_m.is_finite() || params.interval_m <= 0.0 {
             return Err(LibraryFailure::ParamInvalid {
                 key: "interval".to_owned(),
@@ -244,7 +227,7 @@ impl StreamingContourExtractor {
 /// Convenience helper for in-memory grids (streams row-by-row through [`StreamingContourExtractor`]).
 pub fn generate_contours(
     elevations: &[f32],
-    meta: ContourGridMeta,
+    meta: GridMeta,
     params: ContourParams,
     mut is_cancelled: impl FnMut() -> bool,
 ) -> Result<Option<Vec<ContourLine>>, LibraryFailure> {
@@ -436,7 +419,7 @@ mod tests {
         }
         let lines = generate_contours(
             &dem,
-            ContourGridMeta {
+            GridMeta {
                 width: 10,
                 height: 10,
                 origin_x: 0.0,
@@ -478,7 +461,7 @@ mod tests {
         }
         let lines = generate_contours(
             &dem,
-            ContourGridMeta {
+            GridMeta {
                 width: w,
                 height: h,
                 origin_x: 0.0,
