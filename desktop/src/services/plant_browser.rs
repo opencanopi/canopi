@@ -1,7 +1,6 @@
 use canopi_types::species::{
     PaginatedResult, SpeciesDetail, SpeciesListItem, SpeciesSearchRequest,
 };
-use rusqlite::InterruptHandle;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicU64, Ordering},
@@ -23,8 +22,6 @@ struct SpeciesSearchCancellationInner {
     next_generation: AtomicU64,
     active: Mutex<Option<ActiveSpeciesSearch>>,
     #[cfg(test)]
-    before_interrupt: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
-    #[cfg(test)]
     after_mark_running: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
     #[cfg(test)]
     after_search_success: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
@@ -32,7 +29,6 @@ struct SpeciesSearchCancellationInner {
 
 struct ActiveSpeciesSearch {
     generation: u64,
-    interrupt: Option<Arc<InterruptHandle>>,
     is_running: bool,
 }
 
@@ -50,17 +46,16 @@ impl SpeciesSearchCancellation {
     pub fn begin_request(
         &self,
         request: &SpeciesSearchRequest,
-        interrupt: Option<Arc<InterruptHandle>>,
     ) -> Option<SpeciesSearchCancellationToken> {
         if is_active_species_search_request(request) {
-            return Some(self.begin(interrupt));
+            return Some(self.begin());
         }
 
         self.supersede();
         None
     }
 
-    fn begin(&self, interrupt: Option<Arc<InterruptHandle>>) -> SpeciesSearchCancellationToken {
+    fn begin(&self) -> SpeciesSearchCancellationToken {
         let generation = {
             let mut active = self.inner.active.lock().unwrap_or_else(|error| {
                 tracing::warn!(
@@ -73,12 +68,10 @@ impl SpeciesSearchCancellation {
                 .next_generation
                 .fetch_add(1, Ordering::AcqRel)
                 .wrapping_add(1);
-            let previous = active.replace(ActiveSpeciesSearch {
+            active.replace(ActiveSpeciesSearch {
                 generation,
-                interrupt,
                 is_running: false,
             });
-            self.interrupt_running_search(previous);
             generation
         };
 
@@ -96,8 +89,7 @@ impl SpeciesSearchCancellation {
             error.into_inner()
         });
         self.inner.next_generation.fetch_add(1, Ordering::AcqRel);
-        let previous = active.take();
-        self.interrupt_running_search(previous);
+        active.take();
     }
 
     pub fn supersede_request(&self) {
@@ -162,28 +154,6 @@ impl SpeciesSearchCancellation {
             .is_some_and(|active| active.generation == generation)
         {
             *active = None;
-        }
-    }
-
-    fn interrupt_running_search(&self, search: Option<ActiveSpeciesSearch>) {
-        if let Some(search) = search
-            && search.is_running
-        {
-            #[cfg(test)]
-            {
-                let hook = self
-                    .inner
-                    .before_interrupt
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner())
-                    .clone();
-                if let Some(hook) = hook {
-                    hook();
-                }
-            }
-            if let Some(interrupt) = search.interrupt {
-                interrupt.interrupt();
-            }
         }
     }
 
@@ -557,8 +527,8 @@ mod tests {
         let cancellation = SpeciesSearchCancellation::default();
         let executor = test_executor();
 
-        let first = cancellation.begin(plant_db.interrupt_handle());
-        let _second = cancellation.begin(plant_db.interrupt_handle());
+        let first = cancellation.begin();
+        let _second = cancellation.begin();
 
         let error = tauri::async_runtime::block_on(search_species_async_cancellable(
             &executor,
@@ -580,7 +550,7 @@ mod tests {
         let plant_db = test_plant_db();
         let user_db = test_user_db();
         let cancellation = SpeciesSearchCancellation::default();
-        let token = cancellation.begin(plant_db.interrupt_handle());
+        let token = cancellation.begin();
         let reached_query_gap = Arc::new(Barrier::new(2));
         let release_query = Arc::new(Barrier::new(2));
         let hook_reached_query_gap = Arc::clone(&reached_query_gap);
@@ -623,16 +593,14 @@ mod tests {
 
     #[test]
     fn non_active_search_intents_supersede_the_current_active_generation() {
-        let plant_db = test_plant_db();
-
         for text in ["", " -- / () ", "e"] {
             let cancellation = SpeciesSearchCancellation::default();
-            let active = cancellation.begin(plant_db.interrupt_handle());
+            let active = cancellation.begin();
             let _running = active.mark_running().unwrap();
             let request = search_request(text, SpeciesFilter::default(), 10, false, "en");
             assert!(!is_active_species_search_request(&request));
 
-            let passive = cancellation.begin_request(&request, plant_db.interrupt_handle());
+            let passive = cancellation.begin_request(&request);
 
             assert!(passive.is_none());
             assert_eq!(

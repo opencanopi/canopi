@@ -15,7 +15,7 @@ pub mod user_db;
 use canopi_types::failure::{Failure, FailureCode, PlantCatalogCause};
 use canopi_types::health::{PlantDbStatus, StoreHealth, StoreOpenStatus};
 use canopi_types::sensitive::UserPath;
-use rusqlite::{Connection, InterruptHandle};
+use rusqlite::Connection;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -63,10 +63,6 @@ impl PlantDb {
             PlantDbState::Missing => PlantDbStatus::Missing,
             PlantDbState::Corrupt => PlantDbStatus::Corrupt,
         }
-    }
-
-    pub fn interrupt_handle(&self) -> Option<Arc<InterruptHandle>> {
-        None
     }
 }
 

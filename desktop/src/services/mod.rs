@@ -21,3 +21,4 @@ pub mod species_catalog;
 pub mod species_parquet_adapter;
 pub mod species_parquet_catalog;
 pub mod species_parquet_detail;
+mod species_parquet_dynamic;

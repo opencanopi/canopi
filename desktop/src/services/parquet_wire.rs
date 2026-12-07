@@ -71,6 +71,76 @@ pub fn lookup_parquet_detail_by_slug_from_bytes(
     Ok(None)
 }
 
+/// Looks up multiple species detail rows by `slug` in a single pass across Parquet shards.
+///
+/// Each shard is read from disk at most once; each row group decompresses its `slug` column
+/// first and only decompresses the remaining columns when at least one requested slug is present.
+pub fn lookup_parquet_details_by_slugs(
+    species_shards: &[&Path],
+    wanted: &HashSet<&str>,
+) -> Result<HashMap<String, HashMap<String, String>>, String> {
+    let mut found = HashMap::with_capacity(wanted.len());
+    if wanted.is_empty() {
+        return Ok(found);
+    }
+    for path in species_shards {
+        if found.len() == wanted.len() {
+            break;
+        }
+        let data = std::fs::read(path).map_err(|e| format!("parquet read failed: {e}"))?;
+        lookup_parquet_details_by_slugs_from_bytes(&data, wanted, &mut found)?;
+    }
+    Ok(found)
+}
+
+fn lookup_parquet_details_by_slugs_from_bytes(
+    data: &[u8],
+    wanted: &HashSet<&str>,
+    found: &mut HashMap<String, HashMap<String, String>>,
+) -> Result<(), String> {
+    let row_groups = parse_parquet_footer(data)?;
+    for rg in &row_groups {
+        if found.len() == wanted.len() {
+            break;
+        }
+        let Some(slug_chunk) = rg.columns.iter().find(|c| c.name == "slug") else {
+            continue;
+        };
+        let slugs = read_column_chunk(data, slug_chunk)?;
+        let matches: Vec<(usize, String)> = slugs
+            .into_iter()
+            .enumerate()
+            .filter(|(_, s)| wanted.contains(s.as_str()) && !found.contains_key(s))
+            .collect();
+        if matches.is_empty() {
+            continue;
+        }
+        let mut rows: Vec<(String, HashMap<String, String>)> = matches
+            .iter()
+            .map(|(_, slug)| {
+                let mut row = HashMap::with_capacity(rg.columns.len());
+                row.insert("slug".to_owned(), slug.clone());
+                (slug.clone(), row)
+            })
+            .collect();
+        for chunk in &rg.columns {
+            if chunk.name == "slug" {
+                continue;
+            }
+            let vals = read_column_chunk(data, chunk)?;
+            for ((row_idx, _), (_, row)) in matches.iter().zip(rows.iter_mut()) {
+                if let Some(val) = vals.get(*row_idx) {
+                    row.insert(chunk.name.clone(), val.clone());
+                }
+            }
+        }
+        for (slug, row) in rows {
+            found.insert(slug, row);
+        }
+    }
+    Ok(())
+}
+
 /// Reads projected columns from all row groups of a Parquet file on disk.
 /// If `projected_columns` is empty, reads all columns present in the footer.
 pub fn read_projected_parquet_row_groups(

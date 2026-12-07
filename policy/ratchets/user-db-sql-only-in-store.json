@@ -1,7 +1,0 @@
-{
-  "$schema": "./ratchet.schema.json",
-  "family": "user-db-sql-only-in-store",
-  "entries": {
-    "desktop/src/services/plant_browser.rs": { "count": 1, "bead": "canopi-f47t.52.62" }
-  }
-}

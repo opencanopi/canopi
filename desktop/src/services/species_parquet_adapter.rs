@@ -2,15 +2,23 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, RwLock};
 
 use canopi_types::species::{
-    CommonNameEntry, DynamicFilterOptions, FilterOptions, FilterValue, PaginatedResult, Sort,
-    SpeciesDetail, SpeciesFilter, SpeciesImage, SpeciesListItem, SpeciesSearchRequest,
+    CommonNameEntry, DynamicFilterOptions, FilterOptions, PaginatedResult, Sort, SpeciesDetail,
+    SpeciesFilter, SpeciesImage, SpeciesListItem, SpeciesSearchRequest,
 };
 
-use super::parquet_wire::{lookup_parquet_detail_by_slug, read_projected_parquet_row_groups};
+use super::parquet_wire::{
+    lookup_parquet_detail_by_slug, lookup_parquet_details_by_slugs,
+    read_projected_parquet_row_groups,
+};
 use super::species_parquet_catalog::{IndexedSpecies, ParquetSpeciesCatalog};
 use super::species_parquet_detail::row_to_species_detail;
+use super::species_parquet_dynamic::{
+    build_dynamic_filter_options, find_matched_common_name, is_indexed_field,
+    load_column_from_shards, matches_dynamic_filter,
+};
 
 const MAX_SPECIES_BATCH_SIZE: usize = 500;
 const IMAGE_INDEX_COLUMNS: &[&str] = &["species_id", "url", "sort_order"];
@@ -23,6 +31,7 @@ pub struct ParquetCatalogHandle {
     by_canonical: HashMap<String, usize>,
     by_slug: HashMap<String, usize>,
     images_by_species_id: HashMap<String, Vec<SpeciesImage>>,
+    dynamic_columns: Arc<RwLock<HashMap<String, Vec<Option<String>>>>>,
 }
 
 impl ParquetCatalogHandle {
@@ -64,6 +73,7 @@ impl ParquetCatalogHandle {
             by_canonical,
             by_slug,
             images_by_species_id,
+            dynamic_columns: Arc::new(RwLock::new(HashMap::new())),
         }
     }
 
@@ -95,13 +105,34 @@ impl ParquetCatalogHandle {
         (sp.default_common_name.clone(), locale != "en")
     }
 
+    fn ensure_dynamic_column(&self, field: &str) {
+        if is_indexed_field(field) {
+            return;
+        }
+        if self
+            .dynamic_columns
+            .read()
+            .is_ok_and(|g| g.contains_key(field))
+        {
+            return;
+        }
+        let shards = self.shard_refs();
+        let col = load_column_from_shards(&shards, &self.by_slug, self.catalog.len(), field);
+        if let Ok(mut guard) = self.dynamic_columns.write() {
+            guard.entry(field.to_owned()).or_insert(col);
+        }
+    }
+
     fn to_list_item(
         &self,
         sp: &IndexedSpecies,
         locale: &str,
         favorites: &HashSet<String>,
+        query: &str,
     ) -> SpeciesListItem {
         let (common_name, is_name_fallback) = self.primary_display_name(sp, locale);
+        let matched_common_name =
+            find_matched_common_name(sp, query, locale, common_name.as_deref());
         let common_name_2 = sp
             .names_by_locale
             .get(locale)
@@ -112,7 +143,7 @@ impl ParquetCatalogHandle {
             slug: sp.slug.clone(),
             common_name,
             common_name_2,
-            matched_common_name: None,
+            matched_common_name,
             is_name_fallback,
             family: sp.meta.family.clone(),
             genus: sp.meta.genus.clone(),
@@ -149,13 +180,33 @@ impl ParquetCatalogHandle {
         } else {
             request.locale.as_str()
         };
+        let extra = request.filters.extra.as_deref().unwrap_or(&[]);
+        for df in extra {
+            self.ensure_dynamic_column(&df.field);
+        }
         let mut hits = self
             .catalog
             .search(&request.text, locale, self.catalog.len());
+        let dyn_guard = self.dynamic_columns.read().ok();
         hits.retain(|h| {
-            self.lookup_index(&h.slug)
-                .is_some_and(|sp| matches_filter(sp, &request.filters))
+            let Some(&idx) = self.by_slug.get(&h.slug) else {
+                return false;
+            };
+            let Some(sp) = self.catalog.species().get(idx) else {
+                return false;
+            };
+            if !matches_filter(sp, &request.filters) {
+                return false;
+            }
+            extra.iter().all(|df| {
+                let col = dyn_guard
+                    .as_ref()
+                    .and_then(|g| g.get(&df.field))
+                    .map(Vec::as_slice);
+                matches_dynamic_filter(idx, sp, df, col)
+            })
         });
+        drop(dyn_guard);
         apply_sort(&mut hits, &request.sort, &request.text, self);
         let total_estimate = if request.include_total {
             u32::try_from(hits.len()).unwrap_or(u32::MAX)
@@ -169,7 +220,7 @@ impl ParquetCatalogHandle {
             .take(limit)
             .filter_map(|h| {
                 self.lookup_index(&h.slug)
-                    .map(|sp| self.to_list_item(sp, locale, favorites))
+                    .map(|sp| self.to_list_item(sp, locale, favorites, &request.text))
             })
             .collect();
         let next_cursor = has_more.then(|| (offset + limit).to_string());
@@ -197,7 +248,7 @@ impl ParquetCatalogHandle {
         Ok(Some(row_to_species_detail(&row, localized)))
     }
 
-    /// Batch detail lookup with the 500-name cap.
+    /// Batch detail lookup with the 500-name cap, scanning Parquet shards in a single pass.
     pub fn details_for_canonical_names(
         &self,
         canonical_names: &[String],
@@ -208,10 +259,18 @@ impl ParquetCatalogHandle {
                 "Batch lookup supports a maximum of {MAX_SPECIES_BATCH_SIZE} species"
             ));
         }
-        let mut out = Vec::new();
-        for name in canonical_names {
-            if let Some(detail) = self.detail_by_canonical_name(name, locale)? {
-                out.push(detail);
+        let resolved: Vec<&IndexedSpecies> = canonical_names
+            .iter()
+            .filter_map(|name| self.lookup_index(name))
+            .collect();
+        let wanted: HashSet<&str> = resolved.iter().map(|sp| sp.slug.as_str()).collect();
+        let shards = self.shard_refs();
+        let rows_by_slug = lookup_parquet_details_by_slugs(&shards, &wanted)?;
+        let mut out = Vec::with_capacity(resolved.len());
+        for sp in resolved {
+            if let Some(row) = rows_by_slug.get(&sp.slug) {
+                let (localized, _) = self.primary_display_name(sp, locale);
+                out.push(row_to_species_detail(row, localized));
             }
         }
         Ok(out)
@@ -288,48 +347,23 @@ impl ParquetCatalogHandle {
         }
     }
 
-    /// Returns dynamic filter options for requested fields.
+    /// Returns dynamic filter options for requested fields (boolean, numeric range, or categorical).
     #[must_use]
     pub fn dynamic_filter_options(
         &self,
         fields: &[String],
         _locale: &str,
     ) -> Vec<DynamicFilterOptions> {
-        let opts = self.filter_options();
+        for f in fields {
+            self.ensure_dynamic_column(f);
+        }
+        let guard = self.dynamic_columns.read().ok();
+        let species = self.catalog.species();
         fields
             .iter()
             .map(|f| {
-                let list = match f.as_str() {
-                    "family" => opts.families.clone(),
-                    "growth_rate" => opts.growth_rates.clone(),
-                    "climate_zones" => opts.climate_zones.clone(),
-                    "habit" => opts.habits.clone(),
-                    "life_cycles" | "life_cycle" => opts.life_cycles.clone(),
-                    "sun_tolerances" => opts.sun_tolerances.clone(),
-                    "soil_tolerances" => opts.soil_tolerances.clone(),
-                    "stratum" => self
-                        .catalog
-                        .species()
-                        .iter()
-                        .filter_map(|sp| sp.meta.stratum.clone())
-                        .collect::<BTreeSet<_>>()
-                        .into_iter()
-                        .collect(),
-                    _ => Vec::new(),
-                };
-                let values = list
-                    .into_iter()
-                    .map(|v| FilterValue {
-                        label: v.clone(),
-                        value: v,
-                    })
-                    .collect();
-                DynamicFilterOptions {
-                    field: f.clone(),
-                    field_type: "text".to_owned(),
-                    values: Some(values),
-                    range: None,
-                }
+                let col = guard.as_ref().and_then(|g| g.get(f)).map(Vec::as_slice);
+                build_dynamic_filter_options(f, species, col)
             })
             .collect()
     }
@@ -382,10 +416,26 @@ impl ParquetCatalogHandle {
             .iter()
             .filter_map(|name| {
                 self.lookup_index(name)
-                    .map(|sp| self.to_list_item(sp, locale, favorites))
+                    .map(|sp| self.to_list_item(sp, locale, favorites, ""))
             })
             .collect()
     }
+}
+
+fn matches_ci_opt(actual: Option<&str>, want: Option<&[String]>) -> bool {
+    let Some(vals) = want.filter(|v| !v.is_empty()) else {
+        return true;
+    };
+    actual.is_some_and(|a| vals.iter().any(|v| v.eq_ignore_ascii_case(a)))
+}
+
+fn matches_ci_slice(actual: &[String], want: Option<&[String]>) -> bool {
+    let Some(vals) = want.filter(|v| !v.is_empty()) else {
+        return true;
+    };
+    actual
+        .iter()
+        .any(|a| vals.iter().any(|v| v.eq_ignore_ascii_case(a)))
 }
 
 fn matches_filter(sp: &IndexedSpecies, f: &SpeciesFilter) -> bool {
@@ -402,67 +452,17 @@ fn matches_filter(sp: &IndexedSpecies, f: &SpeciesFilter) -> bool {
     {
         return false;
     }
-    if f.nitrogen_fixer == Some(true) && !sp.meta.nitrogen_fixer {
-        return false;
-    }
-    if f.woody == Some(true) && !sp.meta.woody {
-        return false;
-    }
-    if let Some(vals) = f.growth_rate.as_deref().filter(|v| !v.is_empty())
-        && !sp
-            .meta
-            .growth_rate
-            .as_deref()
-            .is_some_and(|g| vals.iter().any(|v| v.eq_ignore_ascii_case(g)))
+    if (f.nitrogen_fixer == Some(true) && !sp.meta.nitrogen_fixer)
+        || (f.woody == Some(true) && !sp.meta.woody)
     {
         return false;
     }
-    if let Some(vals) = f.habit.as_deref().filter(|v| !v.is_empty())
-        && !sp
-            .meta
-            .habit
-            .as_deref()
-            .is_some_and(|h| vals.iter().any(|v| v.eq_ignore_ascii_case(h)))
-    {
-        return false;
-    }
-    if let Some(vals) = f.climate_zones.as_deref().filter(|v| !v.is_empty())
-        && !sp
-            .meta
-            .climate_zones
-            .iter()
-            .any(|z| vals.iter().any(|v| v.eq_ignore_ascii_case(z)))
-    {
-        return false;
-    }
-    if let Some(vals) = f.life_cycle.as_deref().filter(|v| !v.is_empty())
-        && !sp
-            .meta
-            .life_cycles
-            .iter()
-            .any(|lc| vals.iter().any(|v| v.eq_ignore_ascii_case(lc)))
-    {
-        return false;
-    }
-    if let Some(vals) = f.sun_tolerances.as_deref().filter(|v| !v.is_empty())
-        && !sp
-            .meta
-            .sun_tolerances
-            .iter()
-            .any(|s| vals.iter().any(|v| v.eq_ignore_ascii_case(s)))
-    {
-        return false;
-    }
-    if let Some(vals) = f.soil_tolerances.as_deref().filter(|v| !v.is_empty())
-        && !sp
-            .meta
-            .soil_tolerances
-            .iter()
-            .any(|s| vals.iter().any(|v| v.eq_ignore_ascii_case(s)))
-    {
-        return false;
-    }
-    true
+    matches_ci_opt(sp.meta.growth_rate.as_deref(), f.growth_rate.as_deref())
+        && matches_ci_opt(sp.meta.habit.as_deref(), f.habit.as_deref())
+        && matches_ci_slice(&sp.meta.climate_zones, f.climate_zones.as_deref())
+        && matches_ci_slice(&sp.meta.life_cycles, f.life_cycle.as_deref())
+        && matches_ci_slice(&sp.meta.sun_tolerances, f.sun_tolerances.as_deref())
+        && matches_ci_slice(&sp.meta.soil_tolerances, f.soil_tolerances.as_deref())
 }
 
 fn apply_sort(
