@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type * as Yaml from 'yaml'
 import { cleanEnv, REPO_ROOT } from './planted-repo.ts'
-import { LAST_BEFORE_READERS, outputLines, resolveRollbackRefs } from './rollback-refs.ts'
+import { FROZEN_STORE_FORMAT_MINOR, LAST_BEFORE_READERS, outputLines, resolveRollbackRefs } from './rollback-refs.ts'
 
 const { parse } = createRequire(join(REPO_ROOT, 'desktop/web/package.json'))('yaml') as typeof Yaml
 type Step = { name?: string, id?: string, uses?: string, run?: string, if?: string, with?: Record<string, unknown>,
@@ -67,14 +67,17 @@ describe('the rollback lane\'s reader and writer refs (canopi-f47t.52.239)', () 
       reader: CANDIDATE, writer: 'main' })
   })
 
-  it('canopi-f47t.52.239: a 2.1.1 candidate reads from v2.0.5 (the previous minor\'s latest) and refuses a malformed candidateVersion', () => {
-    const tags = [...TODAY, 'v2.0.4', 'v2.0.5', 'v2.1.0', 'v2.1.1', 'v2.2.0-beta.1', 'v2.0.6']
+  it('canopi-f47t.52.239: a 2.1.1 or 2.2.0 candidate reads from v2.0.x (below FROZEN_STORE_FORMAT_MINOR) and refuses a malformed candidateVersion', () => {
+    const tags = [...TODAY, 'v2.0.4', 'v2.0.5', 'v2.1.0', 'v2.1.1', 'v2.1.6', 'v2.2.0-beta.1', 'v2.0.6']
+    expect(FROZEN_STORE_FORMAT_MINOR).toEqual([2, 1])
     expect(resolveRollbackRefs({ tags, branch: 'main', candidate: CANDIDATE, candidateVersion: '2.1.1' }))
       .toMatchObject({ mode: 'tag', reader: 'v2.0.6', writer: CANDIDATE })
-    expect(resolveRollbackRefs({ tags: [...TODAY, 'v2.0.4', 'v2.0.5', 'v2.1.0'], branch: 'main', candidate: CANDIDATE, candidateVersion: '2.1.1' }))
+    expect(resolveRollbackRefs({ tags: [...TODAY, 'v2.0.4', 'v2.0.5', 'v2.1.0', 'v2.1.6'], branch: 'main', candidate: CANDIDATE, candidateVersion: '2.1.1' }))
       .toMatchObject({ mode: 'tag', reader: 'v2.0.5', writer: CANDIDATE })
-    expect(resolveRollbackRefs({ tags, branch: 'main', candidate: CANDIDATE, candidateVersion: '2.2.0' }))
-      .toMatchObject({ mode: 'tag', reader: 'v2.1.1', writer: CANDIDATE })
+    expect(resolveRollbackRefs({ tags: [...TODAY, 'v2.0.4', 'v2.0.5', 'v2.1.0', 'v2.1.6'], branch: 'main', candidate: CANDIDATE, candidateVersion: '2.2.0' }))
+      .toMatchObject({ mode: 'tag', reader: 'v2.0.5', writer: CANDIDATE })
+    expect(resolveRollbackRefs({ tags, branch: 'main', candidate: CANDIDATE, candidateVersion: '2.0.5' }))
+      .toMatchObject({ mode: 'candidate', reader: CANDIDATE, writer: null })
     expect(() => resolveRollbackRefs({ tags, branch: 'main', candidate: CANDIDATE, candidateVersion: 'not-a-version' }))
       .toThrow('candidateVersion "not-a-version" is not a valid semver version')
   })
