@@ -3,7 +3,7 @@ import type { CanvasQuerySurface } from '../../canvas/runtime/runtime'
 import { createPixiScenePainter } from '../../canvas/runtime/renderers/pixi-scene-painter'
 import type { SceneRendererSnapshot } from '../../canvas/runtime/renderers/scene-types'
 import { createSceneHostLayer } from '../../maplibre/scene-host-layer'
-import { createRasterDisplay, type RasterDisplayLayer, type RasterDisplayMap } from '../../maplibre/raster-display/adapter'
+import type { RasterDisplay, RasterDisplayLayer, RasterDisplayMap } from '../../maplibre/raster-display/adapter'
 import type { VectorDisplayLayer } from '../../maplibre/vector-results/adapter'
 import {
   createViewSnapshotMap,
@@ -113,6 +113,13 @@ export function savedViewPresentedLabels(view: Pick<SavedView, 'labels'>): Plant
 }
 
 let owner: ViewSnapshotMap<SceneRendererSnapshot> | null = null
+let rasterDisplayFactory: ((map: RasterDisplayMap, options: { readonly maplibre: { readonly addProtocol: Parameters<typeof createViewSnapshotMap>[0]['loadMapLibre'] extends never ? never : any; readonly removeProtocol: any } }) => RasterDisplay) | null = null
+
+export function setSnapshotRasterDisplayFactory(
+  factory: (map: RasterDisplayMap, options: { readonly maplibre: { readonly addProtocol: any; readonly removeProtocol: any } }) => RasterDisplay,
+): void {
+  rasterDisplayFactory = factory
+}
 
 /**
  * Captures a saved view of the open Design as an image, off-screen: the
@@ -137,12 +144,14 @@ export async function captureSavedViewSnapshot(
     readSatelliteConfig,
     loadTerrainSupport: loadMapLibreTerrainSupport,
     createSceneLayer: (layerOptions) => createSceneHostLayer({ ...layerOptions, painter: createPixiScenePainter() }),
-    createRasterDisplay: (map, maplibre) => createRasterDisplay(map as RasterDisplayMap, {
-      maplibre: {
-        addProtocol: maplibre.addProtocol,
-        removeProtocol: maplibre.removeProtocol ?? (() => undefined),
-      },
-    }),
+    ...(rasterDisplayFactory ? {
+      createRasterDisplay: (map, maplibre) => rasterDisplayFactory!(map as RasterDisplayMap, {
+        maplibre: {
+          addProtocol: maplibre.addProtocol,
+          removeProtocol: maplibre.removeProtocol ?? (() => undefined),
+        },
+      }),
+    } : {}),
   })
   return owner.capture(request)
 }

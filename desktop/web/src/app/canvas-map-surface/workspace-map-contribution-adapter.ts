@@ -17,6 +17,19 @@ import type { CanvasMapSurfaceOverlaySnapshot } from './overlays'
 import { USER_LOCATION_OVERLAY_PORT, type UserLocationOverlayPort } from './user-location-overlay-port'
 import type { SiteMapOverlay } from '../../maplibre/site-overlay'
 import type { UserLocationReading } from '../../maplibre/user-location-overlay'
+import { setSnapshotRasterDisplayFactory } from '../saved-views/snapshot'
+import { setSavedViewSiteDataReader } from '../saved-views/thumbnails'
+
+setSnapshotRasterDisplayFactory(createRasterDisplay)
+setSavedViewSiteDataReader((view) => {
+  const visibleIds = new Set(view.visible_layers.site_data)
+  const presentation = readCurrentLidarPresentation()
+  const descriptors = lidarDisplayDescriptors.value
+  return {
+    lidar: lidarDisplayLayers(presentation, descriptors, visibleIds),
+    lidarVectors: lidarVectorDisplayLayers(presentation, descriptors, visibleIds),
+  }
+})
 
 export type { UserLocationOverlayPort }
 

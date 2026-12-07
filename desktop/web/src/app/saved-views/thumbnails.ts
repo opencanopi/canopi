@@ -260,12 +260,19 @@ export function savedViewThumbnail(viewId: string): ReadonlySignal<SavedViewThum
   return thumbnailCache.read(viewId)
 }
 
+let siteDataReader: ((view: SavedView) => SavedViewThumbnailSiteData) | null = null
+
+export function setSavedViewSiteDataReader(reader: (view: SavedView) => SavedViewThumbnailSiteData): void {
+  siteDataReader = reader
+}
+
 /** A component's view thumbnail: asks for it after render, whenever what it shows changes. */
 export function useSavedViewThumbnail(view: SavedView, siteData?: SavedViewThumbnailSiteData): SavedViewThumbnail {
-  const key = savedViewThumbnailKey(view, siteData)
+  const resolvedSiteData = siteData ?? siteDataReader?.(view)
+  const key = savedViewThumbnailKey(view, resolvedSiteData)
   useEffect(() => {
-    thumbnailCache.request(view, key, siteData)
-  }, [view, key, siteData])
+    thumbnailCache.request(view, key, resolvedSiteData)
+  }, [view, key, resolvedSiteData])
   return thumbnailCache.read(view.id).value
 }
 
