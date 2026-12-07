@@ -7,7 +7,7 @@ import {
 import { catchmentPick, catchmentPickState, type CatchmentOutletPickState } from '../../../app/data-library/catchment-pick'
 import { locale, unitSystem } from '../../../app/settings/state'
 import { t } from '../../../i18n'
-import { formatLength, formatNumber } from '../../../utils/format'
+import { formatLength, formatNumber, formatQuantityInputNumber } from '../../../utils/format'
 import { Notice } from '../../shared/Notice'
 import styles from './site-data-analyze.module.css'
 
@@ -269,7 +269,9 @@ export function SiteDataAnalyzeView({
           onClick={() => {
             if (!selected || !canRun) return
             const params: Record<string, string> = {}
-            if (selected.id === 'terrain.contours') params.interval = contourInterval
+            if (selected.id === 'terrain.contours') {
+              params.interval = formatQuantityInputNumber('length', Number(contourInterval), unitSystem.value, locale.value)
+            }
             if (selected.id === 'hydrology.water-flow') params.depressions = depressionMode
             if (selected.id === 'hydrology.catchment') {
               params.outlets = JSON.stringify(outlets.map((o) => [o.point.lon, o.point.lat]))

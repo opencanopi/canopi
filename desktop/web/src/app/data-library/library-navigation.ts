@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals'
+import type { AnalysisForm } from '../analyses/model'
 import { selectPanel } from '../shell/state'
 import { t } from '../../i18n'
 import { chooseImportFiles } from './actions'
@@ -27,6 +28,8 @@ export type DataDialog =
     readonly analysisId: string | null
     /** A derived item whose run the dialog starts from ("Run again with changes…"); its input is the fixed source. */
     readonly from: string | null
+    /** Optional initial form values passed from a quick-analyze surface (e.g. Site data's Analyze tab). */
+    readonly prefill?: AnalysisForm | null
   }
 
 /** The Data library sheet, when it is open. */
@@ -100,6 +103,7 @@ export function analyzeItem(
   options: {
     readonly analysisId?: string | null
     readonly from?: string | null
+    readonly prefill?: AnalysisForm | null
   } = {},
 ): void {
   dataDialog.value = {
@@ -107,5 +111,6 @@ export function analyzeItem(
     itemId,
     analysisId: options.analysisId ?? null,
     from: options.from ?? null,
+    ...(options.prefill ? { prefill: options.prefill } : {}),
   }
 }
