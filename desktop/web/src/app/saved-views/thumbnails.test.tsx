@@ -56,8 +56,8 @@ function workspace(width: number, height: number) {
   }
 }
 
-function Thumbnail({ view }: { view: SavedView }) {
-  return <span>{useSavedViewThumbnail(view).status}</span>
+function Thumbnail({ view, siteData }: { view: SavedView; siteData?: Parameters<typeof useSavedViewThumbnail>[1] }) {
+  return <span>{useSavedViewThumbnail(view, siteData).status}</span>
 }
 
 let container: HTMLElement
@@ -104,5 +104,33 @@ describe('saved view thumbnails in the workspace', () => {
     await act(() => { render(<Thumbnail view={updated} />, container) })
     await vi.advanceTimersByTimeAsync(1_000)
     expect(capture).toHaveBeenCalledTimes(2)
+  })
+
+  it('redraws and forwards lidar layers when siteData transitions to Ready', async () => {
+    workspace(1600, 900)
+    const initial: SavedView = {
+      ...VIEW,
+      id: 'hedges-lidar',
+      visible_layers: { ...VIEW.visible_layers, site_data: ['item-1'] },
+    }
+    await act(() => { render(<Thumbnail view={initial} siteData={{ lidar: [], lidarVectors: [] }} />, container) })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(capture).toHaveBeenCalledTimes(1)
+
+    const readyLidar = [{
+      id: 'lidar-result-item-1-gen1',
+      name: 'Elevation',
+      assets: [{ url: 'https://example.test/a.tif', bbox: [0, 0, 1, 1] as const }],
+      bounds: [0, 0, 1, 1] as const,
+      opacity: 0.8,
+      rescale: [0, 100] as const,
+      colormap: 'terrain',
+      reversed: false,
+      stretch: 'log' as const,
+    }]
+    await act(() => { render(<Thumbnail view={initial} siteData={{ lidar: readyLidar, lidarVectors: [] }} />, container) })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(capture).toHaveBeenCalledTimes(2)
+    expect((capture.mock.lastCall as unknown[])?.[1]).toMatchObject({ lidar: readyLidar })
   })
 })
