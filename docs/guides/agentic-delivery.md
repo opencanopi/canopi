@@ -29,8 +29,8 @@ One gate, `node policy/gate/cli.mjs <lane>`: `policy/gate/table.ts` holds each a
 - **Routes** (2.1-Q274): a route is tied to its file: the bead and row cited in a commit of the range that touched it (a merge: only what differs from every parent), or a PR body line naming it by whole path or by a base name no other changed file shares and that ends no other path; a partial path names nothing (2.1-M392). Quoted replacement titles and `Retires-test` lines route from any message or the body (2.1-M393). A `Retires-test` line routes only a deletion; twins are judged against every choice of base twins (2.1-M391).
 - **Dev tools** (cargo-deny, cargo-shear, the pinned actionlint): `.rq-scratch/tools/bin/bin`, on quiet-gates' PATH.
 - **Lockfile**: Node 24 everywhere; the merge regenerates `desktop/web/package-lock.json` with `npx -y npm@11.21.1 install`, never by hand (2.1-M220).
-- **Slots**: build agents per `free -g` available, one per 6 GiB above a 4 GiB reserve, at most 4 (8 CPUs), re-checked per slot, and at most one Rust and one frontend stream at once (2.1-Q330); under 8 GiB, `VITEST_WORKERS=2`.
-- **Ownership** (commit 0, 2.1-Q330): `.rq-scratch/tools/<step>-owners.tsv` grants files per stream; a stream also owns its expected-fail markers, snapshots and the generated files its change regenerates, and `own-check.sh` refuses only another stream's files. `STEP=<step> quiet-gates.sh <wt> plan` fails a path owned twice in one chunk or missing without `new`. Commit 0's user-path tests name every file their pass needs; from Phase 2, commit 0 adds a contract test for each module two streams change, run by both.
+- **Slots**: per `free -g` available, one per 6 GiB above 4 GiB reserve (max 4), at most one Rust and one frontend stream at once (2.1-Q330); under 8 GiB, `VITEST_WORKERS=2`.
+- **Ownership** (2.1-Q330): `.rq-scratch/tools/<step>-owners.tsv` grants files per stream; a stream owns its expected-fail markers, snapshots and generated files, and `own-check.sh` refuses only another stream's files. `STEP=<step> quiet-gates.sh <wt> plan` checks ownership; commit 0 adds contract tests for shared modules.
 
 ## CI and merging
 
@@ -38,18 +38,15 @@ One gate, `node policy/gate/cli.mjs <lane>`: `policy/gate/table.ts` holds each a
 - **Merge** with `gh pr merge --auto`, never `--admin`: the required checks decide. Then watch the non-required lanes the diff touches.
 - **Non-required lanes**, each its own workflow, report and never gate (2.1-M240, 2.1-M331, 2.1-M344): `Performance`, `Seed`, `Mutation` (PR label `mutation`), and `advisories.yml` (OSV on lockfile/table/scanner changes, weekly, and push to `main`).
 - **Scratch runs**: `ci-watch.sh scratch-up <branch> <title>` opens a draft PR of a tip, `ci-watch.sh <sha> <branch>` waits for green, `scratch-down` closes it. A merge touching the renderer, camera, input or map runs the whole browser suite this way.
-- **Snapshots**: regenerate in the pinned Playwright image (`docker run --rm --init --ipc=host --user 1000:1000 -e HOME=/tmp`); Chromium/WebKit run `npx playwright test ... --update-snapshots`, Firefox under `xvfb-run -a -s '-screen 0 1920x1200x24'`.
-- **Whole-release audit**: before any multi-PR RC, run a read-only cross-PR audit over the combined diff.
+- **Snapshots**: regenerate in the pinned Playwright image (`docker run --rm --init --ipc=host --user 1000:1000 -e HOME=/tmp`); Firefox under `xvfb-run -a -s '-screen 0 1920x1200x24'`.
+- **Whole-release audit**: before any multi-PR RC, run a fresh read-only Pre-RC Cross-PR Auditor (`Opus 5.5 Medium`, falling back to `Carbon Medium`) over the combined diff, followed by a Post-RC Live Runtime Bug Hunt.
+- **Vertical PR slicing**: each PR delivers one end-to-end vertical slice with at least one E2E test (including Web Playwright parity for Desktop+Web features).
 
 ## Design check
 
-A planned cut or behaviour whose design-check entry says users notice nothing names the screen surfaces it touches (ghosts and previews, Esc layers, field sizes, menus, focus) and gets a live-check scenario; a planned interaction is checked against what that screen draws; an entry that says "no code" names, per pointer kind or input it covers, the existing path delivering it.
+A planned cut or behaviour whose design-check entry says users notice nothing names its screen surfaces and gets a live-check scenario; "no code" names the existing path per pointer/input kind.
 
-An element added to a chrome row gets, in commit 0, a Playwright matrix of its row's neighbours per layout width and locale, both engines.
-
-Each stream's first commit probes its riskiest platform assumption in WebKitGTK and Chromium.
-
-A colour offered in a question carries its contrast on every surface it is drawn on (light and dark map, PDF paper, grayscale print) beside its colour-vision distance.
+Major new UI surfaces run a **10/10 UX/UI Design Studio** (Designer ↔ Zero-Mercy Critic screenshots in Light, Dark, FR, and Phone) before coding. An element added to a chrome row gets a Playwright matrix per width, locale, and engine. Each stream's first commit probes its riskiest platform assumption in WebKitGTK and Chromium. A colour offered carries its contrast on every surface (light/dark map, PDF, grayscale) and colour-vision distance.
 
 ## Review lenses
 
@@ -78,7 +75,7 @@ Beads ([commands](../workflow.md)). The main agent alone writes (`bd update --cl
 
 ## Models
 
-Opus at medium effort for every stage; Sonnet only for trivial checks; Fable only as `fable-advisor`; no other model. Auto-compaction at 300K tokens.
+Cross-family review pairing: per-PR review uses `Carbon Medium`; Pre-RC Cross-PR Auditor uses fresh read-only `Opus 5.5 Medium` (automatic fallback to `Carbon Medium`). Opus at medium effort for build/integration; Sonnet only for trivial checks; Fable only as `fable-advisor`. Auto-compaction at 300K tokens.
 
 ## Tools
 

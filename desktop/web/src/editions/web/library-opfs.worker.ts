@@ -199,10 +199,15 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
       }
     },
     (error: unknown) => {
+      const name = error instanceof Error ? error.name : undefined
+      const rawCode = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined
+      const isQuota = name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || rawCode === 'quota_refused'
       self.postMessage({
         id: req.id,
         ok: false,
         error: error instanceof Error ? error.message : String(error),
+        ...(name ? { errorName: name } : {}),
+        ...(isQuota ? { errorCode: 'quota_refused' } : typeof rawCode === 'string' ? { errorCode: rawCode } : {}),
       })
     },
   )

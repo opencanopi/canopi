@@ -26,6 +26,7 @@ import { Notice } from '../../shared/Notice'
 import { SurfaceSearch } from '../../shared/SurfaceSearch'
 import { WorkspaceDialog } from '../../shared/WorkspaceDialog'
 import { formatByteSize } from '../../../utils/format'
+import { editionPorts, hasEditionPorts } from '../../../platform/edition-ports'
 import { ItemDetails } from './ItemDetails'
 import { isRunning, isStale, itemStatusLabel, itemSummary } from './item-text'
 import { LibraryPreview, usePreviewClient } from './LibraryPreview'
@@ -306,9 +307,11 @@ export function DataLibraryView({ focusId }: { readonly focusId: string | null }
           {t('canvas.lidar.library.itemCount', { count })}
           {diskUsage !== null && ` · ${t('canvas.lidar.library.onThisComputer', { size: formatByteSize(diskUsage, locale.value) })}`}
         </span>
-        <button type="button" className={`${styles.dialogButton} ${styles.ghost}`} onClick={() => void run(showDataLibraryFolder)}>
-          {t('canvas.lidar.library.showInFolder')}
-        </button>
+        {hasEditionPorts() && editionPorts().capabilities.has('file-home') && (
+          <button type="button" className={`${styles.dialogButton} ${styles.ghost}`} onClick={() => void run(showDataLibraryFolder)}>
+            {t('canvas.lidar.library.showInFolder')}
+          </button>
+        )}
       </>}
     >
       {/* With nothing selected the list shows, with No match and Clear search and filters. */}

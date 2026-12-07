@@ -9,6 +9,8 @@
  * on the next launch. `pagehide` closes the IndexedDB connection and refuses reopens while hidden
  * so bfcache stays intact; `pageshow` (`event.persisted`) reopens it.
  */
+import { disposeLidarWorkflow, installLidarWorkflow } from "../../app/data-library/workflow";
+import { disposeLidarDisplayDescriptors, installLidarDisplayDescriptors } from "../../app/data-library/display";
 import { installSettingsProjection, readSettingsReportSummary } from "../../app/settings/projection";
 import { initTheme } from "../../app/settings/theme";
 import { createJsonSessionCodec, createSessionCore } from "../../app/document-session/live-core";
@@ -218,6 +220,8 @@ export function bootWebEdition(): () => void {
 
   const disposeTheme = initTheme();
   const settingsInstallation = installSettingsProjection(browserSettingsPlatformAdapter);
+  installLidarWorkflow();
+  installLidarDisplayDescriptors();
   let disposed = false;
   void settingsInstallation.ready.catch((error) => {
     if (!disposed) reportFailure(error, { shown: "none", source: "boot", echo: ["Failed to bootstrap settings:", error] });
@@ -284,6 +288,8 @@ export function bootWebEdition(): () => void {
     withdrawDraftStoreBlockedNotice();
     setWebStorageUnchecked(false);
     idbHomeStore.dispose();
+    disposeLidarDisplayDescriptors();
+    disposeLidarWorkflow();
     detachLibraryBfcache();
     webDataLibrary.dispose();
     stopReleaseWatch();
