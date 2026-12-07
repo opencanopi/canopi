@@ -302,11 +302,13 @@ fn parse_conditioning(
     }
 }
 
+type ProjectFn = Box<dyn Fn(f64, f64) -> [f64; 2]>;
+
 fn project_fn_for_grid(
     crs_epsg: u32,
     meta: canopi_library::engines::GridMeta,
     wgs84_bounds: Option<[f64; 4]>,
-) -> Result<Box<dyn Fn(f64, f64) -> [f64; 2]>, String> {
+) -> Result<ProjectFn, String> {
     match crs_epsg {
         3857 => Ok(Box::new(canopi_library::crs::web_mercator_to_lonlat)),
         4326 => Ok(Box::new(|x, y| [x, y])),
