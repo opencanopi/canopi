@@ -567,9 +567,8 @@ fn assert_vector_display_and_sampling(lib: &LidarLibrary, id: &str, gen_id: &str
         (LidarDisplayState::Ready, 1, 1)
     );
     assert!(
-        desc.assets[0]
-            .path
-            .ends_with(&format!("display-vector/{sha}.geojson"))
+        Path::new(&desc.assets[0].path)
+            .ends_with(Path::new("display-vector").join(format!("{sha}.geojson")))
     );
     let [w, s, e, n] = desc.assets[0].bounds;
     assert!((-5.0..=10.0).contains(&w) && (41.0..=52.0).contains(&s) && w < e && s < n);
