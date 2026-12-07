@@ -292,7 +292,6 @@
     "canopi-library-wasm -> canopi-library": { "count": 1, "bead": "canopi-f47t.52.190" },
     "canopi-page-rules-wasm -> canopi-search-text": { "count": 1, "bead": "canopi-f47t.52.190" },
     "canopi-store -> canopi-support": { "count": 1, "bead": "canopi-f47t.52.190" },
-    "canopi-store -> canopi-types": { "count": 1, "bead": "canopi-f47t.52.190" },
     "canopi-support -> canopi-types": { "count": 1, "bead": "canopi-f47t.52.190" },
     "canopi-types -> canopi-redact": { "count": 1 },
     "canvas -> app/command-table": { "count": 1 },

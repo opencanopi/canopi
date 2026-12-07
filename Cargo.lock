@@ -570,9 +570,7 @@ name = "canopi-store"
 version = "2.2.0"
 dependencies = [
  "canopi-support",
- "canopi-types",
  "rusqlite",
- "serde_json",
  "tempfile",
 ]
 
