@@ -43,6 +43,8 @@ async function ensurePoolUtil(): Promise<SahPoolUtilLike> {
   if (cachedPoolUtil) return cachedPoolUtil
   if (!poolUtilPromise) {
     poolUtilPromise = (async () => {
+      // Probe OPFS root before installing sqlite-wasm's SAHPool VFS so ephemeral/private contexts fail cleanly without console.error noise.
+      if (typeof navigator !== 'undefined' && typeof navigator.storage?.getDirectory === 'function') await navigator.storage.getDirectory()
       const noop = () => {}
       const sqlite3 = await (Reflect.apply(sqlite3InitModule, undefined, [
         { print: noop, printErr: noop },
