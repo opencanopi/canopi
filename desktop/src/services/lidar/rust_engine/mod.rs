@@ -15,7 +15,6 @@
 //! chunk is loaded whole after the capacity check, with
 //! the same named reason every whole-raster read gives. Cancellation is
 //! honoured between windows, chunks and levels.
-
 mod cog;
 #[cfg(test)]
 mod comparison;
@@ -27,6 +26,7 @@ mod relief;
 mod source;
 mod tiff;
 mod warp;
+pub(crate) mod wgs84;
 
 pub(crate) use crs_table::CrsKind;
 pub(crate) use tiff::is_tiff;

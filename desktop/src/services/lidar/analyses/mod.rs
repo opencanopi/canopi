@@ -12,6 +12,7 @@
 
 mod terrain;
 mod whole_grid;
+mod whole_grid_stage;
 mod windowed;
 
 use super::LidarLibrary;

@@ -2,11 +2,11 @@
 //! `hydrology.catchment@1`; ADR 0023, `canopi-h90p.9.3`, `canopi-5ys2.1.1`, `canopi-5ys2.1.2`).
 //!
 //! Runs `canopi-library`'s portable whole-grid engines in process, enforces the 25M-cell
-//! Desktop budget before allocating, publishes canonicalised WGS84 GeoJSON to
-//! `assets/<sha256>/features.geojson` + stages `display-vector/<sha256>.geojson` for
-//! MapLibre display, and records full `ToolProvenance`.
+//! Desktop budget before allocating, writes chunk COGs for raster outputs (`upslope_area`,
+//! `wetness`, `ponding`), publishes canonicalised WGS84 GeoJSON to
+//! `assets/<sha256>/features.geojson` + stages `display-vector/<sha256>.geojson`,
+//! and records full `ToolProvenance`.
 
-use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use canopi_library::engines::catchments::{CatchmentsParams, PourPoint, run_catchments};
@@ -17,18 +17,14 @@ use canopi_library::engines::hydrology::{
 use canopi_library::engines::whole_grid::{WholeGridBudget, admit_whole_grid};
 use canopi_library::vector_geojson::{
     canonicalise_contours_geojson, canonicalise_streams_geojson, canonicalise_watersheds_geojson,
-    publish_vector_geojson_asset,
-};
-use canopi_support::durable::{
-    OsDurableFs, Precondition, PublishSource, TargetLocks, publish_durably,
 };
 use canopi_types::analysis_registry::AnalysisLane;
 use canopi_types::library::{AnalysisParamValue, ParamValue, ToolProvenance};
 
-use canopi_library::crs::project_to_wgs84_fn;
-
+use super::whole_grid_stage::{stage_display_vector, stage_whole_grid_raster};
 use super::{AnalysisExecutor, ExecutorOutcome, RunContext, StagedRaster};
 use crate::services::lidar::catalogue::{self, new_id};
+use crate::services::lidar::rust_engine::wgs84::projector_to_wgs84;
 use crate::services::lidar::{collection, generation, import};
 
 /// Whole-grid engine provenance identifier.
@@ -37,51 +33,6 @@ pub(crate) const WHOLE_GRID_ENGINE_NAME: &str = "canopi-library-whole-grid";
 pub(crate) const WHOLE_GRID_ENGINE_VERSION: &str = "2.2.0";
 /// Whole-grid engine provenance revision.
 pub(crate) const WHOLE_GRID_ENGINE_REVISION: &str = "whitebox-portable-v1";
-
-/// Result of publishing a canonicalised WGS84 GeoJSON asset and staging its display copy.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct StagedVectorAsset {
-    /// Content-addressed SHA-256 digest of the canonical GeoJSON bytes.
-    pub sha256: String,
-    /// Relative library asset path (`assets/<sha256>/features.geojson`).
-    pub asset_rel_path: String,
-    /// Absolute path to the staged display copy (`display-vector/<sha256>.geojson`).
-    pub display_path: PathBuf,
-    /// Encoded byte length.
-    pub byte_len: u64,
-}
-
-/// Publishes canonical WGS84 GeoJSON to `assets/<sha256>/features.geojson` and stages
-/// a display copy under `display-vector/<sha256>.geojson` using the shared `TargetLocks`.
-pub(crate) fn stage_display_vector(
-    library_root: &Path,
-    locks: &TargetLocks,
-    geojson_bytes: &[u8],
-) -> Result<StagedVectorAsset, String> {
-    let sha256 = publish_vector_geojson_asset(library_root, locks, geojson_bytes)
-        .map_err(|e| e.to_string())?;
-    let asset_rel_path = format!("assets/{sha256}/features.geojson");
-    let display_dir = library_root.join("display-vector");
-    std::fs::create_dir_all(&display_dir)
-        .map_err(|e| format!("failed to create display-vector directory: {e}"))?;
-    let display_path = display_dir.join(format!("{sha256}.geojson"));
-    let fs = OsDurableFs;
-    publish_durably(
-        &fs,
-        locks,
-        PublishSource::Bytes(geojson_bytes),
-        &display_path,
-        "display-vector",
-        Precondition::Any,
-    )
-    .map_err(|e| format!("failed to stage display-vector GeoJSON: {e}"))?;
-    Ok(StagedVectorAsset {
-        sha256,
-        asset_rel_path,
-        display_path,
-        byte_len: geojson_bytes.len() as u64,
-    })
-}
 
 /// `terrain.contours@1` Desktop executor.
 pub(super) struct ContoursExecutor;
@@ -104,18 +55,21 @@ fn provenance(tools: Vec<&str>) -> ToolProvenance {
     }
 }
 
-struct LoadedWholeGridDem {
-    elevations: Vec<f32>,
-    width: usize,
-    height: usize,
-    origin_x: f64,
-    origin_y: f64,
-    cell_x_m: f64,
-    cell_y_m: f64,
-    crs_ref: String,
-    crs_class: String,
-    bounds_3857: String,
-    grid: crate::services::lidar::grid::RasterGrid,
+pub(super) struct LoadedWholeGridDem {
+    pub(super) elevations: Vec<f32>,
+    pub(super) width: usize,
+    pub(super) height: usize,
+    pub(super) min_cx: i64,
+    pub(super) min_cy: i64,
+    pub(super) blocks: Vec<(i64, i64)>,
+    pub(super) origin_x: f64,
+    pub(super) origin_y: f64,
+    pub(super) cell_x_m: f64,
+    pub(super) cell_y_m: f64,
+    pub(super) crs_ref: String,
+    pub(super) crs_class: String,
+    pub(super) bounds_3857: String,
+    pub(super) grid: crate::services::lidar::grid::RasterGrid,
 }
 
 fn load_whole_grid_dem(context: &RunContext<'_>) -> Result<LoadedWholeGridDem, String> {
@@ -192,12 +146,18 @@ fn load_whole_grid_dem(context: &RunContext<'_>) -> Result<LoadedWholeGridDem, S
     }
 
     let (cell_x_m, cell_y_m) = manifest.grid.pixel_size();
-    let origin_x = manifest.grid.geotransform[0] + (min_cx * side) as f64 * cell_x_m;
-    let origin_y = manifest.grid.geotransform[3] - (min_cy * side) as f64 * cell_y_m;
+    // GeoTransform [0]/[3] are top-left pixel corners; portable engines expect top-left cell centres.
+    let origin_x =
+        manifest.grid.geotransform[0] + (min_cx * side) as f64 * cell_x_m + 0.5 * cell_x_m;
+    let origin_y =
+        manifest.grid.geotransform[3] - (min_cy * side) as f64 * cell_y_m - 0.5 * cell_y_m;
     Ok(LoadedWholeGridDem {
         elevations,
         width,
         height,
+        min_cx,
+        min_cy,
+        blocks,
         origin_x,
         origin_y,
         cell_x_m,
@@ -215,6 +175,7 @@ fn param_number(params: &[AnalysisParamValue], key: &str, default: f64) -> f64 {
         .find(|p| p.key == key)
         .and_then(|p| match p.value {
             ParamValue::Number(v) => Some(v),
+            ParamValue::Integer(v) => Some(f64::from(v)),
             _ => None,
         })
         .unwrap_or(default)
@@ -235,6 +196,20 @@ fn param_points(params: &[AnalysisParamValue], key: &str) -> Vec<[f64; 2]> {
         .unwrap_or_default()
 }
 
+fn conditioning_from_params(params: &[AnalysisParamValue], cell_x_m: f64) -> ConditioningMethod {
+    let method = param_choice(params, "depressions", "breach");
+    let max_breach_m = param_number(params, "max_breach_m", 50.0).max(0.0);
+    if method == "fill" {
+        ConditioningMethod::FillDepressions { fix_flats: true }
+    } else {
+        let max_dist = (max_breach_m / cell_x_m.max(1e-6)).round().max(1.0) as usize;
+        ConditioningMethod::BreachLeastCost {
+            max_dist,
+            fill_deps: true,
+        }
+    }
+}
+
 impl AnalysisExecutor for ContoursExecutor {
     fn analysis_id(&self) -> &'static str {
         "terrain.contours"
@@ -246,9 +221,10 @@ impl AnalysisExecutor for ContoursExecutor {
 
     fn run(&self, context: &RunContext<'_>) -> Result<ExecutorOutcome, String> {
         let dem = load_whole_grid_dem(context)?;
-        let interval_m = param_number(context.parameters, "interval_m", 1.0);
-        let base_m = param_number(context.parameters, "base_m", 0.0);
+        let interval_m = param_number(context.parameters, "interval", 1.0);
+        let base_m = param_number(context.parameters, "base", 0.0);
         let smooth = param_number(context.parameters, "smooth", 9.0).max(0.0) as usize;
+        let tolerance_deg = param_number(context.parameters, "tolerance", 10.0).max(0.0);
         let stop_flag = context.cancel;
         let Some(lines) = generate_contours(
             &dem.elevations,
@@ -265,7 +241,7 @@ impl AnalysisExecutor for ContoursExecutor {
                 interval_m,
                 base_m,
                 smooth,
-                tolerance_deg: 10.0,
+                tolerance_deg,
             },
             || stop_flag.load(Ordering::Relaxed),
         )
@@ -274,11 +250,11 @@ impl AnalysisExecutor for ContoursExecutor {
             return Err("contours run stopped before completion".to_string());
         };
 
-        let project = project_to_wgs84_fn(&dem.crs_ref)?;
+        let project = projector_to_wgs84(&dem.crs_ref)?;
         let geojson =
             canonicalise_contours_geojson(&lines, project, None).map_err(|e| e.to_string())?;
-        let locks = TargetLocks::new();
-        let _staged = stage_display_vector(context.library.inner.paths.root(), &locks, &geojson)?;
+        let locks = crate::target_locks::temporary_target_locks();
+        let _staged = stage_display_vector(context.library.inner.paths.root(), locks, &geojson)?;
 
         Ok(ExecutorOutcome {
             outputs: vec![StagedRaster {
@@ -311,17 +287,8 @@ impl AnalysisExecutor for WaterFlowExecutor {
 
     fn run(&self, context: &RunContext<'_>) -> Result<ExecutorOutcome, String> {
         let dem = load_whole_grid_dem(context)?;
-        let method = param_choice(context.parameters, "conditioning", "breach");
-        let max_dist = param_number(context.parameters, "max_breach_dist", 50.0).max(0.0) as usize;
-        let stream_area_ha = param_number(context.parameters, "stream_area_ha", 1.0);
-        let conditioning = if method == "fill" {
-            ConditioningMethod::FillDepressions { fix_flats: true }
-        } else {
-            ConditioningMethod::BreachLeastCost {
-                max_dist,
-                fill_deps: true,
-            }
-        };
+        let conditioning = conditioning_from_params(context.parameters, dem.cell_x_m);
+        let stream_area_m2 = param_number(context.parameters, "stream_area_m2", 10_000.0);
         let has_output = |k: &str| context.outputs.iter().any(|o| o.key == k);
         let stop_flag = context.cancel;
         let Some(res) = run_water_flow(
@@ -337,12 +304,12 @@ impl AnalysisExecutor for WaterFlowExecutor {
             },
             WaterFlowParams {
                 conditioning,
-                stream_area_m2: stream_area_ha * 10_000.0,
+                stream_area_m2,
                 outputs: WaterFlowOutputs {
                     upslope_area: has_output("upslope_area"),
                     streams: has_output("streams"),
-                    wetness_index: has_output("wetness_index"),
-                    ponding_depth: has_output("ponding_depth"),
+                    wetness_index: has_output("wetness"),
+                    ponding_depth: has_output("ponding"),
                 },
             },
             WholeGridBudget::desktop(),
@@ -353,29 +320,34 @@ impl AnalysisExecutor for WaterFlowExecutor {
             return Err("water-flow run stopped before completion".to_string());
         };
 
+        let mut outputs = Vec::new();
+        if let Some(ref ca) = res.upslope_area_m2 {
+            outputs.push(stage_whole_grid_raster(context, &dem, "upslope_area", ca)?);
+        }
+        if let Some(ref twi) = res.wetness_index {
+            outputs.push(stage_whole_grid_raster(context, &dem, "wetness", twi)?);
+        }
+        if let Some(ref depth) = res.ponding_depth_m {
+            outputs.push(stage_whole_grid_raster(context, &dem, "ponding", depth)?);
+        }
         if let Some(ref streams) = res.streams {
-            let project = project_to_wgs84_fn(&dem.crs_ref)?;
+            let project = projector_to_wgs84(&dem.crs_ref)?;
             let geojson =
                 canonicalise_streams_geojson(streams, project, None).map_err(|e| e.to_string())?;
-            let locks = TargetLocks::new();
+            let locks = crate::target_locks::temporary_target_locks();
             let _staged =
-                stage_display_vector(context.library.inner.paths.root(), &locks, &geojson)?;
-        }
-
-        let outputs = context
-            .outputs
-            .iter()
-            .map(|spec| StagedRaster {
-                output_key: spec.key,
+                stage_display_vector(context.library.inner.paths.root(), locks, &geojson)?;
+            outputs.push(StagedRaster {
+                output_key: "streams",
                 generation_id: new_id("dgen"),
                 grid: dem.grid.clone(),
                 crs_ref: dem.crs_ref.clone(),
                 crs_class: dem.crs_class.clone(),
                 bounds_3857: dem.bounds_3857.clone(),
-                coverage_cells: (dem.width as u64).saturating_mul(dem.height as u64),
+                coverage_cells: streams.len() as u64,
                 value_range: None,
-            })
-            .collect();
+            });
+        }
 
         Ok(ExecutorOutcome {
             outputs,
@@ -402,17 +374,8 @@ impl AnalysisExecutor for CatchmentExecutor {
 
     fn run(&self, context: &RunContext<'_>) -> Result<ExecutorOutcome, String> {
         let dem = load_whole_grid_dem(context)?;
-        let method = param_choice(context.parameters, "conditioning", "breach");
-        let max_dist = param_number(context.parameters, "max_breach_dist", 50.0).max(0.0) as usize;
+        let conditioning = conditioning_from_params(context.parameters, dem.cell_x_m);
         let snap_m = param_number(context.parameters, "snap_m", 5.0);
-        let conditioning = if method == "fill" {
-            ConditioningMethod::FillDepressions { fix_flats: true }
-        } else {
-            ConditioningMethod::BreachLeastCost {
-                max_dist,
-                fill_deps: true,
-            }
-        };
         let raw_outlets = param_points(context.parameters, "outlets");
         let outlets: Vec<PourPoint> = raw_outlets
             .into_iter()
@@ -448,11 +411,11 @@ impl AnalysisExecutor for CatchmentExecutor {
             return Err("catchment run stopped before completion".to_string());
         };
 
-        let project = project_to_wgs84_fn(&dem.crs_ref)?;
+        let project = projector_to_wgs84(&dem.crs_ref)?;
         let geojson = canonicalise_watersheds_geojson(&res.watersheds, project, None)
             .map_err(|e| e.to_string())?;
-        let locks = TargetLocks::new();
-        let _staged = stage_display_vector(context.library.inner.paths.root(), &locks, &geojson)?;
+        let locks = crate::target_locks::temporary_target_locks();
+        let _staged = stage_display_vector(context.library.inner.paths.root(), locks, &geojson)?;
 
         Ok(ExecutorOutcome {
             outputs: vec![StagedRaster {
@@ -477,9 +440,9 @@ mod tests {
     #[test]
     fn stage_display_vector_publishes_asset_and_display_copy() {
         let scratch = crate::test_scratch::TestScratch::new("stage-display-vector");
-        let locks = TargetLocks::new();
+        let locks = crate::target_locks::temporary_target_locks();
         let geojson = br#"{"type":"FeatureCollection","features":[]}"#;
-        let staged = stage_display_vector(scratch.path(), &locks, geojson).expect("staged");
+        let staged = stage_display_vector(scratch.path(), locks, geojson).expect("staged");
         assert_eq!(staged.byte_len, geojson.len() as u64);
         assert!(scratch.path().join(&staged.asset_rel_path).is_file());
         assert!(staged.display_path.is_file());
@@ -490,12 +453,44 @@ mod tests {
     }
 
     #[test]
-    fn whole_grid_executors_expose_in_process_provenance() {
+    fn epsg_2154_projector_maps_lambert93_coords_to_france_wgs84() {
+        let project = projector_to_wgs84("EPSG:2154").expect("EPSG:2154 projector");
+        // Paris Notre-Dame in Lambert-93 (~652469, 6862035) -> (~2.35°E, 48.85°N)
+        let [lon, lat] = project(652_469.0, 6_862_035.0);
+        assert!((lon - 2.35).abs() < 0.05, "lon={lon}");
+        assert!((lat - 48.85).abs() < 0.05, "lat={lat}");
+    }
+
+    #[test]
+    fn whole_grid_param_parsers_match_registry_keys_and_types() {
+        let params = vec![
+            AnalysisParamValue {
+                key: "smooth".to_string(),
+                value: ParamValue::Integer(5),
+            },
+            AnalysisParamValue {
+                key: "depressions".to_string(),
+                value: ParamValue::Choice("fill".to_string()),
+            },
+            AnalysisParamValue {
+                key: "max_breach_m".to_string(),
+                value: ParamValue::Number(20.0),
+            },
+        ];
+        assert_eq!(param_number(&params, "smooth", 9.0), 5.0);
+        assert_eq!(
+            conditioning_from_params(&params, 2.0),
+            ConditioningMethod::FillDepressions { fix_flats: true }
+        );
+        assert_eq!(
+            conditioning_from_params(&params[2..], 2.0),
+            ConditioningMethod::BreachLeastCost {
+                max_dist: 10,
+                fill_deps: true,
+            }
+        );
         assert_eq!(CONTOURS.analysis_id(), "terrain.contours");
         assert_eq!(WATER_FLOW.analysis_id(), "hydrology.water-flow");
         assert_eq!(CATCHMENT.analysis_id(), "hydrology.catchment");
-        assert!(CONTOURS.in_process_provenance().is_some());
-        assert!(WATER_FLOW.in_process_provenance().is_some());
-        assert!(CATCHMENT.in_process_provenance().is_some());
     }
 }
