@@ -27,6 +27,7 @@ import type * as LibraryGeotiff from './library-geotiff'
 import type { DecodedRasterGrid } from './library-geotiff'
 import { createOpfsLibraryStorage, type OpfsLibraryStorage } from './library-opfs'
 import { createWasmTerrainWorkerBackend } from './library-wasm-backend'
+import { isWholeGridAnalysis, runWebWholeGridAnalysis } from './library-whole-grid'
 import { terrainAnalysisQuantity } from '../../app/data-library/item-types'
 
 let geotiffModulePromise: Promise<typeof LibraryGeotiff> | null = null
@@ -356,24 +357,22 @@ export function createBrowserDataLibraryPort(options?: {
       const jobId = createUuid()
       const derivedId = createUuid()
       const nowIso = now()
-      const kind = request.analysis_id.includes('aspect')
-        ? 'aspect'
-        : request.analysis_id.includes('frost')
-          ? 'frost_pockets'
-          : 'slope'
-      const sourceEntry = request.inputs
-        .map((inp) => items.get(inp.item_id))
-        .find((candidate) => candidate !== undefined) ?? items.values().next().value
-      if (!sourceEntry) {
-        throw new Error('Cannot run analysis: no source raster item found in Web Data library.')
-      }
+      const sourceEntry = request.inputs.map((inp) => items.get(inp.item_id)).find((c) => c !== undefined) ?? items.values().next().value
+      if (!sourceEntry) throw new Error('Cannot run analysis: no source raster item found in Web Data library.')
       const sourceGrid = await ensureLoaded(sourceEntry.item.id)
-      if (!sourceGrid) {
-        throw new Error(`Cannot run analysis: source item "${sourceEntry.item.id}" has no decoded raster grid.`)
+      if (!sourceGrid) throw new Error(`Cannot run analysis: source item "${sourceEntry.item.id}" has no decoded raster grid.`)
+      if (isWholeGridAnalysis(request.analysis_id)) {
+        if (!workerBackend) throw new Error(`Cannot run whole-grid analysis ${request.analysis_id}: Web WASM worker backend is not configured.`)
+        const result = await runWebWholeGridAnalysis({
+          request, workerBackend, sourceGrid, derivedId, definitionId, jobId, nowIso,
+          resolveInput: (itemId) => ({ name: items.get(itemId)?.item.name ?? itemId, generationId: items.get(itemId)?.item.generation_id ?? '' }),
+        })
+        items.set(derivedId, { item: result.item, byteLength: result.vectorBytes.byteLength })
+        leasedPaths.set(derivedId, displayLeases.acquire(derivedId, result.generationId, result.vectorBytes).syntheticUrl)
+        return { definition_id: definitionId, item_ids: [derivedId], job_id: jobId }
       }
-      if (!terrainRunner) {
-        throw new Error('Cannot run analysis: Web terrain runner is not configured.')
-      }
+      const kind = request.analysis_id.includes('aspect') ? 'aspect' : request.analysis_id.includes('frost') ? 'frost_pockets' : 'slope'
+      if (!terrainRunner) throw new Error('Cannot run analysis: Web terrain runner is not configured.')
       const runResult = await terrainRunner.run({
         jobId,
         sourceItemId: sourceEntry.item.id,

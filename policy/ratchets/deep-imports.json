@@ -4,7 +4,6 @@
   "entries": {
     "app/canvas-commands/index.ts -> app/shell-commands/shortcut-text.ts": { "count": 1 },
     "app/canvas-context-menu/entries.ts -> app/shell-commands/shortcut-text.ts": { "count": 1 },
-    "app/canvas-map-surface/desktop-workspace-map-contribution-adapter.ts -> app/story-presentation/overrides.ts": { "count": 1 },
     "app/canvas-map-surface/map-notice.ts -> app/story-presentation/overrides.ts": { "count": 1 },
     "app/canvas-map-surface/workspace-activation-snapshot.ts -> app/story-presentation/overrides.ts": { "count": 1 },
     "app/canvas-map-surface/workspace-map-contribution-adapter.ts -> app/story-presentation/overrides.ts": { "count": 1, "bead": "canopi-f47t.52.205" },

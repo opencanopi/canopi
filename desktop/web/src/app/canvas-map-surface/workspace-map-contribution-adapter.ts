@@ -5,7 +5,7 @@ import { isDarkMapBackdrop, mapBackdropOf, mapTerrainStateOf } from '../settings
 import { myLocation } from '../my-location/session'
 import { presentedMapLayers, storyPresentationHidesEditingAids, storyPresentationOverrides } from '../story-presentation/overrides'
 import { readCurrentLidarPresentation } from '../data-library/library-store'
-import { lidarDisplayDescriptors, lidarDisplayLayers } from '../data-library/display'
+import { lidarDisplayDescriptors, lidarDisplayLayers, lidarVectorDisplayLayers } from '../data-library/display'
 import { pin, profileLine } from '../data-library/site-transients'
 import { profileHover } from '../data-library/profile'
 import type { MapLibreApi, MapLibreMapInstance } from '../../maplibre/loader'
@@ -63,6 +63,7 @@ export interface WorkspaceMapContributionAdapter {
 /** What an edition adds to the shared contributions: Desktop's LiDAR band and Site data pin/line. */
 interface WorkspaceMapEditionAdditions {
   readonly lidar: readonly Readonly<RasterDisplayLayer>[]
+  readonly lidarVectors?: readonly Readonly<VectorDisplayLayer>[]
   readonly site: SiteMapOverlay | null
 }
 
@@ -75,12 +76,12 @@ const NO_EDITION_ADDITIONS: WorkspaceMapEditionAdditions = Object.freeze({
 export function readSharedSiteDataAdditions(): WorkspaceMapEditionAdditions {
   const point = pin.value
   const line = profileLine.value
+  const presentation = readCurrentLidarPresentation()
+  const descriptors = lidarDisplayDescriptors.value
+  const presentedIds = storyPresentationOverrides.value?.siteDataIds ?? null
   return {
-    lidar: lidarDisplayLayers(
-      readCurrentLidarPresentation(),
-      lidarDisplayDescriptors.value,
-      storyPresentationOverrides.value?.siteDataIds ?? null,
-    ),
+    lidar: lidarDisplayLayers(presentation, descriptors, presentedIds),
+    lidarVectors: lidarVectorDisplayLayers(presentation, descriptors, presentedIds),
     site: point || line
       ? {
           pin: point ? [point.lon, point.lat] : null,
@@ -129,10 +130,11 @@ export function readWorkspaceMapContributions(
     ...mapTerrainStateOf(presented),
     isDark: isDarkMapBackdrop(presented),
   }
-  const { site, lidar } = edition()
+  const { site, lidar, lidarVectors } = edition()
   return {
     sessionIdentity,
     lidar,
+    ...(lidarVectors ? { lidarVectors } : {}),
     terrain,
     overlays: {
       site: overview || storyPresentationHidesEditingAids.value ? null : site,

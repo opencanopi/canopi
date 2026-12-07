@@ -109,13 +109,19 @@ function AnalysisParamsSection({
   selected,
   webOverLimit,
   pickState,
+  contourInterval,
+  onContourInterval,
+  depressionMode,
+  onDepressionMode,
 }: {
   readonly selected: AnalysisEntry
   readonly webOverLimit: boolean
   readonly pickState: CatchmentOutletPickState
+  readonly contourInterval: string
+  readonly onContourInterval: (value: string) => void
+  readonly depressionMode: 'breach' | 'fill'
+  readonly onDepressionMode: (value: 'breach' | 'fill') => void
 }) {
-  const [contourInterval, setContourInterval] = useState<string>('1')
-  const [depressionMode, setDepressionMode] = useState<'breach' | 'fill'>('breach')
   const advanced = selected.params.filter((param) => param.advanced)
 
   return (
@@ -129,7 +135,7 @@ function AnalysisParamsSection({
                 type="button"
                 className={contourInterval === step ? `${styles.choiceButton} ${styles.choiceButtonActive}` : styles.choiceButton}
                 aria-pressed={contourInterval === step}
-                onClick={() => setContourInterval(step)}
+                onClick={() => onContourInterval(step)}
               >
                 {formatLength(Number(step), unitSystem.value, locale.value)}
               </button>
@@ -147,7 +153,7 @@ function AnalysisParamsSection({
                 type="button"
                 className={depressionMode === mode ? `${styles.choiceButton} ${styles.choiceButtonActive}` : styles.choiceButton}
                 aria-pressed={depressionMode === mode}
-                onClick={() => setDepressionMode(mode)}
+                onClick={() => onDepressionMode(mode)}
               >
                 <span className={styles.crossSection}>
                   <DepressionSvg mode={mode} />
@@ -184,7 +190,7 @@ function AnalysisParamsSection({
 export interface SiteDataAnalyzeViewProps {
   readonly sourceId: string
   readonly webOverLimit?: boolean
-  readonly onRunAnalysis: (analysisId: string) => void
+  readonly onRunAnalysis: (analysisId: string, params?: Readonly<Record<string, string>>) => void
 }
 
 /**
@@ -205,9 +211,12 @@ export function SiteDataAnalyzeView({
   )
 
   const [selectedId, setSelectedId] = useState<string>(ANALYSIS_REGISTRY[0]?.id ?? 'terrain.slope')
+  const [contourInterval, setContourInterval] = useState<string>('1')
+  const [depressionMode, setDepressionMode] = useState<'breach' | 'fill'>('breach')
   const selected = ANALYSIS_REGISTRY.find((entry) => entry.id === selectedId)
   const pickState = catchmentPickState.value
-  const outletCount = pickState.kind === 'idle' ? 0 : pickState.outlets.length
+  const outlets = pickState.kind === 'idle' ? [] : pickState.outlets
+  const outletCount = outlets.length
   const canRun = !webOverLimit && Boolean(sourceId) && (selected?.id !== 'hydrology.catchment' || outletCount > 0)
 
   return (
@@ -239,7 +248,17 @@ export function SiteDataAnalyzeView({
           </section>
         ))}
 
-        {selected && <AnalysisParamsSection selected={selected} webOverLimit={webOverLimit} pickState={pickState} />}
+        {selected && (
+          <AnalysisParamsSection
+            selected={selected}
+            webOverLimit={webOverLimit}
+            pickState={pickState}
+            contourInterval={contourInterval}
+            onContourInterval={setContourInterval}
+            depressionMode={depressionMode}
+            onDepressionMode={setDepressionMode}
+          />
+        )}
       </div>
 
       <div className={styles.footer}>
@@ -247,7 +266,16 @@ export function SiteDataAnalyzeView({
           type="button"
           className={styles.runButton}
           disabled={!canRun}
-          onClick={() => { if (selected && canRun) onRunAnalysis(selected.id) }}
+          onClick={() => {
+            if (!selected || !canRun) return
+            const params: Record<string, string> = {}
+            if (selected.id === 'terrain.contours') params.interval = contourInterval
+            if (selected.id === 'hydrology.water-flow') params.depressions = depressionMode
+            if (selected.id === 'hydrology.catchment') {
+              params.outlets = JSON.stringify(outlets.map((o) => [o.point.lon, o.point.lat]))
+            }
+            onRunAnalysis(selected.id, params)
+          }}
         >
           {t('siteData.analyze.run')}
         </button>

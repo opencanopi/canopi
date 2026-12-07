@@ -11,6 +11,7 @@ import { pin, unpin } from '../../../app/data-library/site-transients'
 import { siteValues } from '../../../app/data-library/site-values'
 import { referenceRows } from '../../../app/data-library/reference-tree'
 import { locale } from '../../../app/settings/state'
+import { editionPorts, hasEditionPorts } from '../../../platform/edition-ports'
 import { currentCanvasTool } from '../../../canvas/session'
 import { t } from '../../../i18n'
 import { ButtonTooltip } from '../../shared/ButtonTooltip'
@@ -102,7 +103,18 @@ export function SiteDataPanel() {
       ) : (
         <SiteDataAnalyzeView
           sourceId={sourceId!}
-          onRunAnalysis={(analysisId) => { if (sourceId) analyzeItem(sourceId, { analysisId }) }}
+          webOverLimit={(() => {
+            const summary = library?.items.find((candidate) => candidate.id === sourceId)
+            const isWebEdition = hasEditionPorts() && !editionPorts().capabilities.has('file-home')
+            return isWebEdition && Number(summary?.coverage_cells ?? 0) > 4_000_000
+          })()}
+          onRunAnalysis={(analysisId, values) => {
+            if (!sourceId) return
+            analyzeItem(sourceId, {
+              analysisId,
+              ...(values && Object.keys(values).length > 0 ? { prefill: { name: '', values, outputs: {} } } : {}),
+            })
+          }}
         />
       )}
     </aside>
@@ -125,7 +137,8 @@ function PinLine() {
     )
   }
   if (siteValues.value) return null
-  const readable = readCurrentLidarPresentation().some((item) => item.shown && item.availability === 'present' && item.state === 'Ready')
+  const readable = readCurrentLidarPresentation().some((item) =>
+    item.shown && item.availability === 'present' && item.state === 'Ready' && item.itemType?.kind !== 'Vector')
   if (!readable) return null
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
   return <p className={styles.hint}>{coarse ? t('siteData.hintTouch') : t('siteData.hint')}</p>

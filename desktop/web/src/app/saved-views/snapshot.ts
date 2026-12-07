@@ -3,6 +3,7 @@ import type { CanvasQuerySurface } from '../../canvas/runtime/runtime'
 import { createPixiScenePainter } from '../../canvas/runtime/renderers/pixi-scene-painter'
 import type { SceneRendererSnapshot } from '../../canvas/runtime/renderers/scene-types'
 import { createSceneHostLayer } from '../../maplibre/scene-host-layer'
+import type { VectorDisplayLayer } from '../../maplibre/vector-results/adapter'
 import {
   createViewSnapshotMap,
   type ViewSnapshotCapture,
@@ -33,6 +34,7 @@ interface SavedViewSnapshotOptions {
   readonly type?: ViewSnapshotImageType
   readonly quality?: number
   readonly signal?: AbortSignal
+  readonly lidarVectors?: readonly VectorDisplayLayer[]
 }
 
 export type SavedViewSnapshot = ViewSnapshotCapture
@@ -76,6 +78,7 @@ export function describeSavedViewSnapshot(
     ...(options.pixelRatio === undefined ? {} : { pixelRatio: options.pixelRatio }),
     background: backgroundPresentationOf(viewMapLayers, context.locale),
     terrain: { ...mapTerrainStateOf(viewMapLayers), isDark: isDarkMapBackdrop(viewMapLayers) },
+    ...(options.lidarVectors && options.lidarVectors.length > 0 ? { lidarVectors: options.lidarVectors } : {}),
     scene: {
       origin: plane.origin,
       build(view) {

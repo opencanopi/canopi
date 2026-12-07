@@ -43,6 +43,27 @@ import styles from './analyze-dialog.module.css'
  * a run that would duplicate a result this Design already shows becomes "Show
  * in Site data". The model mirrors native validation for inline errors only.
  */
+function mergePrefillForms(
+  initialAnalysisId: string | null,
+  prefill: AnalysisForm | null,
+  flat: readonly { readonly entry: AnalysisEntry }[],
+  itemName: string,
+  language: string,
+  system: UnitSystem,
+): Readonly<Record<string, AnalysisForm>> {
+  if (!initialAnalysisId || !prefill) return {}
+  const initialEntry = flat.find((option) => option.entry.id === initialAnalysisId)?.entry
+  if (!initialEntry) return { [initialAnalysisId]: prefill }
+  const base = initialForm(initialEntry, itemName, t(initialEntry.titleKey), language, system)
+  return {
+    [initialAnalysisId]: {
+      name: prefill.name || base.name,
+      values: { ...base.values, ...prefill.values },
+      outputs: { ...base.outputs, ...prefill.outputs },
+    },
+  }
+}
+
 export function AnalyzeDialog({
   sources,
   sourceId,
@@ -101,7 +122,7 @@ export function AnalyzeDialog({
     ?? null
   const [selectedId, setSelectedId] = useState<string | null>(() => firstChoice(initialAnalysisId))
   const [forms, setForms] = useState<Readonly<Record<string, AnalysisForm>>>(() =>
-    initialAnalysisId && prefill ? { [initialAnalysisId]: prefill } : {})
+    mergePrefillForms(initialAnalysisId, prefill, flat, item.name, language, system))
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set())
   const [attempted, setAttempted] = useState(false)
 
@@ -301,6 +322,31 @@ function optionLabel(param: AnalysisParamSpec, option: string): string {
   return key ? t(key) : option
 }
 
+function PointsParamField({ id, param, value, error, describedBy, messages, onChange }: {
+  readonly id: string
+  readonly param: AnalysisParamSpec
+  readonly value: FormValue
+  readonly error: string | null
+  readonly describedBy: string | undefined
+  readonly messages: ReturnType<typeof Object>
+  readonly onChange: (value: FormValue) => void
+}) {
+  return (
+    <div className={styles.field}>
+      <label for={id}>{t(param.labelKey)}</label>
+      <input
+        id={id}
+        type="text"
+        value={typeof value === 'string' ? value : ''}
+        aria-invalid={error ? 'true' : undefined}
+        aria-describedby={describedBy}
+        onInput={(event) => onChange(event.currentTarget.value)}
+      />
+      {messages}
+    </div>
+  )
+}
+
 function ParamField({ param, value, system, error, onChange }: {
   param: AnalysisParamSpec
   value: FormValue
@@ -345,7 +391,7 @@ function ParamField({ param, value, system, error, onChange }: {
         </div>
       )
     case 'points':
-      return null
+      return <PointsParamField id={id} param={param} value={value} error={error} describedBy={describedBy} messages={messages} onChange={onChange} />
     case 'number':
     case 'integer': {
       const suffix = kind.type === 'number' ? paramUnitSuffix(kind.unit, system) : ''

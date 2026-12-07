@@ -68,7 +68,7 @@ describe('SiteDataAnalyzeView', () => {
     const runBtn = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Run analysis')!
     expect(runBtn.disabled).toBe(false)
     runBtn.click()
-    expect(onRun).toHaveBeenCalledWith('hydrology.catchment')
+    expect(onRun).toHaveBeenCalledWith('hydrology.catchment', { outlets: '[[2.35,48.85]]' })
   })
 
   it('shows webOverLimit warning and suppresses picking and running', () => {

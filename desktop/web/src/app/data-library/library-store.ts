@@ -299,11 +299,17 @@ export function isMissing(item: Pick<LidarPresentationItem, 'availability'>): bo
   return item.availability !== 'present' && item.availability !== 'loading'
 }
 
-/** Whether a presentation entry is shown, present, ready and aimed at a generation, so its values can be sampled. */
-export function isReadableSiteDataItem<T extends Pick<LidarPresentationItem, 'shown' | 'availability' | 'state' | 'generationId'>>(
+/** Whether a presentation entry is shown, present, ready and aimed at a generation, so its raster values can be sampled. */
+export function isReadableSiteDataItem<
+  T extends Pick<LidarPresentationItem, 'shown' | 'availability' | 'state' | 'generationId'> & { readonly itemType?: LibraryItemType | null },
+>(
   item: T,
 ): item is T & { readonly generationId: string } {
-  return item.shown && item.availability === 'present' && item.state === 'Ready' && item.generationId !== null
+  return item.shown
+    && item.availability === 'present'
+    && item.state === 'Ready'
+    && item.generationId !== null
+    && item.itemType?.kind !== 'Vector'
 }
 
 /** Why an entry the library does not list is missing, from how the library opened. */

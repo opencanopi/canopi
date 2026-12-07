@@ -266,7 +266,7 @@ function defaultValue(param: AnalysisParamSpec, locale: string, system: UnitSyst
     case 'boolean':
       return typeof value === 'boolean' ? value : false
     case 'points':
-      return null
+      return typeof value === 'string' ? value : ''
   }
 }
 
@@ -331,8 +331,17 @@ function paramError(param: AnalysisParamSpec, value: FormValue, locale: string, 
       return typeof value === 'string' && kind.options.includes(value) ? null : { code: 'required' }
     case 'boolean':
       return null
-    case 'points':
-      return value === null ? { code: 'required' } : null
+    case 'points': {
+      if (typeof value !== 'string' || value.trim() === '') return { code: 'required' }
+      try {
+        const parsed: unknown = JSON.parse(value)
+        if (!Array.isArray(parsed) || parsed.length === 0) return { code: 'required' }
+        return null
+      } catch {
+        // Malformed JSON fails points validation.
+        return { code: 'required' }
+      }
+    }
     case 'number':
     case 'integer':
       return numberParamError(param, kind, value, locale, system)
@@ -357,7 +366,7 @@ function paramValue(param: AnalysisParamSpec, value: FormValue, locale: string, 
     case 'boolean':
       return { Boolean: value === true }
     case 'points':
-      return null
+      return typeof value === 'string' && value.trim() !== '' ? { Choice: value } : null
     case 'number':
     case 'integer': {
       const number = typeof value === 'string' ? parseParamNumber(param, value, locale, system) : null
@@ -450,7 +459,7 @@ function registryDefault(param: AnalysisParamSpec): ParamValue | null {
     case 'number': return typeof value === 'number' ? { Number: value } : null
     case 'integer': return typeof value === 'number' ? { Integer: value } : null
     case 'boolean': return typeof value === 'boolean' ? { Boolean: value } : null
-    case 'points': return null
+    case 'points': return typeof value === 'string' ? { Choice: value } : null
   }
 }
 
