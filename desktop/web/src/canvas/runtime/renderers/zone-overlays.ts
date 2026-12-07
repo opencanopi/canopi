@@ -67,7 +67,8 @@ function appendZoneLabels(
 export function buildZoneOverlayLabels(snapshot: SceneRendererSnapshot): ZoneOverlayLabel[] {
   const { showZoneLabels, showZoneArea, showZoneDimensions } = snapshot.plantDisplay
   if (!showZoneLabels && !showZoneArea && !showZoneDimensions) return []
-  if (!getSceneLayerStyle(snapshot.scene, 'zones').visible) return []
+  const zonesStyle = getSceneLayerStyle(snapshot.scene, 'zones')
+  if (!zonesStyle.visible || zonesStyle.opacity <= 0) return []
   const opts = {
     showZoneLabels,
     showZoneArea,
@@ -92,11 +93,20 @@ export function createZoneOverlayLayer(options: { readonly createText: () => Tex
   const root = new Container()
   const textById = new Map<string, Text>()
   let currentLabels: readonly ZoneOverlayLabel[] = []
+  let lastFontEpoch: number | undefined
 
   return {
     root,
     sync(labels, snapshot) {
       currentLabels = labels
+      if (lastFontEpoch !== undefined && snapshot.annotationFontEpoch !== lastFontEpoch) {
+        for (const node of textById.values()) {
+          node.removeFromParent()
+          node.destroy()
+        }
+        textById.clear()
+      }
+      lastFontEpoch = snapshot.annotationFontEpoch
       const keep = new Set(labels.map((label) => label.id))
       for (const [id, node] of textById) {
         if (!keep.has(id)) {

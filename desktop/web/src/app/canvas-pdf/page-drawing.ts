@@ -1,4 +1,4 @@
-import type { PrintBounds, PrintPlant, PrintPoint } from '../../canvas/print'
+import type { PrintBounds, PrintDisplayOptions, PrintPlant, PrintPoint } from '../../canvas/print'
 import { PdfTextError, type TextLine } from './text'
 import type { PdfHabit, PdfInput, PdfLegendEntry, PdfOperation } from './types'
 import { contrastingInk } from '../../canvas/plant-colors'
@@ -56,7 +56,29 @@ export function fitOverview(input: PdfInput, frame: PrintBounds, coverage: reado
     y: (bounds.y - (frame.height - bounds.height) / 2) / low, width: frame.width / low, height: frame.height / low } }
 }
 
-export function drawMark(plant: PrintPlant, x: number, y: number, radius: number, opacity: number, operations: PdfOperation[]): void {
+const CIRCLE_UNIT_PATH = 'M 1 0 A 1 1 0 1 0 -1 0 A 1 1 0 1 0 1 0 Z'
+
+export function drawMark(
+  plant: PrintPlant,
+  x: number,
+  y: number,
+  radius: number,
+  opacity: number,
+  operations: PdfOperation[],
+  displayOptions?: PrintDisplayOptions,
+): void {
+  if (displayOptions?.showCrowns) {
+    const filled = displayOptions.crownStyle === 'fill'
+    operations.push({
+      kind: 'path',
+      d: CIRCLE_UNIT_PATH,
+      matrix: [radius, 0, 0, radius, x, y],
+      fill: filled ? plant.color : null,
+      stroke: plant.color,
+      width: 0.6,
+      opacity: filled ? opacity * 0.14 : opacity * 0.75,
+    })
+  }
   // PDF units are points; 16 CSS px corresponds to 12pt at 96px/in.
   const marks = radius * 2 < 12 ? plant.smallMark ?? plant.mark : plant.mark
   // Print has no outline, so cut-outs flip between paper and ink for contrast with the symbol colour.
@@ -64,6 +86,18 @@ export function drawMark(plant: PrintPlant, x: number, y: number, radius: number
   for (const mark of marks) {
     operations.push({ kind: 'path', d: mark.d, matrix: [radius, 0, 0, radius, x, y],
       fill: mark.paint === 'symbol' ? plant.color : cutout, stroke: null, width: 0, opacity })
+  }
+  if (displayOptions?.showTrunkDot) {
+    const dotRadius = Math.max(1.2, Math.min(2.6, radius * 0.14))
+    operations.push({
+      kind: 'path',
+      d: CIRCLE_UNIT_PATH,
+      matrix: [dotRadius, 0, 0, dotRadius, x, y],
+      fill: PRINT.ink,
+      stroke: null,
+      width: 0,
+      opacity,
+    })
   }
 }
 export function textOp(line: TextLine, x: number, y: number, size: number, rotation = 0, opacity = 1): Extract<PdfOperation, { kind: 'text' }> {

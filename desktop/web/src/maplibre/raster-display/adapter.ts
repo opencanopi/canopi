@@ -48,6 +48,8 @@ export interface RasterDisplayLayer {
   readonly rescale: readonly [number, number]
   readonly colormap: string
   readonly reversed: boolean
+  /** Value stretch: `'log'` for upslope area, `'linear'` otherwise. */
+  readonly stretch?: 'linear' | 'log'
 }
 
 export interface RasterDisplayOptions {
@@ -432,11 +434,12 @@ function renderOptionsFor(layer: RasterDisplayLayer): RasterRenderOptions {
     colormap: layer.colormap,
     reversed: layer.reversed,
     rescale: [[layer.rescale[0], layer.rescale[1]]],
+    ...(layer.stretch ? { stretch: layer.stretch } : {}),
   }
 }
 
 function styleKeyOf(layer: RasterDisplayLayer): string {
-  return JSON.stringify([layer.colormap, layer.reversed, layer.rescale])
+  return JSON.stringify([layer.colormap, layer.reversed, layer.rescale, layer.stretch ?? 'linear'])
 }
 
 function sourceKey(layer: RasterDisplayLayer): string {

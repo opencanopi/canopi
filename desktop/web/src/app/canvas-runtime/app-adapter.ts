@@ -70,11 +70,16 @@ export function createAppCanvasRuntimeAppAdapter(
     savedObjectStamps: deps.savedObjectStamps,
     presentationData: deps.presentationData,
     plantDisplay: {
-      // A presented story step shows its own labels; the Design's choice is untouched.
+      // A presented story step shows its own labels and never leaks session-only Strata filters.
       subscribe: (onChange) => effect(() => {
         const display = currentPlantDisplay.value
-        const labels = storyPresentationOverrides.value?.plantLabels
-        onChange(labels && labels !== display.labels ? { ...display, labels } : display)
+        const overrides = storyPresentationOverrides.value
+        if (!overrides) {
+          onChange(display)
+          return
+        }
+        const labels = overrides.plantLabels ?? display.labels
+        onChange({ ...display, labels, hiddenStrata: new Set() })
       }),
     },
     translate: t,

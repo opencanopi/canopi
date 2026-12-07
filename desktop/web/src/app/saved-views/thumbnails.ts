@@ -1,9 +1,11 @@
 import { effect, signal, untracked, type ReadonlySignal, type Signal } from '@preact/signals'
 import { useEffect } from 'preact/hooks'
 import { currentCanvasQuerySurface } from '../../canvas/session'
+import type { RasterDisplayLayer } from '../../maplibre/raster-display/adapter'
+import type { VectorDisplayLayer } from '../../maplibre/vector-results/adapter'
 import type { SavedView } from '../../types/design'
 import { currentDesign, designSessionStore } from '../document-session/store'
-import { locale, mapLayers, theme } from '../settings/state'
+import { locale, mapLayers, theme, unitSystem } from '../settings/state'
 import {
   captureSavedViewSnapshot,
   savedViewPresentedLabels,
@@ -26,9 +28,14 @@ interface SavedViewThumbnail {
   readonly status: 'loading' | 'ready' | 'failed'
 }
 
+export interface SavedViewThumbnailSiteData {
+  readonly lidar?: readonly RasterDisplayLayer[]
+  readonly lidarVectors?: readonly VectorDisplayLayer[]
+}
+
 export interface SavedViewThumbnailCacheOptions {
   /** Resolves the image, null when there is nothing to draw; rejects with `ViewSnapshotSceneBusyError` while an edit owns the Scene. */
-  capture(view: SavedView, signal: AbortSignal): Promise<Blob | null>
+  capture(view: SavedView, signal: AbortSignal, siteData?: SavedViewThumbnailSiteData): Promise<Blob | null>
   createUrl(blob: Blob): string
   revokeUrl(url: string): void
   /** Wait after a change before drawing, so a burst of edits draws once. */
@@ -40,7 +47,7 @@ export interface SavedViewThumbnailCacheOptions {
 
 export interface SavedViewThumbnailCache {
   /** The thumbnail of a view; draws it when `key` differs from the one it was drawn for. */
-  request(view: SavedView, key: string): ReadonlySignal<SavedViewThumbnail>
+  request(view: SavedView, key: string, siteData?: SavedViewThumbnailSiteData): ReadonlySignal<SavedViewThumbnail>
   /** The current thumbnail of a view without asking for one. */
   read(viewId: string): ReadonlySignal<SavedViewThumbnail>
   /** Forgets every view not listed, revoking its image. */
@@ -52,6 +59,7 @@ export interface SavedViewThumbnailCache {
 interface Entry {
   view: SavedView
   key: string
+  siteData: SavedViewThumbnailSiteData | undefined
   /** The key the current image was drawn for. */
   drawnKey: string | null
   busyRetries: number
@@ -100,7 +108,7 @@ export function createSavedViewThumbnailCache(options: SavedViewThumbnailCacheOp
     let blob: Blob | null = null
     let outcome: 'drawn' | 'busy' | 'failed' = 'drawn'
     try {
-      blob = await options.capture(entry.view, controller.signal)
+      blob = await options.capture(entry.view, controller.signal, entry.siteData)
       if (!blob) outcome = 'failed'
     } catch (error) {
       outcome = error instanceof ViewSnapshotSceneBusyError ? 'busy' : 'failed'
@@ -139,17 +147,18 @@ export function createSavedViewThumbnailCache(options: SavedViewThumbnailCacheOp
   }
 
   return {
-    request(view, key) {
+    request(view, key, siteData) {
       let entry = entries.get(view.id)
       if (!entry) {
         const state = idle.get(view.id) ?? signal(EMPTY)
         idle.delete(view.id)
-        entry = { view, key, drawnKey: null, busyRetries: 0, state }
+        entry = { view, key, siteData, drawnKey: null, busyRetries: 0, state }
         entries.set(view.id, entry)
         enqueue(view.id)
         return entry.state
       }
       entry.view = view
+      entry.siteData = siteData
       if (entry.key !== key) {
         entry.key = key
         entry.busyRetries = 0
@@ -194,7 +203,7 @@ export function createSavedViewThumbnailCache(options: SavedViewThumbnailCacheOp
  * What a view's thumbnail depends on besides the view itself. Reading it in a
  * component subscribes the component to those signals.
  */
-function savedViewThumbnailKey(view: SavedView): string {
+function savedViewThumbnailKey(view: SavedView, siteData?: SavedViewThumbnailSiteData): string {
   const sceneRevision = currentCanvasQuerySurface.value?.revision.scene.value ?? -1
   const layers = mapLayers.value
   return JSON.stringify([
@@ -202,11 +211,17 @@ function savedViewThumbnailKey(view: SavedView): string {
     view.camera,
     view.visible_layers,
     view.highlighted.species,
+    view.highlighted.objects,
     readLabels(view),
+    currentDesign.value?.plant_display ?? null,
+    currentDesign.value?.site_data ?? null,
+    siteData?.lidar?.map((layer) => [layer.id, layer.opacity, layer.colormap, layer.reversed, layer.rescale, layer.stretch ?? 'linear']) ?? null,
+    siteData?.lidarVectors?.map((layer) => [layer.id, layer.opacity, layer.highlighted ?? false]) ?? null,
     layers.basemap.style,
     layers.basemap.opacity,
     layers.satellite.opacity,
     layers.softenBackground,
+    unitSystem.value,
     locale.value,
     theme.value,
   ])
@@ -219,8 +234,15 @@ function readLabels(view: SavedView): string {
 }
 
 const thumbnailCache = createSavedViewThumbnailCache({
-  async capture(view, signal) {
-    const snapshot = await captureSavedViewSnapshot(view, { ...VIEW_SNAPSHOT_THUMBNAIL, type: 'image/webp', quality: 0.8, signal })
+  async capture(view, signal, siteData) {
+    const snapshot = await captureSavedViewSnapshot(view, {
+      ...VIEW_SNAPSHOT_THUMBNAIL,
+      type: 'image/webp',
+      quality: 0.8,
+      signal,
+      ...(siteData?.lidar && siteData.lidar.length > 0 ? { lidar: siteData.lidar } : {}),
+      ...(siteData?.lidarVectors && siteData.lidarVectors.length > 0 ? { lidarVectors: siteData.lidarVectors } : {}),
+    })
     return snapshot?.blob ?? null
   },
   createUrl: (blob) => URL.createObjectURL(blob),
@@ -228,9 +250,9 @@ const thumbnailCache = createSavedViewThumbnailCache({
 })
 
 /** Asks for a view's thumbnail now; draws it only when its key changed. */
-export function requestSavedViewThumbnail(view: SavedView): ReadonlySignal<SavedViewThumbnail> {
+export function requestSavedViewThumbnail(view: SavedView, siteData?: SavedViewThumbnailSiteData): ReadonlySignal<SavedViewThumbnail> {
   // A menu asks outside render; nothing here should subscribe its caller.
-  return thumbnailCache.request(view, untracked(() => savedViewThumbnailKey(view)))
+  return thumbnailCache.request(view, untracked(() => savedViewThumbnailKey(view, siteData)), siteData)
 }
 
 /** The thumbnail of a view as last drawn, without asking for one. */
@@ -238,12 +260,21 @@ export function savedViewThumbnail(viewId: string): ReadonlySignal<SavedViewThum
   return thumbnailCache.read(viewId)
 }
 
+const thumbnailBridge: { siteDataReader: ((view: SavedView) => SavedViewThumbnailSiteData) | null } = {
+  siteDataReader: null,
+}
+
+export function setSavedViewSiteDataReader(reader: (view: SavedView) => SavedViewThumbnailSiteData): void {
+  thumbnailBridge.siteDataReader = reader
+}
+
 /** A component's view thumbnail: asks for it after render, whenever what it shows changes. */
-export function useSavedViewThumbnail(view: SavedView): SavedViewThumbnail {
-  const key = savedViewThumbnailKey(view)
+export function useSavedViewThumbnail(view: SavedView, siteData?: SavedViewThumbnailSiteData): SavedViewThumbnail {
+  const resolvedSiteData = siteData ?? thumbnailBridge.siteDataReader?.(view)
+  const key = savedViewThumbnailKey(view, resolvedSiteData)
   useEffect(() => {
-    thumbnailCache.request(view, key)
-  }, [view, key])
+    thumbnailCache.request(view, key, resolvedSiteData)
+  }, [view, key, resolvedSiteData])
   return thumbnailCache.read(view.id).value
 }
 

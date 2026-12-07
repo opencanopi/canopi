@@ -236,19 +236,21 @@ function layoutField(input: PdfInput, frame: PrintBounds, ground: PrintBounds, s
     .sort((a, b) => Number(a.reference.slice(1)) - Number(b.reference.slice(1))))
   for (const note of notes.filter(n => !n.species)) { const p = point(note.position); space.mark(note.id, { x: p.x - .7, y: p.y - .7, width: 1.4, height: 1.4 }) }
   const zones = references.zones
-  operations.push(...zoneLabels(zones, ground, point, space))
+  if (canvas.displayOptions?.showZoneLabels !== false) operations.push(...zoneLabels(zones, ground, point, space))
   placeDimensions()
   space.addSegments(zoneSegments)
-  for (const zone of zones.filter(item => item.zone.bounds.x <= ground.x + ground.width
-    && item.zone.bounds.x + item.zone.bounds.width >= ground.x && item.zone.bounds.y <= ground.y + ground.height
-    && item.zone.bounds.y + item.zone.bounds.height >= ground.y)) {
-    const complete = zone.dimensions.filter(d => contains(ground, d.start) && contains(ground, d.end))
-    const reused = new Set(complete.filter(d => canvas.measurements.some(g =>
-      distance(g.start, d.start) < .005 && distance(g.end, d.end) < .005 || distance(g.end, d.start) < .005 && distance(g.start, d.end) < .005)).map(d => d.id))
-    const dimensions = fieldDimensions(complete.filter(d => !reused.has(d.id)), point, space, input.locale, 8.5, groundDistance, input.unitSystem)
-    for (const d of dimensions) {
-      d.segments.forEach(s => line(s, '#656058', .16, opacity('zones')))
-      d.ticks.forEach(s => line(s, INK, .25, opacity('zones'))); labelText(d.label, opacity('zones'))
+  if (canvas.displayOptions?.showZoneDimensions !== false) {
+    for (const zone of zones.filter(item => item.zone.bounds.x <= ground.x + ground.width
+      && item.zone.bounds.x + item.zone.bounds.width >= ground.x && item.zone.bounds.y <= ground.y + ground.height
+      && item.zone.bounds.y + item.zone.bounds.height >= ground.y)) {
+      const complete = zone.dimensions.filter(d => contains(ground, d.start) && contains(ground, d.end))
+      const reused = new Set(complete.filter(d => canvas.measurements.some(g =>
+        distance(g.start, d.start) < .005 && distance(g.end, d.end) < .005 || distance(g.end, d.start) < .005 && distance(g.start, d.end) < .005)).map(d => d.id))
+      const dimensions = fieldDimensions(complete.filter(d => !reused.has(d.id)), point, space, input.locale, 8.5, groundDistance, input.unitSystem)
+      for (const d of dimensions) {
+        d.segments.forEach(s => line(s, '#656058', .16, opacity('zones')))
+        d.ticks.forEach(s => line(s, INK, .25, opacity('zones'))); labelText(d.label, opacity('zones'))
+      }
     }
   }
 
@@ -301,7 +303,7 @@ function layoutField(input: PdfInput, frame: PrintBounds, ground: PrintBounds, s
   operations.push({ kind: 'clip', bounds: frame })
   for (const p of points) {
     if (coincident.has(p.plant.id)) continue
-    drawMark(p.plant, p.point.x * MM, p.point.y * MM, p.radius * MM, opacity('plants'), operations)
+    drawMark(p.plant, p.point.x * MM, p.point.y * MM, p.radius * MM, opacity('plants'), operations, canvas.displayOptions)
     drawEnclosure(identities.get(p.plant.id)!, p.point.x * MM, p.point.y * MM, p.radius * MM, opacity('plants'), operations)
   }
   operations.push({ kind: 'unclip' })

@@ -79,4 +79,22 @@ describe('PDF page frame', () => {
     }
     expect(pageFrame(-30).angleDeg).toBe(330)
   })
+
+  it('preserves symbolScale and displayOptions when turning a snapshot', () => {
+    const withOptions: CanvasPrintSnapshot = {
+      ...snapshot,
+      symbolScale: 1.5,
+      displayOptions: {
+        showCrowns: true,
+        crownStyle: 'fill',
+        showTrunkDot: true,
+        showZoneDimensions: false,
+        showZoneArea: false,
+        showZoneLabels: false,
+      },
+    }
+    const turnedResult = turnSnapshot(withOptions, pageFrame(30))
+    expect(turnedResult.symbolScale).toBe(1.5)
+    expect(turnedResult.displayOptions).toEqual(withOptions.displayOptions)
+  })
 })

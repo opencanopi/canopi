@@ -7,7 +7,22 @@ import type { CanvasContextMenuProfileLine } from '../../app/canvas-context-menu
 import { phoneLayout } from '../../app/shell/phone-layout'
 import { siteLocateOpen } from '../../app/site-onboarding/state'
 import { storyPresentationActive } from '../../app/story-presentation'
+import { lidarDisplayDescriptors, lidarDisplayLayers, lidarVectorDisplayLayers } from '../../app/data-library/display'
+import { readCurrentLidarPresentation } from '../../app/data-library/library-store'
+import { setSavedViewSiteDataReader, setSnapshotRasterDisplayFactory } from '../../app/saved-views'
+import { createRasterDisplay } from '../../maplibre/raster-display/adapter'
 import { toolRailShowsNamesOnMap } from '../../app/tool-rail/learning'
+
+setSnapshotRasterDisplayFactory(createRasterDisplay)
+setSavedViewSiteDataReader((view) => {
+  const visibleIds = new Set(view.visible_layers.site_data)
+  const presentation = readCurrentLidarPresentation()
+  const descriptors = lidarDisplayDescriptors.value
+  return {
+    lidar: lidarDisplayLayers(presentation, descriptors, visibleIds),
+    lidarVectors: lidarVectorDisplayLayers(presentation, descriptors, visibleIds),
+  }
+})
 import { CanvasContextMenu } from './CanvasContextMenu'
 import { CanvasOverview, OverviewNotice } from './CanvasOverview'
 import { DisplayLegend } from './DisplayLegend'

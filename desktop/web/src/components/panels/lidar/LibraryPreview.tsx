@@ -89,7 +89,13 @@ export function LibraryPreview({ item, client, width, height, large = false }: {
         descriptor.assets.map((asset) => editionPorts().dataLibrary.resolveAssetUrl(asset.path)),
         bbox,
         { width, height },
-        { bidx: [1], rescale: [style.rescale[0], style.rescale[1]], colormap: style.colormap, reversed: style.reversed },
+        {
+          bidx: [1],
+          rescale: [style.rescale[0], style.rescale[1]],
+          colormap: style.colormap,
+          reversed: style.reversed,
+          ...(style.stretch ? { stretch: style.stretch } : {}),
+        },
       )
       .then((png) => {
         const objectUrl = URL.createObjectURL(new Blob([png as BlobPart], { type: 'image/png' }))

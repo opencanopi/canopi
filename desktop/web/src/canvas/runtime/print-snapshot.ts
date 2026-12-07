@@ -16,6 +16,14 @@ export function buildCanvasPrintSnapshot(
   return {
     ...(plane ? { planeOrigin: { lon: plane.origin.lon, lat: plane.origin.lat } } : {}),
     symbolScale: plantDisplay.symbolScale,
+    displayOptions: {
+      showCrowns: plantDisplay.showCrowns,
+      crownStyle: plantDisplay.crownStyle,
+      showTrunkDot: plantDisplay.showTrunkDot,
+      showZoneDimensions: plantDisplay.showZoneDimensions,
+      showZoneArea: plantDisplay.showZoneArea,
+      showZoneLabels: plantDisplay.showZoneLabels,
+    },
     layers: scene.layers.map(({ name, visible, opacity }) => ({ name, visible, opacity })),
     plants: scene.plants.map((plant) => {
       const symbol = resolvePlantSymbolForPlant(plant, scene.plantSpeciesSymbols)

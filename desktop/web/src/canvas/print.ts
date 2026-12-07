@@ -29,10 +29,20 @@ export interface PrintZone {
     | { readonly kind: 'ellipse'; readonly center: PrintPoint; readonly radii: PrintPoint; readonly rotation: number }
     | { readonly kind: 'rect' | 'polygon' | 'line'; readonly points: readonly PrintPoint[] }
 }
+export interface PrintDisplayOptions {
+  readonly showCrowns?: boolean
+  readonly crownStyle?: 'outline' | 'fill'
+  readonly showTrunkDot?: boolean
+  readonly showZoneDimensions?: boolean
+  readonly showZoneArea?: boolean
+  readonly showZoneLabels?: boolean
+}
+
 export interface CanvasPrintSnapshot {
   /** Session-plane WGS84 anchor for true ground-metre PDF measurements (contracts §20, 2.1-M520). */
   readonly planeOrigin?: GeoPoint
   readonly symbolScale?: number
+  readonly displayOptions?: PrintDisplayOptions
   readonly layers: readonly { readonly name: string; readonly visible: boolean; readonly opacity: number }[]
   readonly plants: readonly PrintPlant[]
   readonly zones: readonly PrintZone[]

@@ -247,3 +247,43 @@ describe('strata filter hides plant labels', () => {
     expect(hidden).toEqual([])
   })
 })
+
+describe('zone overlay opacity and font epoch', () => {
+  it('returns no labels when zones layer opacity is 0', () => {
+    const snap = baseSnapshot()
+    const zeroOpacity = baseSnapshot({
+      scene: {
+        ...snap.scene,
+        layers: snap.scene.layers.map((layer) => (layer.name === 'zones' ? { ...layer, opacity: 0 } : layer)),
+      },
+    })
+    expect(buildZoneOverlayLabels(zeroOpacity)).toEqual([])
+  })
+
+  it('rebuilds cached text nodes when annotationFontEpoch increments', () => {
+    const destroyed: number[] = []
+    let count = 0
+    const layer = createZoneOverlayLayer({
+      createText: () => {
+        const id = ++count
+        const node = Object.assign(new Text(), { text: '' })
+        const origDestroy = node.destroy.bind(node)
+        node.destroy = () => { destroyed.push(id); origDestroy() }
+        return node
+      },
+    })
+    const snap1 = baseSnapshot({
+      annotationFontEpoch: 1,
+      plantDisplay: normalizePlantDisplay({ showZoneLabels: true }),
+    })
+    const labels = buildZoneOverlayLabels(snap1)
+    expect(labels.length).toBeGreaterThan(0)
+    layer.sync(labels, snap1)
+    const initialCount = count
+    expect(destroyed).toEqual([])
+    layer.sync(labels, baseSnapshot({ annotationFontEpoch: 2 }))
+    expect(destroyed.length).toBe(initialCount)
+    expect(count).toBe(initialCount * 2)
+    layer.dispose()
+  })
+})

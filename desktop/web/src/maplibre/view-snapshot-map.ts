@@ -60,6 +60,7 @@ export interface ViewSnapshotRequest<Snapshot = unknown> {
   readonly pixelRatio?: number
   readonly background: MapBackgroundPresentation
   readonly terrain?: TerrainLayerState
+  readonly lidar?: readonly unknown[]
   readonly lidarVectors?: readonly VectorDisplayLayer[]
   readonly scene: ViewSnapshotScene<Snapshot>
   /** How long to wait for the background and its tiles before reading anyway. */
@@ -115,17 +116,21 @@ interface ViewSnapshotMapLibreMap extends SceneHostMap, MapLibreCameraDriverMap,
 interface ViewSnapshotMapLibre {
   readonly Map: new (options: MapLibreMapConstructorOptions) => unknown
   readonly addProtocol: MapLibreApi['addProtocol']
+  readonly removeProtocol?: MapLibreApi['removeProtocol']
 }
 
 type ViewSnapshotSceneLayerFactory<Snapshot = unknown> = (
   options: Omit<SceneHostLayerOptions<Snapshot, never>, 'painter'>,
 ) => SceneHostLayer<Snapshot, never>
 
+interface ViewSnapshotRasterDisplay { sync(layers: readonly unknown[], beforeId: string | undefined): void; dispose(): void }
+
 export interface ViewSnapshotMapOptions<Snapshot = unknown> {
   /** The Satellite configuration the background band reads (`readSatelliteConfig`); required, like the band's. */
   readonly readSatelliteConfig: () => SatelliteConfig
   /** Builds the off-screen map's scene host layer (the caller supplies the Pixi painter factory; contracts §6). */
   readonly createSceneLayer: ViewSnapshotSceneLayerFactory<Snapshot>
+  readonly createRasterDisplay?: (map: unknown, maplibre: ViewSnapshotMapLibre) => ViewSnapshotRasterDisplay
   readonly loadMapLibre?: () => Promise<ViewSnapshotMapLibre>
   readonly loadTerrainSupport?: (maplibre: ViewSnapshotMapLibre) => Promise<TerrainProtocolSupport>
   readonly mountBackground?: (options: MapBackgroundOptions) => MapBackgroundHandle
@@ -169,6 +174,7 @@ interface SnapshotInstance<Snapshot = unknown> {
   background: MapBackgroundHandle | null
   terrainProtocols: TerrainProtocolSupport | null
   terrainState: TerrainLayerState | null
+  rasters: ViewSnapshotRasterDisplay | null
   vectors: VectorResultsDisplay | null
   sceneLayer: SceneHostLayer<Snapshot, never> | null
   width: number
@@ -233,16 +239,7 @@ export function createViewSnapshotMap<Snapshot = unknown>(options: ViewSnapshotM
     const container = doc.createElement('div')
     container.setAttribute('aria-hidden', 'true')
     container.dataset.canopiViewSnapshot = ''
-    Object.assign(container.style, {
-      position: 'fixed',
-      left: '-100000px',
-      top: '0',
-      width: `${request.width}px`,
-      height: `${request.height}px`,
-      visibility: 'hidden',
-      pointerEvents: 'none',
-      contain: 'strict',
-    })
+    Object.assign(container.style, { position: 'fixed', left: '-100000px', top: '0', width: `${request.width}px`, height: `${request.height}px`, visibility: 'hidden', pointerEvents: 'none', contain: 'strict' })
     doc.body.appendChild(container)
     const tileAuth = new BasemapTileAuth()
     let map: ViewSnapshotMapLibreMap
@@ -285,6 +282,7 @@ export function createViewSnapshotMap<Snapshot = unknown>(options: ViewSnapshotM
       background: null,
       terrainProtocols: null,
       terrainState: null,
+      rasters: null,
       vectors: null,
       sceneLayer: null,
       width: request.width,
@@ -298,9 +296,10 @@ export function createViewSnapshotMap<Snapshot = unknown>(options: ViewSnapshotM
       created.broken = new Error('The snapshot map lost its WebGL context.')
       created.teardown.abort()
     }
-    // Tile and style errors only mark the snapshot incomplete. They are never
-    // logged here: an official tile URL carries the Google key.
-    const onError = () => { created.tileErrors += 1 }
+    const onError = (event?: unknown) => {
+      const status = (event as { readonly error?: { readonly status?: number } } | undefined)?.error?.status
+      if (status !== 404 && status !== 204) created.tileErrors += 1
+    }
     map.on('webglcontextlost', onContextLost)
     map.on('error', onError)
     created.releaseListeners = () => {
@@ -406,8 +405,9 @@ export function createViewSnapshotMap<Snapshot = unknown>(options: ViewSnapshotM
     }
     // No Retry button here: each capture is one, so a Basemap that failed while offline downloads again (ADR 0004).
     background.retry(request.background)
-    const terrainMissing = await syncSnapshotTerrain(current, request.terrain ?? null, VIEW_SNAPSHOT_SCENE_LAYER_ID, options.loadTerrainSupport)
+    syncSnapshotRasters(current, request.lidar, options.createRasterDisplay)
     syncSnapshotVectorResults(current, request, VIEW_SNAPSHOT_SCENE_LAYER_ID)
+    const terrainMissing = await syncSnapshotTerrain(current, request.terrain ?? null, VIEW_SNAPSHOT_SCENE_LAYER_ID, options.loadTerrainSupport)
     throwIfAborted(request.signal)
     if (current.teardown.signal.aborted) throw current.broken ?? new Error('The snapshot map was released during a capture.')
     const targetView = driver.frames.viewFrame.peek().view
@@ -550,25 +550,22 @@ export function createViewSnapshotMap<Snapshot = unknown>(options: ViewSnapshotM
   }
 }
 
+function syncSnapshotRasters<Snapshot>(current: SnapshotInstance<Snapshot>, lidar: readonly unknown[] | undefined, factory: ViewSnapshotMapOptions<Snapshot>['createRasterDisplay']): void {
+  if (lidar && lidar.length > 0 && !current.rasters && factory) current.rasters = factory(current.map, current.maplibre)
+  current.rasters?.sync(lidar ?? [], VIEW_SNAPSHOT_SCENE_LAYER_ID)
+}
+
 async function teardownInstance<Snapshot>(instance: SnapshotInstance<Snapshot>, timeoutMs: number): Promise<void> {
   if (!instance.teardown.signal.aborted) instance.teardown.abort()
   const errors: unknown[] = []
   try {
-    // A scene layer whose initialization hung never finishes disposing; the map goes anyway.
-    if (instance.sceneLayer) {
-      await bounded(instance.sceneLayer.dispose(), timeoutMs, 'The snapshot scene did not dispose in time.')
-    }
-  } catch (error) {
-    errors.push(error)
-  }
+    if (instance.sceneLayer) await bounded(instance.sceneLayer.dispose(), timeoutMs, 'The snapshot scene did not dispose in time.')
+  } catch (error) { errors.push(error) }
   instance.sceneLayer = null
-  try { instance.vectors?.dispose(); instance.background?.dispose() } catch (error) { errors.push(error) }
-  instance.vectors = null
-  instance.background = null
+  try { instance.rasters?.dispose(); instance.vectors?.dispose(); instance.background?.dispose() } catch (error) { errors.push(error) }
+  instance.rasters = null; instance.vectors = null; instance.background = null
   try { instance.driver?.dispose() } catch (error) { errors.push(error) }
-  instance.driver = null
-  instance.tileAuth.clear()
-  instance.releaseListeners()
+  instance.driver = null; instance.tileAuth.clear(); instance.releaseListeners()
   try { instance.map.remove() } catch (error) { errors.push(error) }
   instance.container.remove()
   if (errors.length > 0) reportMapError('View snapshot map teardown failed:', errors[0])
