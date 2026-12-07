@@ -543,55 +543,51 @@ fn assert_whole_grid_e2e_outputs(
     let display_vector_path = lib_root.join(format!("display-vector/{sha}.geojson"));
     assert!(display_vector_path.is_file());
     drop(conn);
-    let desc = library
-        .display_descriptor(&canopi_types::lidar::LidarDisplayRequest {
-            kind: canopi_types::library::LibraryItemRole::Derived,
-            entity_id: catch_receipt.item_ids[0].clone(),
-            expected_generation_id: None,
-            relief: false,
-            retry: false,
-        })
-        .expect("vector display descriptor");
-    assert_eq!(desc.state, canopi_types::lidar::LidarDisplayState::Ready);
+    assert_vector_display_and_sampling(library, &catch_receipt.item_ids[0], &catch_head.id, &sha);
+    let reopened = LidarLibrary::open(root).unwrap();
+    assert!(asset_path.is_file() && display_vector_path.is_file());
+    let _ = reopened.library_snapshot().unwrap();
+    drop(reopened);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+fn assert_vector_display_and_sampling(lib: &LidarLibrary, id: &str, gen_id: &str, sha: &str) {
+    use canopi_types::library::LibraryItemRole::Derived;
+    use canopi_types::lidar::*;
+    let req = |exp: Option<&str>| LidarDisplayRequest {
+        kind: Derived,
+        entity_id: id.to_string(),
+        expected_generation_id: exp.map(str::to_string),
+        relief: false,
+        retry: false,
+    };
+    let desc = lib.display_descriptor(&req(None)).unwrap();
     assert_eq!(
-        (desc.prepared_assets, desc.total_assets, desc.assets.len()),
-        (1, 1, 1)
+        (desc.state, desc.prepared_assets, desc.total_assets),
+        (LidarDisplayState::Ready, 1, 1)
     );
     assert!(
         desc.assets[0]
             .path
             .ends_with(&format!("display-vector/{sha}.geojson"))
     );
-    let [west, south, east, north] = desc.assets[0].bounds;
-    assert!((-5.0..=10.0).contains(&west) && (41.0..=52.0).contains(&south));
-    assert!(west < east && south < north);
-    let stale = library
-        .display_descriptor(&canopi_types::lidar::LidarDisplayRequest {
-            kind: canopi_types::library::LibraryItemRole::Derived,
-            entity_id: catch_receipt.item_ids[0].clone(),
-            expected_generation_id: Some("stale-gen".to_string()),
-            relief: false,
-            retry: false,
-        })
-        .expect("stale vector display descriptor");
-    assert_eq!(stale.state, canopi_types::lidar::LidarDisplayState::Stale);
-    let sampled = library
-        .sample_points(&canopi_types::lidar::LidarSamplePointsRequest {
-            targets: vec![canopi_types::lidar::LidarSampleTarget {
-                kind: canopi_types::library::LibraryItemRole::Derived,
-                entity_id: catch_receipt.item_ids[0].clone(),
-                expected_generation_id: catch_head.id.clone(),
-            }],
+    let [w, s, e, n] = desc.assets[0].bounds;
+    assert!((-5.0..=10.0).contains(&w) && (41.0..=52.0).contains(&s) && w < e && s < n);
+    let stale = lib.display_descriptor(&req(Some("stale"))).unwrap();
+    assert_eq!(stale.state, LidarDisplayState::Stale);
+    let target = LidarSampleTarget {
+        kind: Derived,
+        entity_id: id.to_string(),
+        expected_generation_id: gen_id.to_string(),
+    };
+    let s = lib
+        .sample_points(&LidarSamplePointsRequest {
+            targets: vec![target],
             points: vec![[1.6, 47.4]],
         })
-        .expect("sampling vector derived item must not error");
+        .unwrap();
     assert!(matches!(
-        sampled.as_slice(),
-        [canopi_types::lidar::LidarSampleSeries::Unavailable { .. }]
+        s.as_slice(),
+        [LidarSampleSeries::Unavailable { .. }]
     ));
-    let reopened = LidarLibrary::open(root).unwrap();
-    assert!(asset_path.is_file() && display_vector_path.is_file());
-    let _ = reopened.library_snapshot().unwrap();
-    drop(reopened);
-    let _ = std::fs::remove_dir_all(root);
 }
