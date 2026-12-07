@@ -24,8 +24,16 @@ type Geometry = Pick<PdfPage, 'width' | 'height' | 'frame'> & { bodyTop?: number
 const orientations = (view: PdfPageView = {}) => !view.orientation || view.orientation === 'auto' ? ['portrait', 'landscape'] as const : [view.orientation]
 export function printableCanvas(canvas: CanvasPrintSnapshot, layers: readonly string[], plantColors?: PdfPlantColors): CanvasPrintSnapshot {
   const selected = (name: string) => layers.includes(name) && (canvas.layers.find(l => l.name === name)?.opacity ?? 1) > 0
-  return { ...(canvas.symbolScale === undefined ? {} : { symbolScale: canvas.symbolScale }), layers: canvas.layers, plants: selected('plants') ? recolorPlants(canvas.plants, plantColors) : [], zones: selected('zones') ? canvas.zones : [],
-    annotations: selected('annotations') ? canvas.annotations : [], measurements: selected('measurement-guides') ? canvas.measurements : [] }
+  return {
+    ...(canvas.symbolScale === undefined ? {} : { symbolScale: canvas.symbolScale }),
+    ...(canvas.displayOptions ? { displayOptions: canvas.displayOptions } : {}),
+    ...(canvas.planeOrigin ? { planeOrigin: canvas.planeOrigin } : {}),
+    layers: canvas.layers,
+    plants: selected('plants') ? recolorPlants(canvas.plants, plantColors) : [],
+    zones: selected('zones') ? canvas.zones : [],
+    annotations: selected('annotations') ? canvas.annotations : [],
+    measurements: selected('measurement-guides') ? canvas.measurements : [],
+  }
 }
 
 export interface PdfLayoutOptions {

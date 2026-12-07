@@ -102,6 +102,57 @@ describe('Canvas PDF page plan', () => {
       }
     }
   })
+  it('preserves displayOptions in printableCanvas for crowns, trunk dots, and hidden zone labels', () => {
+    const base = input()
+    const withCanopyAndZone: PdfInput = {
+      ...base,
+      canvas: {
+        ...base.canvas,
+        layers: [...base.canvas.layers, { name: 'zones', visible: true, opacity: 1 }],
+        plants: base.canvas.plants,
+        zones: [{
+          name: 'Orchard Bed',
+          path: 'M0 0 L20 0 L20 10 L0 10 Z',
+          bounds: { x: 0, y: 0, width: 20, height: 10 },
+          fill: '#2e7d32',
+          geometry: {
+            kind: 'polygon',
+            points: [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 10 }, { x: 0, y: 10 }],
+          },
+        }],
+      },
+    }
+    const setup = {
+      paper: 'A4' as const,
+      layers: ['plants', 'zones'],
+      areas: [{ id: 'all', name: 'Garden', bounds: { x: -2, y: -2, width: 34, height: 16 } }],
+    }
+    const defaultPlan = buildPdfPlan(withCanopyAndZone, setup, text(), labels)
+    const defaultDetail = defaultPlan.pages.find((p) => p.kind === 'detail')!
+    const defaultPaths = defaultDetail.operations.filter((op) => op.kind === 'path').length
+    const defaultZoneLabels = defaultDetail.operations
+      .filter((op) => op.kind === 'text' && op.line.runs.map((r) => r.text).join('') === 'Z01')
+    expect(defaultZoneLabels.length).toBeGreaterThan(0)
+
+    const customPlan = buildPdfPlan(
+      {
+        ...withCanopyAndZone,
+        canvas: {
+          ...withCanopyAndZone.canvas,
+          displayOptions: { showCrowns: true, showTrunkDot: true, showZoneLabels: false },
+        },
+      },
+      setup,
+      text(),
+      labels,
+    )
+    const customDetail = customPlan.pages.find((p) => p.kind === 'detail')!
+    const customPaths = customDetail.operations.filter((op) => op.kind === 'path').length
+    const customZoneLabels = customDetail.operations
+      .filter((op) => op.kind === 'text' && op.line.runs.map((r) => r.text).join('') === 'Z01')
+    expect(customPaths).toBeGreaterThan(defaultPaths)
+    expect(customZoneLabels).toHaveLength(0)
+  })
 })
 
 it('serializes measurement strokes at the encoder precision shared by native previews', () => {

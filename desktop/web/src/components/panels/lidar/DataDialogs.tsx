@@ -95,8 +95,10 @@ function AnalyzeRequest({ request }: { readonly request: Extract<DataDialog, { k
   const sourceId = from
     ? sources[0]?.id ?? null
     : defaultAnalysisSource(sources, design.map((entry) => ({ id: entry.id, inputId: byId.get(entry.id)?.parentId ?? null })), request.itemId)
-  // The prefill is read once, when the dialog opens: the settings and outputs of the run that produced the result.
+  // The prefill is read once, when the dialog opens: caller-supplied values (e.g. Site data's Analyze tab) or the
+  // settings and outputs of the run that produced the result.
   const [prefill] = useState((): AnalysisForm | null => {
+    if (request.prefill) return request.prefill
     const provenance = from?.provenance
     const entry = provenance ? findAnalysis(provenance.analysis_id) : null
     if (!provenance || !entry || !fixedInput) return null

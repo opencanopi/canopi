@@ -252,7 +252,11 @@ const thumbnailCache = createSavedViewThumbnailCache({
 /** Asks for a view's thumbnail now; draws it only when its key changed. */
 export function requestSavedViewThumbnail(view: SavedView, siteData?: SavedViewThumbnailSiteData): ReadonlySignal<SavedViewThumbnail> {
   // A menu asks outside render; nothing here should subscribe its caller.
-  return thumbnailCache.request(view, untracked(() => savedViewThumbnailKey(view, siteData)), siteData)
+  const { resolvedSiteData, key } = untracked(() => {
+    const resolved = siteData ?? thumbnailBridge.siteDataReader?.(view)
+    return { resolvedSiteData: resolved, key: savedViewThumbnailKey(view, resolved) }
+  })
+  return thumbnailCache.request(view, key, resolvedSiteData)
 }
 
 /** The thumbnail of a view as last drawn, without asking for one. */
