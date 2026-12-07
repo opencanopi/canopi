@@ -33,6 +33,10 @@ import { terrainAnalysisQuantity } from '../../app/data-library/item-types'
 import { ANALYSIS_REGISTRY } from '../../generated/analysis-registry'
 import { writeStoreHealth } from '../../failures/health'
 
+function resolveImportUnits(unit?: { readonly label: string | null; readonly unknown: boolean }): string {
+  return unit ? (unit.unknown ? '' : (unit.label ?? 'm')) : 'm'
+}
+
 function webOffersForQuantity(quantity: RasterQuantity, units: string): AnalysisOffer[] {
   const isMetres = units === 'm' || units === 'metre' || units === 'metres'
   return ANALYSIS_REGISTRY.map((entry) => {
@@ -531,12 +535,13 @@ export function createBrowserDataLibraryPort(options?: {
       const id = createUuid()
       const timestamp = now()
       const generationId = `${id}-g1`
+      const units = resolveImportUnits(unit)
       const item: LibraryItemSummary = {
         id,
         name,
         role: 'Source',
         item_type: { kind: 'Raster', quantity },
-        units: unit ? (unit.unknown ? '' : (unit.label ?? 'm')) : 'm',
+        units,
         state: 'Ready',
         generation_id: generationId,
         bounds: decoded?.bounds ?? null,
@@ -550,7 +555,7 @@ export function createBrowserDataLibraryPort(options?: {
         provenance: null,
         freshness: { state: 'Current' },
         run: null,
-        offers: webOffersForQuantity(quantity, unit ? (unit.unknown ? '' : (unit.label ?? 'm')) : 'm'),
+        offers: webOffersForQuantity(quantity, units),
         dependents: 0,
         created_at: timestamp,
       }
