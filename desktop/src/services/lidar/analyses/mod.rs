@@ -11,6 +11,7 @@
 //! generation's chunks are revoked, and the job stays as processing history.
 
 mod terrain;
+mod whole_grid;
 mod windowed;
 
 use super::LidarLibrary;
@@ -142,43 +143,13 @@ pub(crate) trait AnalysisExecutor: Sync {
     }
 }
 
-/// Whole-grid executor placeholder registered for each whole-grid analysis
-/// (`canopi-library` owns the portable whole-grid algorithms; Desktop whole-grid
-/// job dispatch wires onto these entries in the runner stream).
-struct WholeGridExecutor {
-    id: &'static str,
-}
-
-impl AnalysisExecutor for WholeGridExecutor {
-    fn analysis_id(&self) -> &'static str {
-        self.id
-    }
-
-    fn run(&self, _context: &RunContext<'_>) -> Result<ExecutorOutcome, String> {
-        Err(format!(
-            "Whole-grid analysis '{}' is registered in the analysis registry; Desktop runner dispatch lands in the hydrology runner stream.",
-            self.id
-        ))
-    }
-}
-
-static CONTOURS_EXECUTOR: WholeGridExecutor = WholeGridExecutor {
-    id: "terrain.contours",
-};
-static WATER_FLOW_EXECUTOR: WholeGridExecutor = WholeGridExecutor {
-    id: "hydrology.water-flow",
-};
-static CATCHMENT_EXECUTOR: WholeGridExecutor = WholeGridExecutor {
-    id: "hydrology.catchment",
-};
-
 static EXECUTORS: &[&dyn AnalysisExecutor] = &[
     &terrain::SLOPE,
     &terrain::ASPECT,
     &terrain::FROST_POCKETS,
-    &CONTOURS_EXECUTOR,
-    &WATER_FLOW_EXECUTOR,
-    &CATCHMENT_EXECUTOR,
+    &whole_grid::CONTOURS,
+    &whole_grid::WATER_FLOW,
+    &whole_grid::CATCHMENT,
 ];
 
 /// The executor of one registered analysis.
