@@ -23,6 +23,13 @@ import { join, relative, sep } from 'node:path'
 /** The last 2.0.x before the readers (2.1-M33): the reader release is the first stable tag above it. */
 export const LAST_BEFORE_READERS = 'v2.0.3'
 
+/**
+ * The earliest minor that introduced the current frozen store schema generation (`.canopi` v10, `canopi-library` v26,
+ * `settings.json` v2). Bumped only when a release adds a new store schema version & frozen fixture generation above 2.1,
+ * so `2.1.x` and `2.2.0` (which share the 2.1 store format) both test rollback against `v2.0.x` rather than `v2.1.x`.
+ */
+export const FROZEN_STORE_FORMAT_MINOR: readonly [number, number] = [2, 1]
+
 export interface RollbackContext {
   /** Every tag name of the repository; only stable `vX.Y.Z` tags count. */
   readonly tags: readonly string[]
@@ -62,6 +69,7 @@ const minorOf = (raw: string | undefined): readonly [number, number] | undefined
   return [Number(match[1]), Number(match[2])]
 }
 const compare = (a: Version, b: Version) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
+const compareMinor = (a: readonly [number, number], b: readonly [number, number]) => a[0] - b[0] || a[1] - b[1]
 
 /** The refs the rollback lane builds and reads for `context`; throws naming what is missing or misplaced. */
 export function resolveRollbackRefs(context: RollbackContext): RollbackRefs {
@@ -77,10 +85,13 @@ export function resolveRollbackRefs(context: RollbackContext): RollbackRefs {
   if (writerRef) throw new Error(`writer_ref ${writerRef} applies to a maintenance branch run (release/<major>.<minor>), not to ${branch}`)
   const floor = version(LAST_BEFORE_READERS) as Version
   const candMinor = minorOf(context.candidateVersion)
+  const ceilingMinor = candMinor
+    ? (compareMinor(candMinor, FROZEN_STORE_FORMAT_MINOR) < 0 ? candMinor : FROZEN_STORE_FORMAT_MINOR)
+    : undefined
   const latest = context.tags.flatMap((tag) => {
     const parsed = version(tag)
     if (!parsed || compare(parsed, floor) <= 0) return []
-    if (candMinor && !(parsed[0] < candMinor[0] || (parsed[0] === candMinor[0] && parsed[1] < candMinor[1]))) return []
+    if (ceilingMinor && compareMinor([parsed[0], parsed[1]], ceilingMinor) >= 0) return []
     return [{ tag, parsed }]
   }).sort((a, b) => compare(b.parsed, a.parsed))[0]
   if (!latest) {
