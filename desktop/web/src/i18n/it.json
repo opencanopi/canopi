@@ -2293,6 +2293,30 @@
       "copyFailed": "Impossibile copiare i valori",
       "readFailed": "Impossibile leggere i valori lungo questa linea",
       "retry": "Riprova"
+    },
+    "sourceChanged": "Origine modificata",
+    "tabs": {
+      "analyze": "Analizza"
+    },
+    "catchmentPick": {
+      "prompt": "Fai clic sui corsi d’acqua per gli sbocchi",
+      "picked": "{{n}} selezionati",
+      "done": "Fine",
+      "cancel": "Annulla",
+      "pickOnMap": "Scegli sulla mappa",
+      "pickingActive": "Selezione sulla mappa…",
+      "removeOutlet": "Rimuovi sbocco {{index}}",
+      "outletLabel": "Sbocco {{index}}"
+    },
+    "analyze": {
+      "run": "Avvia analisi",
+      "advanced": "Avanzate",
+      "webOverLimit": "Questo file di terreno è troppo grande per essere analizzato nel browser. Aprilo nell’app desktop per eseguire questa analisi."
+    },
+    "jobSteps": {
+      "staging": "Preparazione",
+      "routing": "Calcolo flusso",
+      "drawing": "Disegno"
     }
   },
   "webStorage": {

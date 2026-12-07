@@ -13,6 +13,12 @@
 .hint { margin: 0; padding: 0 var(--space-3) var(--space-2); color: var(--color-text-muted); font-size: var(--text-xs); }
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 0 var(--space-3) var(--space-2); border-bottom: 1px solid var(--color-border); }
+.tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1); padding: 0 var(--space-3) var(--space-2); border-bottom: 1px solid var(--color-border); }
+.tab { position: relative; min-height: var(--control-size-md); padding: 0 var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-secondary); font: inherit; font-size: var(--text-sm); font-weight: 400; cursor: pointer; }
+.tab:hover:not([aria-disabled='true']) { background: var(--color-control-hover); color: var(--color-text); }
+.tab[aria-selected='true'] { border-color: var(--color-border-strong); background: var(--color-accent-soft); color: var(--color-text); font-weight: 600; }
+.tab[aria-disabled='true'] { color: var(--color-text-muted); cursor: default; }
+@media (pointer: coarse) { .tab, .toolButton { min-height: 44px; } }
 .toolButton { position: relative; display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-size-md); padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--text-sm); cursor: pointer; }
 .toolButton:hover:not([aria-disabled='true']) { background: var(--color-control-hover); }
 .toolButton[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent-ink); }

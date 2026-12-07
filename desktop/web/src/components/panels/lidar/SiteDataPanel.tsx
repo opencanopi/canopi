@@ -6,7 +6,7 @@ import { formatCoordinates } from '../../../app/geocoding/coordinates'
 import { analyzeItem, beginDataImport, openDataLibrary } from '../../../app/data-library/library-navigation'
 import { installLidarLibraryObserver, lidarLibrary, readCurrentLidarPresentation } from '../../../app/data-library/library-store'
 import { armProfile, profileAvailable } from '../../../app/data-library/profile'
-import { siteDataViewFor, type SiteDataView } from '../../../app/data-library/site-data-view'
+import { setSiteDataTab, siteDataViewFor } from '../../../app/data-library/site-data-view'
 import { pin, unpin } from '../../../app/data-library/site-transients'
 import { siteValues } from '../../../app/data-library/site-values'
 import { referenceRows } from '../../../app/data-library/reference-tree'
@@ -18,6 +18,7 @@ import { ToolIcon } from '../../canvas/toolbar-icons'
 import { ControlIcon } from '../../shared/ControlIcon'
 import { DockPanelHeader } from '../../shared/DockPanelHeader'
 import { ProfileChart } from './ProfileChart'
+import { SiteDataAnalyzeView } from './SiteDataAnalyzeView'
 import { rowElement, SiteDataList } from './SiteData'
 import styles from './site-data.module.css'
 
@@ -47,6 +48,15 @@ export function SiteDataPanel() {
     rowElement(body.current, reveal.id)?.scrollIntoView?.({ block: 'nearest' })
   }, [reveal])
 
+  const items = readCurrentLidarPresentation()
+  const library = lidarLibrary.value
+  const eligible = referenceRows(items).filter((item) => {
+    const summary = library?.items.find((candidate) => candidate.id === item.id)
+    return summary?.state === 'Ready' && acceptsAnalysis(summary)
+  })
+  const sourceId = defaultAnalysisSource(eligible, items, view.openItem.value)
+  const activeTab = sourceId ? view.activeTab.value : 'site-data'
+
   return (
     <aside className={styles.panel} aria-label={t('canvas.layers.siteData')}>
       <DockPanelHeader
@@ -58,12 +68,43 @@ export function SiteDataPanel() {
           </button>
         )}
       />
-      <PinLine />
-      <Toolbar view={view} />
-      <div ref={body} className={styles.body} onScroll={(event) => { view.scrollTop = event.currentTarget.scrollTop }}>
-        <SiteDataList view={view} />
+      <div className={styles.tabs} role="tablist" aria-label={t('canvas.layers.siteData')}>
+        <button
+          type="button"
+          role="tab"
+          className={styles.tab}
+          aria-selected={activeTab === 'site-data'}
+          onClick={() => setSiteDataTab(view, 'site-data')}
+        >
+          {t('canvas.layers.siteData')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className={styles.tab}
+          aria-selected={activeTab === 'analyze'}
+          aria-disabled={sourceId ? undefined : true}
+          onClick={() => { if (sourceId) setSiteDataTab(view, 'analyze') }}
+        >
+          {t('siteData.tabs.analyze')}
+          {!sourceId && <ButtonTooltip label={t('siteData.analyzeNeedsData')} side="bottom" />}
+        </button>
       </div>
-      <ProfileChart />
+      {activeTab === 'site-data' ? (
+        <>
+          <PinLine />
+          <Toolbar />
+          <div ref={body} className={styles.body} onScroll={(event) => { view.scrollTop = event.currentTarget.scrollTop }}>
+            <SiteDataList view={view} />
+          </div>
+          <ProfileChart />
+        </>
+      ) : (
+        <SiteDataAnalyzeView
+          sourceId={sourceId!}
+          onRunAnalysis={(analysisId) => { if (sourceId) analyzeItem(sourceId, { analysisId }) }}
+        />
+      )}
     </aside>
   )
 }
@@ -90,31 +131,13 @@ function PinLine() {
   return <p className={styles.hint}>{coarse ? t('siteData.hintTouch') : t('siteData.hint')}</p>
 }
 
-function Toolbar({ view }: { readonly view: SiteDataView }) {
-  const items = readCurrentLidarPresentation()
-  const library = lidarLibrary.value
-  // A ready item in this Design that an analysis accepts (spec §1.10 "Toolbar"): an engine or grid problem still counts,
-  // and Analyze names it. Analyze runs on the item it is sent, with Analyze's own default Source.
-  const eligible = referenceRows(items).filter((item) => {
-    const summary = library?.items.find((candidate) => candidate.id === item.id)
-    return summary?.state === 'Ready' && acceptsAnalysis(summary)
-  })
-  const sourceId = defaultAnalysisSource(eligible, items, view.openItem.value)
+function Toolbar() {
   const canProfile = profileAvailable.value
   const profiling = currentCanvasTool.value === 'profile'
   return (
     <div className={styles.toolbar}>
       <button type="button" className={styles.toolButton} onClick={() => { void beginDataImport() }}>
         {t('canvas.lidar.library.import')}
-      </button>
-      <button
-        type="button"
-        className={styles.toolButton}
-        aria-disabled={sourceId ? undefined : true}
-        onClick={() => { if (sourceId) analyzeItem(sourceId) }}
-      >
-        {t('canvas.lidar.library.analyze')}
-        {!sourceId && <ButtonTooltip label={t('siteData.analyzeNeedsData')} side="bottom" />}
       </button>
       <button
         type="button"

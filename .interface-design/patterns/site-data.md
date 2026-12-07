@@ -4,7 +4,8 @@ Read the [design system](../system.md) first; ownership: [data library guide](..
 
 ## Panel
 
-- Its own rail button under Layers (topographic rings, Ctrl 2), 440 px. Header: "Site data", Library (opens the Data library), close; a pinned point adds its coordinates and Unpin. Toolbar: Import…, Analyze…, Profile (pressed while armed).
+- Its own rail button under Layers (topographic rings, Ctrl 2), 440 px. Header: "Site data", Library (opens the Data library), close; a pinned point adds its coordinates and Unpin. Below the header sits a `[Site data | Analyze]` tab switcher (Analyze is disabled with a tooltip when no eligible item is ready); the Site data tab shows a 2-button toolbar (`Import…`, `Profile`, pressed while armed).
+- The Analyze tab shows unified Terrain (Slope, Aspect, Frost pockets, Contour lines) and Water (Water flow, Catchments) analyses with a pinned `Run analysis` footer, Catchment `Pick on map` (floating top-center `Click streams for outlets · N picked · Done · Esc` chip, `Esc` hidden on touch), and a Web pre-flight `over_web_limit` banner suppressing picking when a file exceeds the browser limit.
 - Analyze… and Profile stay in place when unusable: disabled, with a tooltip naming what to add or show first.
 - View state (open item, collapsed sources, filter, scroll) survives switching panels and clears with the Design; the pin and the profile end whenever Site data stops being the open panel (switching panels, closing it, switching Design).
 - A filter appears above more than 8 items; it keeps a match's source visible and turns reordering off.

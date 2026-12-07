@@ -2293,6 +2293,30 @@
       "copyFailed": "无法复制数值",
       "readFailed": "无法读取这条线上的数值",
       "retry": "重试"
+    },
+    "sourceChanged": "源数据已更改",
+    "tabs": {
+      "analyze": "分析"
+    },
+    "catchmentPick": {
+      "prompt": "点击水流选择出水口",
+      "picked": "已选 {{n}} 个",
+      "done": "完成",
+      "cancel": "取消",
+      "pickOnMap": "在地图上选择",
+      "pickingActive": "正在地图上选择…",
+      "removeOutlet": "移除出水口 {{index}}",
+      "outletLabel": "出水口 {{index}}"
+    },
+    "analyze": {
+      "run": "运行分析",
+      "advanced": "高级",
+      "webOverLimit": "此地形文件过大，无法在浏览器中分析。请在桌面应用中打开并运行此分析。"
+    },
+    "jobSteps": {
+      "staging": "准备中",
+      "routing": "计算水流",
+      "drawing": "绘制中"
     }
   },
   "webStorage": {
