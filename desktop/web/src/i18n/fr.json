@@ -2293,6 +2293,30 @@
       "copyFailed": "Impossible de copier les valeurs",
       "readFailed": "Impossible de lire les valeurs le long de cette ligne",
       "retry": "Réessayer"
+    },
+    "sourceChanged": "Source modifiée",
+    "tabs": {
+      "analyze": "Analyser"
+    },
+    "catchmentPick": {
+      "prompt": "Cliquer sur les cours d’eau pour les exutoires",
+      "picked": "{{n}} sélectionné(s)",
+      "done": "Terminer",
+      "cancel": "Annuler",
+      "pickOnMap": "Choisir sur la carte",
+      "pickingActive": "Sélection sur la carte…",
+      "removeOutlet": "Retirer l’exutoire {{index}}",
+      "outletLabel": "Exutoire {{index}}"
+    },
+    "analyze": {
+      "run": "Lancer l’analyse",
+      "advanced": "Avancé",
+      "webOverLimit": "Ce fichier de terrain est trop volumineux pour être analysé dans le navigateur. Ouvrez-le dans l’application de bureau pour lancer cette analyse."
+    },
+    "jobSteps": {
+      "staging": "Préparation",
+      "routing": "Calcul du flux",
+      "drawing": "Tracé"
     }
   },
   "webStorage": {

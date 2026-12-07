@@ -2293,6 +2293,30 @@
       "copyFailed": "Não foi possível copiar os valores",
       "readFailed": "Não foi possível ler os valores ao longo desta linha",
       "retry": "Tentar novamente"
+    },
+    "sourceChanged": "Origem alterada",
+    "tabs": {
+      "analyze": "Analisar"
+    },
+    "catchmentPick": {
+      "prompt": "Clique nos cursos de água para as saídas",
+      "picked": "{{n}} selecionados",
+      "done": "Concluir",
+      "cancel": "Cancelar",
+      "pickOnMap": "Escolher no mapa",
+      "pickingActive": "Escolhendo no mapa…",
+      "removeOutlet": "Remover saída {{index}}",
+      "outletLabel": "Saída {{index}}"
+    },
+    "analyze": {
+      "run": "Executar análise",
+      "advanced": "Avançado",
+      "webOverLimit": "Este arquivo de terreno é grande demais para analisar no navegador. Abra-o no aplicativo desktop para executar esta análise."
+    },
+    "jobSteps": {
+      "staging": "Preparando",
+      "routing": "Calculando fluxo",
+      "drawing": "Desenhando"
     }
   },
   "webStorage": {

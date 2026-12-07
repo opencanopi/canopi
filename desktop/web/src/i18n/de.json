@@ -2293,6 +2293,30 @@
       "copyFailed": "Die Werte konnten nicht kopiert werden",
       "readFailed": "Die Werte entlang dieser Linie konnten nicht gelesen werden",
       "retry": "Erneut versuchen"
+    },
+    "sourceChanged": "Quelle geändert",
+    "tabs": {
+      "analyze": "Analysieren"
+    },
+    "catchmentPick": {
+      "prompt": "Auf Gewässer für Auslässe klicken",
+      "picked": "{{n}} gewählt",
+      "done": "Fertig",
+      "cancel": "Abbrechen",
+      "pickOnMap": "Auf Karte wählen",
+      "pickingActive": "Auswahl auf Karte…",
+      "removeOutlet": "Auslass {{index}} entfernen",
+      "outletLabel": "Auslass {{index}}"
+    },
+    "analyze": {
+      "run": "Analyse starten",
+      "advanced": "Erweitert",
+      "webOverLimit": "Diese Geländedatei ist zu groß für die Analyse im Browser. Öffnen Sie sie in der Desktop-App, um diese Analyse auszuführen."
+    },
+    "jobSteps": {
+      "staging": "Vorbereiten",
+      "routing": "Abfluss berechnen",
+      "drawing": "Zeichnen"
     }
   },
   "webStorage": {

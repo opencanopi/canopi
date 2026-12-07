@@ -15,6 +15,7 @@ import { InspectionLens } from './InspectionLens'
 import { LockedMoveToast } from './LockedMoveToast'
 import { PlantAppearancePopovers } from './PlantAppearancePopovers'
 import { PlantLabelsChip } from './PlantLabelsChip'
+import { CatchmentPickChip } from './CatchmentPickChip'
 import { SelectionChip } from './SelectionChip'
 import { SiteOnboarding } from './SiteOnboarding'
 import { SpeciesFocusChip } from './SpeciesFocusChip'
@@ -72,6 +73,7 @@ function CanvasChromeContent({ projection, canvasRef, stampChooser, myLocation, 
       <InspectionLens canvasRef={canvasRef} />
       {children}
       {!locating && !phoneLayout.value && <SelectionChip />}
+      {!locating && <CatchmentPickChip />}
       {!locating && <CanvasOverview />}
       <DisplayLegend />
       {/* Phones show the top chips in the context bar. */}

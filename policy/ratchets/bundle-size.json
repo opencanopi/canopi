@@ -87,9 +87,9 @@
       "tolerance": 0.05
     },
     "desktop chunk: SiteDataPanel": {
-      "ceiling": 33596,
+      "ceiling": 41000,
       "tolerance": 0.05,
-      "bead": "canopi-f47t.52.5"
+      "bead": "canopi-5ys2.3"
     },
     "desktop chunk: Slider": {
       "ceiling": 635,

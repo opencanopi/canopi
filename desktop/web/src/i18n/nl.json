@@ -2293,6 +2293,30 @@
       "copyFailed": "De waarden konden niet worden gekopieerd",
       "readFailed": "De waarden langs deze lijn konden niet worden gelezen",
       "retry": "Opnieuw proberen"
+    },
+    "sourceChanged": "Bron gewijzigd",
+    "tabs": {
+      "analyze": "Analyseren"
+    },
+    "catchmentPick": {
+      "prompt": "Klik op waterlopen voor uitlaten",
+      "picked": "{{n}} gekozen",
+      "done": "Gereed",
+      "cancel": "Annuleren",
+      "pickOnMap": "Kies op kaart",
+      "pickingActive": "Kiezen op kaart…",
+      "removeOutlet": "Uitlaat {{index}} verwijderen",
+      "outletLabel": "Uitlaat {{index}}"
+    },
+    "analyze": {
+      "run": "Analyse uitvoeren",
+      "advanced": "Geavanceerd",
+      "webOverLimit": "Dit terreinbestand is te groot om in de browser te analyseren. Open het in de desktop-app om deze analyse uit te voeren."
+    },
+    "jobSteps": {
+      "staging": "Voorbereiden",
+      "routing": "Stroming berekenen",
+      "drawing": "Tekenen"
     }
   },
   "webStorage": {

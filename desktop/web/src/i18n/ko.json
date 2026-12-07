@@ -2293,6 +2293,30 @@
       "copyFailed": "값을 복사할 수 없습니다",
       "readFailed": "이 선을 따라 값을 읽을 수 없습니다",
       "retry": "재시도"
+    },
+    "sourceChanged": "원본 변경됨",
+    "tabs": {
+      "analyze": "분석"
+    },
+    "catchmentPick": {
+      "prompt": "출구를 선택하려면 물길을 클릭하세요",
+      "picked": "{{n}}개 선택됨",
+      "done": "완료",
+      "cancel": "취소",
+      "pickOnMap": "지도에서 선택",
+      "pickingActive": "지도에서 선택 중…",
+      "removeOutlet": "출구 {{index}} 제거",
+      "outletLabel": "출구 {{index}}"
+    },
+    "analyze": {
+      "run": "분석 실행",
+      "advanced": "고급",
+      "webOverLimit": "이 지형 파일은 브라우저에서 분석하기에 너무 큽니다. 데스크톱 앱에서 열어 실행하세요."
+    },
+    "jobSteps": {
+      "staging": "준비 중",
+      "routing": "흐름 계산",
+      "drawing": "그리는 중"
     }
   },
   "webStorage": {

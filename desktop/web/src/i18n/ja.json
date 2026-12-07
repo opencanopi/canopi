@@ -2293,6 +2293,30 @@
       "copyFailed": "値をコピーできませんでした",
       "readFailed": "この線上の値を読み取れませんでした",
       "retry": "再試行"
+    },
+    "sourceChanged": "ソースが変更されました",
+    "tabs": {
+      "analyze": "分析"
+    },
+    "catchmentPick": {
+      "prompt": "流路をクリックして流出点を選択",
+      "picked": "{{n}}件選択済み",
+      "done": "完了",
+      "cancel": "キャンセル",
+      "pickOnMap": "地図上で選択",
+      "pickingActive": "地図上で選択中…",
+      "removeOutlet": "流出点{{index}}を削除",
+      "outletLabel": "流出点 {{index}}"
+    },
+    "analyze": {
+      "run": "分析を実行",
+      "advanced": "詳細設定",
+      "webOverLimit": "この地形ファイルはブラウザで分析するには大きすぎます。デスクトップアプリで開いて実行してください。"
+    },
+    "jobSteps": {
+      "staging": "準備中",
+      "routing": "流路計算",
+      "drawing": "描画中"
     }
   },
   "webStorage": {

@@ -10,8 +10,12 @@ import { designSessionStore } from '../document-session/store'
 import { selectPanel } from '../shell/state'
 import { readCurrentLidarPresentation } from './library-store'
 
+export type SiteDataPanelTab = 'site-data' | 'analyze'
+
 export interface SiteDataView {
   readonly sessionIdentity: object
+  /** Active tab inside the Site data panel: the layer list or the unified Analyze view. */
+  readonly activeTab: Signal<SiteDataPanelTab>
   /** The one item whose settings show under its row; null when every row is closed. */
   readonly openItem: Signal<string | null>
   /** Collapsed rows: item ids, and `analysis:<definitionId>` for an analysis group line. Expanded by default. */
@@ -30,6 +34,7 @@ export function siteDataViewFor(sessionIdentity: object): SiteDataView {
   if (owner?.sessionIdentity === sessionIdentity) return owner
   owner = {
     sessionIdentity,
+    activeTab: signal<SiteDataPanelTab>('site-data'),
     openItem: signal(null),
     collapsed: signal(new Set()),
     filter: signal(''),
@@ -55,8 +60,13 @@ export function showInSiteData(id: string): void {
   }
   batch(() => {
     selectPanel('site-data')
+    view.activeTab.value = 'site-data'
     view.collapsed.value = new Set([...view.collapsed.peek()].filter((key) => !expand.has(key)))
     view.openItem.value = id
     view.reveal.value = { id }
   })
+}
+
+export function setSiteDataTab(view: SiteDataView, tab: SiteDataPanelTab): void {
+  view.activeTab.value = tab
 }

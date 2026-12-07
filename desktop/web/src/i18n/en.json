@@ -2293,6 +2293,30 @@
       "copyFailed": "Couldn’t copy the values",
       "readFailed": "Couldn’t read the values along this line",
       "retry": "Retry"
+    },
+    "sourceChanged": "Source changed",
+    "tabs": {
+      "analyze": "Analyze"
+    },
+    "catchmentPick": {
+      "prompt": "Click streams for outlets",
+      "picked": "{{n}} picked",
+      "done": "Done",
+      "cancel": "Cancel",
+      "pickOnMap": "Pick on map",
+      "pickingActive": "Picking on map…",
+      "removeOutlet": "Remove outlet {{index}}",
+      "outletLabel": "Outlet {{index}}"
+    },
+    "analyze": {
+      "run": "Run analysis",
+      "advanced": "Advanced",
+      "webOverLimit": "This terrain file is too large to analyze in the browser. Open it in the Desktop app to run this analysis."
+    },
+    "jobSteps": {
+      "staging": "Staging",
+      "routing": "Routing",
+      "drawing": "Drawing"
     }
   },
   "webStorage": {
