@@ -61,7 +61,7 @@ export function DataDialogs() {
       </div>
     )}
     {dialog?.kind === 'import' && <ImportDataDialog paths={dialog.paths} onClose={closeDataDialog} />}
-    {dialog?.kind === 'analyze' && <AnalyzeRequest key={`${dialog.itemId ?? ''}-${dialog.from ?? ''}`} request={dialog} />}
+    {dialog?.kind === 'analyze' && <AnalyzeRequest key={`${dialog.itemId ?? ''}-${dialog.from ?? ''}-${dialog.analysisId ?? ''}`} request={dialog} />}
   </>
 }
 

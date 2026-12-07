@@ -38,8 +38,8 @@ describe('DataDialogs Analyze prefill', () => {
     document.body.appendChild(host)
   })
 
-  afterEach(() => {
-    act(() => {
+  afterEach(async () => {
+    await act(() => {
       closeDataDialog()
       render(null, host)
     })
@@ -48,7 +48,7 @@ describe('DataDialogs Analyze prefill', () => {
     mockedStore.currentDesign!.value = null
   })
 
-  it('forwards caller prefill (e.g. Site Data picked catchment outlets) into AnalyzeDialog and enables Run', () => {
+  it('forwards caller prefill (e.g. Site Data picked catchment outlets) into AnalyzeDialog and enables Run', async () => {
     const outletsJson = JSON.stringify([[4.9, 52.3], [4.91, 52.31]])
     const snapshot: LibrarySnapshot = librarySnapshot([
       sourceItem('a', 'Ground', {
@@ -66,7 +66,7 @@ describe('DataDialogs Analyze prefill', () => {
       },
     }
 
-    act(() => {
+    await act(() => {
       render(<DataDialogs />, host)
       analyzeItem('a', {
         analysisId: 'hydrology.catchment',
