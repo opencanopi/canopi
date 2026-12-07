@@ -871,7 +871,7 @@ export type LibraryItemSummary = {
  *  Point clouds and vector results join this union with the analyses that
  *  produce them.
  */
-export type LibraryItemType = { kind: "Raster"; quantity: RasterQuantity };
+export type LibraryItemType = { kind: "Raster"; quantity: RasterQuantity } | { kind: "Vector"; feature: VectorFeature };
 
 // How a settled `library_jobs` row ended (contracts §8); present exactly when the state is settled.
 export type LibraryJobOutcome =
@@ -1121,7 +1121,7 @@ export type LidarPresentationSection = {
 	entries: LidarPresentationEntry[],
 };
 
-export type LidarRamp = "Relief" | "Terrain" | "Earth" | "Greens" | "YellowRed" | "Magma" | "Gray";
+export type LidarRamp = "Relief" | "Terrain" | "Earth" | "Greens" | "YellowRed" | "Magma" | "Gray" | "Blues";
 
 // State of a library item: its operation while it runs, then a fixed result.
 export type LidarResultState = "Preparing" | "Ready" | "Failed" |
@@ -1653,7 +1653,13 @@ export type RasterQuantity =
 // Terrain aspect, clockwise degrees from north (derived only).
 "Aspect" |
 // Local depression depth indicating frost pockets, in metres (derived only).
-"FrostPockets";
+"FrostPockets" |
+// Upslope contributing drainage area, in square metres (derived only).
+"UpslopeArea" |
+// Topographic wetness index (derived only).
+"WetnessIndex" |
+// Ponding depth inside terrain sinks, in metres (derived only).
+"PondingDepth";
 
 // What a Recent Design's file says about it, read when the list is shown.
 export type RecentDesignPreview = { kind: "read"; plant_count: number; zone_count: number;
@@ -2732,6 +2738,15 @@ export type UpdateProgress = {
 	// The payload's size when the server announced one.
 	total: number | null,
 };
+
+// What a derived vector library item represents.
+export type VectorFeature =
+// Elevation contour lines (`elevation_m`).
+"Contours" |
+// Stream network lines with Strahler order (`order`).
+"Streams" |
+// Drainage catchment polygons (`outlet`, `area_m2`).
+"Catchments";
 
 // Identifier of a zone in a Design scene.
 export type ZoneId = string & { readonly __brand: "ZoneId" };

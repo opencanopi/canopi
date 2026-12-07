@@ -4,7 +4,7 @@
 import type { LibraryItemType } from './contracts'
 import type { LocaleKey } from './locale-keys'
 
-export type AnalysisGroup = "terrain"
+export type AnalysisGroup = "terrain" | "water"
 export type AnalysisLane = { readonly kind: 'geolibre-windowed'; readonly halo: number } | { readonly kind: 'whole-grid'; readonly maxCells: number }
 export type GridRequirement = "projected-metre-grid" | "metre-values"
 export type ParamUnit = "metre" | "square-metre" | "degree"
@@ -13,6 +13,7 @@ export type AnalysisParamKind =
   | { readonly type: 'number'; readonly min: number; readonly max: number; readonly step: number; readonly unit: ParamUnit }
   | { readonly type: 'integer'; readonly min: number; readonly max: number }
   | { readonly type: 'boolean' }
+  | { readonly type: 'points'; readonly min: number; readonly max: number }
 
 export interface AnalysisParamSpec {
   readonly key: string
@@ -64,6 +65,7 @@ export interface AnalysisEntry {
 
 export const ANALYSIS_GROUPS: readonly { readonly key: AnalysisGroup; readonly labelKey: LocaleKey }[] = [
   { key: "terrain", labelKey: "analyses.groups.terrain" },
+  { key: "water", labelKey: "analyses.groups.water" },
 ]
 
 export const ANALYSIS_REGISTRY: readonly AnalysisEntry[] = [
@@ -149,11 +151,221 @@ export const ANALYSIS_REGISTRY: readonly AnalysisEntry[] = [
       },
     ],
   },
+  {
+    id: "terrain.contours",
+    version: 1,
+    group: "terrain",
+    titleKey: "analyses.terrain.contours.title",
+    summaryKey: "analyses.terrain.contours.summary",
+    lane: { kind: 'whole-grid', maxCells: 25000000 },
+    inputs: [
+      { key: "dem", accepts: [{ kind: 'Raster', quantity: "GroundElevation" }], requires: ["projected-metre-grid", "metre-values"] },
+    ],
+    params: [
+      {
+        key: "interval",
+        labelKey: "analyses.terrain.contours.params.interval.label",
+        helpKey: "analyses.terrain.contours.params.interval.help",
+        kind: { type: 'number', min: 0.1, max: 100.0, step: 0.1, unit: "metre" },
+        default: 1.0,
+        advanced: false,
+        visibleWhen: null,
+        optionLabelKeys: {  },
+      },
+      {
+        key: "base",
+        labelKey: "analyses.terrain.contours.params.base.label",
+        helpKey: "analyses.terrain.contours.params.base.help",
+        kind: { type: 'number', min: -500.0, max: 5000.0, step: 1.0, unit: "metre" },
+        default: 0.0,
+        advanced: true,
+        visibleWhen: null,
+        optionLabelKeys: {  },
+      },
+      {
+        key: "smooth",
+        labelKey: "analyses.terrain.contours.params.smooth.label",
+        helpKey: "analyses.terrain.contours.params.smooth.help",
+        kind: { type: 'integer', min: 1, max: 25 },
+        default: 9,
+        advanced: true,
+        visibleWhen: null,
+        optionLabelKeys: {  },
+      },
+      {
+        key: "tolerance",
+        labelKey: "analyses.terrain.contours.params.tolerance.label",
+        helpKey: "analyses.terrain.contours.params.tolerance.help",
+        kind: { type: 'number', min: 0.0, max: 45.0, step: 1.0, unit: "degree" },
+        default: 10.0,
+        advanced: true,
+        visibleWhen: null,
+        optionLabelKeys: {  },
+      },
+    ],
+    outputs: [
+      {
+        key: "contours",
+        labelKey: "analyses.terrain.contours.outputs.contours",
+        item: { kind: 'Vector', feature: "Contours" },
+        units: { kind: 'fixed', value: "m" },
+        optional: false,
+        defaultSelected: true,
+        presentable: true,
+      },
+    ],
+  },
+  {
+    id: "hydrology.water-flow",
+    version: 1,
+    group: "water",
+    titleKey: "analyses.hydrology.water-flow.title",
+    summaryKey: "analyses.hydrology.water-flow.summary",
+    lane: { kind: 'whole-grid', maxCells: 25000000 },
+    inputs: [
+      { key: "dem", accepts: [{ kind: 'Raster', quantity: "GroundElevation" }], requires: ["projected-metre-grid", "metre-values"] },
+    ],
+    params: [
+      {
+        key: "depressions",
+        labelKey: "analyses.hydrology.water-flow.params.depressions.label",
+        helpKey: "analyses.hydrology.water-flow.params.depressions.help",
+        kind: { type: 'choice', options: ["breach", "fill"] },
+        default: "breach",
+        advanced: false,
+        visibleWhen: null,
+        optionLabelKeys: { "breach": "analyses.hydrology.water-flow.params.depressions.options.breach", "fill": "analyses.hydrology.water-flow.params.depressions.options.fill" },
+      },
+      {
+        key: "max_breach_m",
+        labelKey: "analyses.hydrology.water-flow.params.max_breach_m.label",
+        helpKey: "analyses.hydrology.water-flow.params.max_breach_m.help",
+        kind: { type: 'number', min: 5.0, max: 500.0, step: 5.0, unit: "metre" },
+        default: 50.0,
+        advanced: true,
+        visibleWhen: { param: "depressions", equals: "breach" },
+        optionLabelKeys: {  },
+      },
+      {
+        key: "stream_area_m2",
+        labelKey: "analyses.hydrology.water-flow.params.stream_area_m2.label",
+        helpKey: "analyses.hydrology.water-flow.params.stream_area_m2.help",
+        kind: { type: 'number', min: 100.0, max: 1000000.0, step: 100.0, unit: "square-metre" },
+        default: 10000.0,
+        advanced: false,
+        visibleWhen: null,
+        optionLabelKeys: {  },
+      },
+    ],
+    outputs: [
+      {
+        key: "upslope_area",
+        labelKey: "analyses.hydrology.water-flow.outputs.upslope_area",
+        item: { kind: 'Raster', quantity: "UpslopeArea" },
+        units: { kind: 'fixed', value: "m²" },
+        optional: true,
+        defaultSelected: true,
+        presentable: true,
+      },
+      {
+        key: "streams",
+        labelKey: "analyses.hydrology.water-flow.outputs.streams",
+        item: { kind: 'Vector', feature: "Streams" },
+        units: { kind: 'fixed', value: "" },
+        optional: true,
+        defaultSelected: true,
+        presentable: true,
+      },
+      {
+        key: "wetness",
+        labelKey: "analyses.hydrology.water-flow.outputs.wetness",
+        item: { kind: 'Raster', quantity: "WetnessIndex" },
+        units: { kind: 'fixed', value: "" },
+        optional: true,
+        defaultSelected: false,
+        presentable: true,
+      },
+      {
+        key: "ponding",
+        labelKey: "analyses.hydrology.water-flow.outputs.ponding",
+        item: { kind: 'Raster', quantity: "PondingDepth" },
+        units: { kind: 'fixed', value: "m" },
+        optional: true,
+        defaultSelected: false,
+        presentable: true,
+      },
+    ],
+  },
+  {
+    id: "hydrology.catchment",
+    version: 1,
+    group: "water",
+    titleKey: "analyses.hydrology.catchment.title",
+    summaryKey: "analyses.hydrology.catchment.summary",
+    lane: { kind: 'whole-grid', maxCells: 25000000 },
+    inputs: [
+      { key: "dem", accepts: [{ kind: 'Raster', quantity: "GroundElevation" }], requires: ["projected-metre-grid", "metre-values"] },
+    ],
+    params: [
+      {
+        key: "outlets",
+        labelKey: "analyses.hydrology.catchment.params.outlets.label",
+        helpKey: "analyses.hydrology.catchment.params.outlets.help",
+        kind: { type: 'points', min: 1, max: 16 },
+        default: null,
+        advanced: false,
+        visibleWhen: null,
+        optionLabelKeys: {  },
+      },
+      {
+        key: "snap_m",
+        labelKey: "analyses.hydrology.catchment.params.snap_m.label",
+        helpKey: "analyses.hydrology.catchment.params.snap_m.help",
+        kind: { type: 'number', min: 0.0, max: 100.0, step: 1.0, unit: "metre" },
+        default: 5.0,
+        advanced: false,
+        visibleWhen: null,
+        optionLabelKeys: {  },
+      },
+      {
+        key: "depressions",
+        labelKey: "analyses.hydrology.catchment.params.depressions.label",
+        helpKey: "analyses.hydrology.catchment.params.depressions.help",
+        kind: { type: 'choice', options: ["breach", "fill"] },
+        default: "breach",
+        advanced: true,
+        visibleWhen: null,
+        optionLabelKeys: { "breach": "analyses.hydrology.catchment.params.depressions.options.breach", "fill": "analyses.hydrology.catchment.params.depressions.options.fill" },
+      },
+      {
+        key: "max_breach_m",
+        labelKey: "analyses.hydrology.catchment.params.max_breach_m.label",
+        helpKey: "analyses.hydrology.catchment.params.max_breach_m.help",
+        kind: { type: 'number', min: 5.0, max: 500.0, step: 5.0, unit: "metre" },
+        default: 50.0,
+        advanced: true,
+        visibleWhen: { param: "depressions", equals: "breach" },
+        optionLabelKeys: {  },
+      },
+    ],
+    outputs: [
+      {
+        key: "catchments",
+        labelKey: "analyses.hydrology.catchment.outputs.catchments",
+        item: { kind: 'Vector', feature: "Catchments" },
+        units: { kind: 'fixed', value: "m²" },
+        optional: false,
+        defaultSelected: true,
+        presentable: true,
+      },
+    ],
+  },
 ]
 
 /** Every i18n key the registry names; each locale must define all of them. */
 export const ANALYSIS_I18N_KEYS: readonly string[] = [
   "analyses.groups.terrain",
+  "analyses.groups.water",
   "analyses.terrain.slope.title",
   "analyses.terrain.slope.summary",
   "analyses.terrain.slope.params.unit.label",
@@ -167,4 +379,42 @@ export const ANALYSIS_I18N_KEYS: readonly string[] = [
   "analyses.terrain.frost-pockets.title",
   "analyses.terrain.frost-pockets.summary",
   "analyses.terrain.frost-pockets.outputs.pockets",
+  "analyses.terrain.contours.title",
+  "analyses.terrain.contours.summary",
+  "analyses.terrain.contours.params.interval.label",
+  "analyses.terrain.contours.params.interval.help",
+  "analyses.terrain.contours.params.base.label",
+  "analyses.terrain.contours.params.base.help",
+  "analyses.terrain.contours.params.smooth.label",
+  "analyses.terrain.contours.params.smooth.help",
+  "analyses.terrain.contours.params.tolerance.label",
+  "analyses.terrain.contours.params.tolerance.help",
+  "analyses.terrain.contours.outputs.contours",
+  "analyses.hydrology.water-flow.title",
+  "analyses.hydrology.water-flow.summary",
+  "analyses.hydrology.water-flow.params.depressions.label",
+  "analyses.hydrology.water-flow.params.depressions.help",
+  "analyses.hydrology.water-flow.params.depressions.options.breach",
+  "analyses.hydrology.water-flow.params.depressions.options.fill",
+  "analyses.hydrology.water-flow.params.max_breach_m.label",
+  "analyses.hydrology.water-flow.params.max_breach_m.help",
+  "analyses.hydrology.water-flow.params.stream_area_m2.label",
+  "analyses.hydrology.water-flow.params.stream_area_m2.help",
+  "analyses.hydrology.water-flow.outputs.upslope_area",
+  "analyses.hydrology.water-flow.outputs.streams",
+  "analyses.hydrology.water-flow.outputs.wetness",
+  "analyses.hydrology.water-flow.outputs.ponding",
+  "analyses.hydrology.catchment.title",
+  "analyses.hydrology.catchment.summary",
+  "analyses.hydrology.catchment.params.outlets.label",
+  "analyses.hydrology.catchment.params.outlets.help",
+  "analyses.hydrology.catchment.params.snap_m.label",
+  "analyses.hydrology.catchment.params.snap_m.help",
+  "analyses.hydrology.catchment.params.depressions.label",
+  "analyses.hydrology.catchment.params.depressions.help",
+  "analyses.hydrology.catchment.params.depressions.options.breach",
+  "analyses.hydrology.catchment.params.depressions.options.fill",
+  "analyses.hydrology.catchment.params.max_breach_m.label",
+  "analyses.hydrology.catchment.params.max_breach_m.help",
+  "analyses.hydrology.catchment.outputs.catchments",
 ]

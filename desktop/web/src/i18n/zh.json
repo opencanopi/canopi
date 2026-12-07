@@ -633,7 +633,10 @@
           "OtherContinuous": "其他数值",
           "Slope": "坡度",
           "Aspect": "坡向",
-          "FrostPockets": "霜冻洼地"
+          "FrostPockets": "霜冻洼地",
+          "UpslopeArea": "上坡汇水面积",
+          "WetnessIndex": "土壤湿度指数",
+          "PondingDepth": "积水深度"
         },
         "analyze": "分析…",
         "runAgainWithChanges": "修改设置后重新计算…",
@@ -659,6 +662,11 @@
           "raster": "栅格数据",
           "unknown": "此版本 Canopi 无法识别的数据类型",
           "vector": "矢量数据"
+        },
+        "feature": {
+          "Contours": "等高线",
+          "Streams": "溪流",
+          "Catchments": "汇水区"
         }
       },
       "layers": {
@@ -1711,7 +1719,8 @@
   },
   "analyses": {
     "groups": {
-      "terrain": "地形"
+      "terrain": "地形",
+      "water": "水文"
     },
     "terrain": {
       "slope": {
@@ -1743,6 +1752,31 @@
         "summary": "根据地面高程计算的局部低洼处（1–2 像元邻域），冷空气易在此积聚。",
         "outputs": {
           "pockets": "霜冻洼地"
+        }
+      },
+      "contours": {
+        "title": "Contour lines",
+        "summary": "Elevation lines traced from bare-earth terrain.",
+        "params": {
+          "interval": {
+            "label": "Vertical interval",
+            "help": "Height step between consecutive contour lines."
+          },
+          "base": {
+            "label": "Base elevation",
+            "help": "Reference elevation from which intervals are measured."
+          },
+          "smooth": {
+            "label": "Smoothing",
+            "help": "Moving-average window size along each line."
+          },
+          "tolerance": {
+            "label": "Simplification angle",
+            "help": "Maximum angle change removed when simplifying lines."
+          }
+        },
+        "outputs": {
+          "contours": "Contour lines"
         }
       }
     },
@@ -1810,6 +1844,65 @@
       "noOutputs": "未发布任何内容",
       "current": "当前",
       "refreshNote": "刷新会替换所有使用该结果之处；处理历史会记录每次运行。"
+    },
+    "hydrology": {
+      "water-flow": {
+        "title": "Water flow",
+        "summary": "Drainage paths, streams, soil wetness, and ponding depth from terrain.",
+        "params": {
+          "depressions": {
+            "label": "Depression handling",
+            "help": "How small terrain depressions are crossed before routing water.",
+            "options": {
+              "breach": "Breach barriers",
+              "fill": "Fill depressions"
+            }
+          },
+          "max_breach_m": {
+            "label": "Maximum breach distance",
+            "help": "Longest path carved through a barrier before filling."
+          },
+          "stream_area_m2": {
+            "label": "Stream starting area",
+            "help": "Minimum upslope drainage area needed to start a stream."
+          }
+        },
+        "outputs": {
+          "upslope_area": "Upslope drainage area",
+          "streams": "Streams",
+          "wetness": "Soil wetness",
+          "ponding": "Ponding depth"
+        }
+      },
+      "catchment": {
+        "title": "Catchments",
+        "summary": "Contributing drainage area upstream of one or more outlet points.",
+        "params": {
+          "outlets": {
+            "label": "Outlet points",
+            "help": "Pick one or more points on the map where water exits."
+          },
+          "snap_m": {
+            "label": "Snap distance",
+            "help": "Search radius to snap each outlet onto the nearest flow channel."
+          },
+          "depressions": {
+            "label": "Depression handling",
+            "help": "How small terrain depressions are crossed before routing water.",
+            "options": {
+              "breach": "Breach barriers",
+              "fill": "Fill depressions"
+            }
+          },
+          "max_breach_m": {
+            "label": "Maximum breach distance",
+            "help": "Longest path carved through a barrier before filling."
+          }
+        },
+        "outputs": {
+          "catchments": "Catchments"
+        }
+      }
     }
   },
   "panelRail": {
@@ -2170,7 +2263,8 @@
         "Gray": "灰度",
         "Greens": "绿色",
         "Magma": "岩浆",
-        "YellowRed": "黄–红"
+        "YellowRed": "黄–红",
+        "Blues": "蓝色"
       },
       "reverse": "反转",
       "range": "范围",

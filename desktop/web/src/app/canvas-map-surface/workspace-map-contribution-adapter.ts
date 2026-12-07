@@ -8,10 +8,11 @@ import { readCurrentLidarPresentation } from '../data-library/library-store'
 import { lidarDisplayDescriptors, lidarDisplayLayers } from '../data-library/display'
 import { pin, profileLine } from '../data-library/site-transients'
 import { profileHover } from '../data-library/profile'
-import type { MapLibreApi } from '../../maplibre/loader'
+import type { MapLibreApi, MapLibreMapInstance } from '../../maplibre/loader'
 import type { TerrainLayerState, TerrainProtocolSupport } from '../../maplibre/terrain'
 import { loadMapLibreTerrainSupport } from '../../maplibre/terrain-loader'
 import { createRasterDisplay, type RasterDisplay, type RasterDisplayLayer, type RasterDisplayMap, type RasterDisplayOptions } from '../../maplibre/raster-display/adapter'
+import { createVectorResultsDisplay, type VectorDisplayLayer, type VectorDisplayOptions, type VectorResultsDisplay } from '../../maplibre/vector-results/adapter'
 import type { CanvasMapSurfaceOverlaySnapshot } from './overlays'
 import { USER_LOCATION_OVERLAY_PORT, type UserLocationOverlayPort } from './user-location-overlay-port'
 import type { SiteMapOverlay } from '../../maplibre/site-overlay'
@@ -22,6 +23,7 @@ export type { UserLocationOverlayPort }
 export interface WorkspaceMapContributionSnapshot {
   readonly sessionIdentity: object
   readonly lidar: readonly Readonly<RasterDisplayLayer>[]
+  readonly lidarVectors?: readonly Readonly<VectorDisplayLayer>[]
   readonly terrain: TerrainLayerState
   readonly overlays: CanvasMapSurfaceOverlaySnapshot
 }
@@ -38,6 +40,11 @@ export interface WorkspaceMapContributionAdapter {
     map: RasterDisplayMap,
     options: Pick<RasterDisplayOptions, 'maplibre' | 'onLayersChanged' | 'onLayerStatus'>,
   ) => RasterDisplay
+  /** Create the map-lifetime vector-results display for both Desktop and Web. */
+  readonly createVectorResultsDisplay?: (
+    map: MapLibreMapInstance,
+    options?: VectorDisplayOptions,
+  ) => VectorResultsDisplay
   /**
    * Desktop only: the profile chart's hover point in [lon, lat]. It changes at scrub rate, so it is the one exception to
    * the coarse rule below: it never rides `read`, and the composition feeds it straight to the map's hover source.
@@ -83,9 +90,13 @@ export function readSharedSiteDataAdditions(): WorkspaceMapEditionAdditions {
   }
 }
 
-export function createSharedSiteDataMapCapabilities(): Pick<WorkspaceMapContributionAdapter, 'createRasterDisplay' | 'readSiteHover'> {
+export function createSharedSiteDataMapCapabilities(): Pick<
+  WorkspaceMapContributionAdapter,
+  'createRasterDisplay' | 'createVectorResultsDisplay' | 'readSiteHover'
+> {
   return {
     createRasterDisplay: (map, options) => createRasterDisplay(map, options),
+    createVectorResultsDisplay: (map, options) => createVectorResultsDisplay(map, options),
     readSiteHover: () => {
       const hover = profileHover.value
       return hover ? [hover.lon, hover.lat] : null

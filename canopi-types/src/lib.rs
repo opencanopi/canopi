@@ -11,6 +11,7 @@ pub mod failure;
 pub mod health;
 pub mod ids;
 pub mod library;
+mod library_vector;
 pub mod lidar;
 pub mod locale;
 pub mod location;

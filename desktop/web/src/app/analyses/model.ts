@@ -265,6 +265,8 @@ function defaultValue(param: AnalysisParamSpec, locale: string, system: UnitSyst
       return typeof value === 'number' ? formatParamNumber(param, value, locale, system) : ''
     case 'boolean':
       return typeof value === 'boolean' ? value : false
+    case 'points':
+      return null
   }
 }
 
@@ -303,6 +305,25 @@ export function validateForm(
   return { params, noOutputs, valid: !noOutputs && Object.keys(params).length === 0 }
 }
 
+function numberParamError(
+  param: AnalysisParamSpec,
+  kind: Extract<AnalysisParamSpec['kind'], { type: 'number' | 'integer' }>,
+  value: FormValue,
+  locale: string,
+  system: UnitSystem,
+): ParamError | null {
+  const number = typeof value === 'string' ? parseParamNumber(param, value, locale, system) : null
+  if (number === null) return { code: kind.type === 'integer' ? 'integer' : 'number' }
+  if (kind.type === 'integer' && !Number.isInteger(number)) return { code: 'integer' }
+  const unitProp = kind.type === 'number' ? { unit: kind.unit } : {}
+  if (number < kind.min || number > kind.max) return { code: 'range', min: kind.min, max: kind.max, ...unitProp }
+  if (kind.type === 'number' && kind.step > 0 && (system === 'metric' || paramQuantityKind(kind.unit) === null)) {
+    const steps = (number - kind.min) / kind.step
+    if (Math.abs(steps - Math.round(steps)) > 1e-9) return { code: 'step', step: kind.step, ...unitProp }
+  }
+  return null
+}
+
 function paramError(param: AnalysisParamSpec, value: FormValue, locale: string, system: UnitSystem): ParamError | null {
   const kind = param.kind
   switch (kind.type) {
@@ -310,19 +331,11 @@ function paramError(param: AnalysisParamSpec, value: FormValue, locale: string, 
       return typeof value === 'string' && kind.options.includes(value) ? null : { code: 'required' }
     case 'boolean':
       return null
+    case 'points':
+      return value === null ? { code: 'required' } : null
     case 'number':
-    case 'integer': {
-      const number = typeof value === 'string' ? parseParamNumber(param, value, locale, system) : null
-      if (number === null) return { code: kind.type === 'integer' ? 'integer' : 'number' }
-      if (kind.type === 'integer' && !Number.isInteger(number)) return { code: 'integer' }
-      const unitProp = kind.type === 'number' ? { unit: kind.unit } : {}
-      if (number < kind.min || number > kind.max) return { code: 'range', min: kind.min, max: kind.max, ...unitProp }
-      if (kind.type === 'number' && kind.step > 0 && (system === 'metric' || paramQuantityKind(kind.unit) === null)) {
-        const steps = (number - kind.min) / kind.step
-        if (Math.abs(steps - Math.round(steps)) > 1e-9) return { code: 'step', step: kind.step, ...unitProp }
-      }
-      return null
-    }
+    case 'integer':
+      return numberParamError(param, kind, value, locale, system)
   }
 }
 
@@ -343,6 +356,8 @@ function paramValue(param: AnalysisParamSpec, value: FormValue, locale: string, 
       return typeof value === 'string' ? { Choice: value } : null
     case 'boolean':
       return { Boolean: value === true }
+    case 'points':
+      return null
     case 'number':
     case 'integer': {
       const number = typeof value === 'string' ? parseParamNumber(param, value, locale, system) : null
@@ -435,6 +450,7 @@ function registryDefault(param: AnalysisParamSpec): ParamValue | null {
     case 'number': return typeof value === 'number' ? { Number: value } : null
     case 'integer': return typeof value === 'number' ? { Integer: value } : null
     case 'boolean': return typeof value === 'boolean' ? { Boolean: value } : null
+    case 'points': return null
   }
 }
 

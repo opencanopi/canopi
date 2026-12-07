@@ -36,12 +36,7 @@
       "note": "created by the scenario"
     },
     "i18n/",
-    {
-      "module": "maplibre/vector-results/",
-      "status": "new",
-      "phase": "3",
-      "note": "created by the scenario"
-    },
+    "maplibre/vector-results/",
     "THIRD_PARTY_NOTICES.md"
   ],
   "ideal": 25,

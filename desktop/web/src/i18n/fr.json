@@ -633,7 +633,10 @@
           "OtherContinuous": "Autres valeurs",
           "Slope": "Pente",
           "Aspect": "Exposition",
-          "FrostPockets": "Poches de gel"
+          "FrostPockets": "Poches de gel",
+          "UpslopeArea": "Surface drainée en amont",
+          "WetnessIndex": "Humidité du sol",
+          "PondingDepth": "Profondeur de stagnation"
         },
         "analyze": "Analyser…",
         "runAgainWithChanges": "Recalculer avec des modifications…",
@@ -659,6 +662,11 @@
           "raster": "Données raster",
           "unknown": "Données d’un type que ce Canopi ne connaît pas",
           "vector": "Données vectorielles"
+        },
+        "feature": {
+          "Contours": "Courbes de niveau",
+          "Streams": "Ruisseaux",
+          "Catchments": "Bassins versants"
         }
       },
       "layers": {
@@ -1711,7 +1719,8 @@
   },
   "analyses": {
     "groups": {
-      "terrain": "Terrain"
+      "terrain": "Terrain",
+      "water": "Eau"
     },
     "terrain": {
       "slope": {
@@ -1743,6 +1752,31 @@
         "summary": "Creux locaux (voisinage de 1 à 2 cellules) où l'air froid peut s'accumuler, à partir du relief du sol.",
         "outputs": {
           "pockets": "Poches de gel"
+        }
+      },
+      "contours": {
+        "title": "Courbes de niveau",
+        "summary": "Lignes altimétriques tracées à partir du relief nu.",
+        "params": {
+          "interval": {
+            "label": "Équidistance",
+            "help": "Écart de hauteur entre deux courbes successives."
+          },
+          "base": {
+            "label": "Altitude de base",
+            "help": "Altitude de référence pour compter les intervalles."
+          },
+          "smooth": {
+            "label": "Lissage",
+            "help": "Taille de la fenêtre de lissage le long de chaque ligne."
+          },
+          "tolerance": {
+            "label": "Angle de simplification",
+            "help": "Changement maximal d'angle supprimé lors de la simplification."
+          }
+        },
+        "outputs": {
+          "contours": "Courbes de niveau"
         }
       }
     },
@@ -1810,6 +1844,65 @@
       "noOutputs": "Rien de publié",
       "current": "actuel",
       "refreshNote": "Actualiser remplace le résultat partout où il est utilisé ; l’historique garde une trace de chaque exécution."
+    },
+    "hydrology": {
+      "water-flow": {
+        "title": "Écoulement de l'eau",
+        "summary": "Trajets de drainage, ruisseaux, humidité du sol et profondeur de stagnation.",
+        "params": {
+          "depressions": {
+            "label": "Traitement des cuvettes",
+            "help": "Façon de franchir les petites dépressions du terrain avant le routage.",
+            "options": {
+              "breach": "Ouvrir les seuils",
+              "fill": "Remplir les cuvettes"
+            }
+          },
+          "max_breach_m": {
+            "label": "Distance maximale d'ouverture",
+            "help": "Longueur maximale creusée à travers un seuil avant remplissage."
+          },
+          "stream_area_m2": {
+            "label": "Surface de départ d'un ruisseau",
+            "help": "Surface drainée minimale en amont pour former un ruisseau."
+          }
+        },
+        "outputs": {
+          "upslope_area": "Surface drainée en amont",
+          "streams": "Ruisseaux",
+          "wetness": "Humidité du sol",
+          "ponding": "Profondeur de stagnation"
+        }
+      },
+      "catchment": {
+        "title": "Bassins versants",
+        "summary": "Zone d'alimentation en amont d'un ou plusieurs exutoires.",
+        "params": {
+          "outlets": {
+            "label": "Points d'exutoire",
+            "help": "Choisissez un ou plusieurs points de sortie d'eau sur la carte."
+          },
+          "snap_m": {
+            "label": "Distance d'accrochage",
+            "help": "Rayon de recherche pour caler chaque exutoire sur le chenal le plus proche."
+          },
+          "depressions": {
+            "label": "Traitement des cuvettes",
+            "help": "Façon de franchir les petites dépressions du terrain avant le routage.",
+            "options": {
+              "breach": "Ouvrir les seuils",
+              "fill": "Remplir les cuvettes"
+            }
+          },
+          "max_breach_m": {
+            "label": "Distance maximale d'ouverture",
+            "help": "Longueur maximale creusée à travers un seuil avant remplissage."
+          }
+        },
+        "outputs": {
+          "catchments": "Bassins versants"
+        }
+      }
     }
   },
   "panelRail": {
@@ -2170,7 +2263,8 @@
         "Gray": "Gris",
         "Greens": "Verts",
         "Magma": "Magma",
-        "YellowRed": "Jaune–rouge"
+        "YellowRed": "Jaune–rouge",
+        "Blues": "Bleus"
       },
       "reverse": "Inverser",
       "range": "Plage",

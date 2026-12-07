@@ -64,7 +64,7 @@ const galleryCreatedAt = String(Date.UTC(2026, 8, 12, 9, 30))
 
 /** Offers as native computes them for slope: ground elevation that is ready. */
 function galleryOffers(item: Pick<LibraryItemSummary, 'role' | 'item_type' | 'state'>): AnalysisOffer[] {
-  const unavailable: AnalysisOffer['unavailable'] = item.item_type.quantity !== 'GroundElevation'
+  const unavailable: AnalysisOffer['unavailable'] = item.item_type.kind !== 'Raster' || item.item_type.quantity !== 'GroundElevation'
     ? { reason: 'WrongInput', expected: [{ kind: 'Raster', quantity: 'GroundElevation' }] }
     : item.state !== 'Ready' ? { reason: 'NotReady' } : null
   return [{ analysis_id: 'terrain.slope', unavailable }]
@@ -288,6 +288,7 @@ function analyticValue(item: LibraryItemSummary, lon: number, lat: number): numb
   const y = (lat - south) * 110_540
   const phase = x / 25 + y / 40
   const elevation = 140 + 30 * Math.sin(phase)
+  if (item.item_type.kind !== 'Raster') return null
   switch (item.item_type.quantity) {
     case 'SurfaceElevation': return elevation + 6
     case 'AboveGroundHeight': return 6 + 4 * Math.sin(x / 7)

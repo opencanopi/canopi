@@ -344,6 +344,8 @@ function ParamField({ param, value, system, error, onChange }: {
           <Switch label={t(param.labelKey)} hint={help || undefined} checked={value === true} onChange={onChange} />
         </div>
       )
+    case 'points':
+      return null
     case 'number':
     case 'integer': {
       const suffix = kind.type === 'number' ? paramUnitSuffix(kind.unit, system) : ''

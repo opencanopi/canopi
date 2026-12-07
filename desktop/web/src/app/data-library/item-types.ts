@@ -1,4 +1,4 @@
-import type { LibraryItemType, LidarColourRange, LidarRamp, RasterQuantity } from '../../generated/contracts'
+import type { LibraryItemType, LidarColourRange, LidarRamp, RasterQuantity, VectorFeature } from '../../generated/contracts'
 import { t } from '../../i18n'
 import type { LocaleKey } from '../../generated/locale-keys'
 
@@ -19,6 +19,8 @@ export interface LidarDisplayStyle {
   readonly rescale: readonly [number, number]
   /** Units of `rescale`, for the legend. */
   readonly units: string
+  /** Value stretch: `'log'` for upslope area, `'linear'` otherwise. */
+  readonly stretch?: 'linear' | 'log'
 }
 
 /** What a style needs to know about one item and the entry that shows it. */
@@ -55,6 +57,8 @@ interface RasterQuantityType {
    * purple–orange and blue keeps one meaning on the map.
    */
   readonly ramps: readonly LidarRamp[]
+  /** Value stretch: `'log'` for upslope area, `'linear'` otherwise. */
+  readonly stretch?: 'linear' | 'log'
   /** The range an entry with `range: null` spans, in the item's own units. */
   defaultRange(units: string): LidarColourRange
 }
@@ -76,6 +80,7 @@ const RAMP_COLORMAPS: Readonly<Record<LidarRamp, string>> = {
   YellowRed: 'ylorrd',
   Magma: 'magma',
   Gray: 'gray',
+  Blues: 'blues',
 }
 
 const DATA_RANGE = (): LidarColourRange => ({ mode: 'Data' })
@@ -147,6 +152,37 @@ export const RASTER_QUANTITIES: Readonly<Record<RasterQuantity, RasterQuantityTy
     ramps: ['Magma', 'YellowRed', 'Gray'],
     defaultRange: DATA_RANGE,
   },
+  UpslopeArea: {
+    labelKey: 'canvas.lidar.library.quantity.UpslopeArea',
+    importable: false,
+    declaresUnits: false,
+    profile: null,
+    ramps: ['Blues', 'Gray'],
+    stretch: 'log',
+    defaultRange: DATA_RANGE,
+  },
+  WetnessIndex: {
+    labelKey: 'canvas.lidar.library.quantity.WetnessIndex',
+    importable: false,
+    declaresUnits: false,
+    profile: null,
+    ramps: ['Blues', 'Gray'],
+    defaultRange: DATA_RANGE,
+  },
+  PondingDepth: {
+    labelKey: 'canvas.lidar.library.quantity.PondingDepth',
+    importable: false,
+    declaresUnits: false,
+    profile: null,
+    ramps: ['Blues', 'Gray'],
+    defaultRange: DATA_RANGE,
+  },
+}
+
+const VECTOR_FEATURES: Readonly<Record<VectorFeature, { readonly labelKey: LocaleKey }>> = {
+  Contours: { labelKey: 'canvas.lidar.library.feature.Contours' },
+  Streams: { labelKey: 'canvas.lidar.library.feature.Streams' },
+  Catchments: { labelKey: 'canvas.lidar.library.feature.Catchments' },
 }
 
 /** Quantities a user can declare when importing a source, in menu order. */
@@ -154,6 +190,7 @@ export const IMPORTABLE_QUANTITIES: readonly RasterQuantity[] = (Object.keys(RAS
   .filter((quantity) => RASTER_QUANTITIES[quantity].importable)
 
 export function itemTypeLabel(itemType: LibraryItemType): string {
+  if (itemType.kind === 'Vector') return t(VECTOR_FEATURES[itemType.feature].labelKey)
   return t(RASTER_QUANTITIES[itemType.quantity].labelKey)
 }
 
@@ -162,6 +199,7 @@ export function itemTypeLabel(itemType: LibraryItemType): string {
  * and the profile's curves ask this instead of naming quantities.
  */
 export function profileRole(itemType: LibraryItemType): ProfileRole | null {
+  if (itemType.kind === 'Vector') return null
   return RASTER_QUANTITIES[itemType.quantity].profile
 }
 
@@ -174,12 +212,14 @@ export function kindDisplayDefaults(
   itemType: LibraryItemType,
   units: string,
 ): { readonly ramp: LidarRamp; readonly range: LidarColourRange } {
+  if (itemType.kind === 'Vector') return { ramp: 'Blues', range: DATA_RANGE() }
   const type = RASTER_QUANTITIES[itemType.quantity]
   return { ramp: type.ramps[0]!, range: type.defaultRange(units) }
 }
 
 /** The ramps an open item of this type offers, its default first. */
 export function kindRamps(itemType: LibraryItemType): readonly LidarRamp[] {
+  if (itemType.kind === 'Vector') return []
   return RASTER_QUANTITIES[itemType.quantity].ramps
 }
 
@@ -221,7 +261,15 @@ export function itemTypeStyle(itemType: LibraryItemType, item: RasterStyleInput)
     ? [range.min, range.max]
     : (range.mode === 'CutOutliers' ? item.cutRange : null) ?? item.displayRange ?? [0, 1]
   const rescale: [number, number] = max > min ? [min, max] : [min, min + 1]
-  return { ramp, colormap: RAMP_COLORMAPS[ramp], reversed: item.reversed, rescale, units: item.units }
+  const stretch = itemType.kind === 'Raster' ? RASTER_QUANTITIES[itemType.quantity].stretch : undefined
+  return {
+    ramp,
+    colormap: RAMP_COLORMAPS[ramp],
+    reversed: item.reversed,
+    rescale,
+    units: item.units,
+    ...(stretch ? { stretch } : {}),
+  }
 }
 
 /** Units written straight after the number, without a space (12°, 30%). */

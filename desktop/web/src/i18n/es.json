@@ -633,7 +633,10 @@
           "OtherContinuous": "Otros valores",
           "Slope": "Pendiente",
           "Aspect": "Orientación",
-          "FrostPockets": "Bolsas de helada"
+          "FrostPockets": "Bolsas de helada",
+          "UpslopeArea": "Área de drenaje aguas arriba",
+          "WetnessIndex": "Humedad del suelo",
+          "PondingDepth": "Profundidad de encharcamiento"
         },
         "analyze": "Analizar…",
         "runAgainWithChanges": "Volver a calcular con cambios…",
@@ -659,6 +662,11 @@
           "raster": "Datos ráster",
           "unknown": "Datos de un tipo que este Canopi no reconoce",
           "vector": "Datos vectoriales"
+        },
+        "feature": {
+          "Contours": "Curvas de nivel",
+          "Streams": "Arroyos",
+          "Catchments": "Cuencas"
         }
       },
       "layers": {
@@ -1711,7 +1719,8 @@
   },
   "analyses": {
     "groups": {
-      "terrain": "Terreno"
+      "terrain": "Terreno",
+      "water": "Agua"
     },
     "terrain": {
       "slope": {
@@ -1743,6 +1752,31 @@
         "summary": "Hondonadas locales (vecindario de 1–2 celdas) donde puede acumularse aire frío, a partir de la elevación del suelo.",
         "outputs": {
           "pockets": "Bolsas de helada"
+        }
+      },
+      "contours": {
+        "title": "Contour lines",
+        "summary": "Elevation lines traced from bare-earth terrain.",
+        "params": {
+          "interval": {
+            "label": "Vertical interval",
+            "help": "Height step between consecutive contour lines."
+          },
+          "base": {
+            "label": "Base elevation",
+            "help": "Reference elevation from which intervals are measured."
+          },
+          "smooth": {
+            "label": "Smoothing",
+            "help": "Moving-average window size along each line."
+          },
+          "tolerance": {
+            "label": "Simplification angle",
+            "help": "Maximum angle change removed when simplifying lines."
+          }
+        },
+        "outputs": {
+          "contours": "Contour lines"
         }
       }
     },
@@ -1810,6 +1844,65 @@
       "noOutputs": "Nada publicado",
       "current": "actual",
       "refreshNote": "Actualizar reemplaza el resultado en todos los lugares donde se usa; el historial guarda un registro de cada ejecución."
+    },
+    "hydrology": {
+      "water-flow": {
+        "title": "Water flow",
+        "summary": "Drainage paths, streams, soil wetness, and ponding depth from terrain.",
+        "params": {
+          "depressions": {
+            "label": "Depression handling",
+            "help": "How small terrain depressions are crossed before routing water.",
+            "options": {
+              "breach": "Breach barriers",
+              "fill": "Fill depressions"
+            }
+          },
+          "max_breach_m": {
+            "label": "Maximum breach distance",
+            "help": "Longest path carved through a barrier before filling."
+          },
+          "stream_area_m2": {
+            "label": "Stream starting area",
+            "help": "Minimum upslope drainage area needed to start a stream."
+          }
+        },
+        "outputs": {
+          "upslope_area": "Upslope drainage area",
+          "streams": "Streams",
+          "wetness": "Soil wetness",
+          "ponding": "Ponding depth"
+        }
+      },
+      "catchment": {
+        "title": "Catchments",
+        "summary": "Contributing drainage area upstream of one or more outlet points.",
+        "params": {
+          "outlets": {
+            "label": "Outlet points",
+            "help": "Pick one or more points on the map where water exits."
+          },
+          "snap_m": {
+            "label": "Snap distance",
+            "help": "Search radius to snap each outlet onto the nearest flow channel."
+          },
+          "depressions": {
+            "label": "Depression handling",
+            "help": "How small terrain depressions are crossed before routing water.",
+            "options": {
+              "breach": "Breach barriers",
+              "fill": "Fill depressions"
+            }
+          },
+          "max_breach_m": {
+            "label": "Maximum breach distance",
+            "help": "Longest path carved through a barrier before filling."
+          }
+        },
+        "outputs": {
+          "catchments": "Catchments"
+        }
+      }
     }
   },
   "panelRail": {
@@ -2170,7 +2263,8 @@
         "Gray": "Gris",
         "Greens": "Verdes",
         "Magma": "Magma",
-        "YellowRed": "Amarillo–rojo"
+        "YellowRed": "Amarillo–rojo",
+        "Blues": "Azules"
       },
       "reverse": "Invertir",
       "range": "Rango",

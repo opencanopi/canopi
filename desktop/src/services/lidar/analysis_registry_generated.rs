@@ -2,7 +2,7 @@
 // Source: canopi-types/analysis-registry.json
 
 use canopi_types::analysis_registry as r;
-use canopi_types::library::{LibraryItemType, RasterQuantity};
+use canopi_types::library::{LibraryItemType, RasterQuantity, VectorFeature};
 
 /// Every registered analysis, in registry order.
 pub(crate) static ANALYSIS_REGISTRY: &[r::AnalysisDefinition] = &[
@@ -93,6 +93,244 @@ pub(crate) static ANALYSIS_REGISTRY: &[r::AnalysisDefinition] = &[
                 quantity: RasterQuantity::FrostPockets,
             },
             units: r::OutputUnits::Fixed("m"),
+            optional: false,
+            default_selected: true,
+            presentable: true,
+        }],
+    },
+    r::AnalysisDefinition {
+        id: "terrain.contours",
+        version: 1,
+        group: r::AnalysisGroup::Terrain,
+        lane: r::AnalysisLane::WholeGrid {
+            max_cells: 25000000,
+        },
+        inputs: &[r::AnalysisInputSpec {
+            key: "dem",
+            accepts: &[LibraryItemType::Raster {
+                quantity: RasterQuantity::GroundElevation,
+            }],
+            requires: &[
+                r::GridRequirement::ProjectedMetreGrid,
+                r::GridRequirement::MetreValues,
+            ],
+        }],
+        params: &[
+            r::AnalysisParamSpec {
+                key: "interval",
+                kind: r::AnalysisParamKind::Number {
+                    min: 0.1,
+                    max: 100.0,
+                    step: 0.1,
+                    unit: r::ParamUnit::Metre,
+                },
+                default: r::ParamDefault::Number(1.0),
+                advanced: false,
+                visible_when: None,
+            },
+            r::AnalysisParamSpec {
+                key: "base",
+                kind: r::AnalysisParamKind::Number {
+                    min: -500.0,
+                    max: 5000.0,
+                    step: 1.0,
+                    unit: r::ParamUnit::Metre,
+                },
+                default: r::ParamDefault::Number(0.0),
+                advanced: true,
+                visible_when: None,
+            },
+            r::AnalysisParamSpec {
+                key: "smooth",
+                kind: r::AnalysisParamKind::Integer { min: 1, max: 25 },
+                default: r::ParamDefault::Integer(9),
+                advanced: true,
+                visible_when: None,
+            },
+            r::AnalysisParamSpec {
+                key: "tolerance",
+                kind: r::AnalysisParamKind::Number {
+                    min: 0.0,
+                    max: 45.0,
+                    step: 1.0,
+                    unit: r::ParamUnit::Degree,
+                },
+                default: r::ParamDefault::Number(10.0),
+                advanced: true,
+                visible_when: None,
+            },
+        ],
+        outputs: &[r::AnalysisOutputSpec {
+            key: "contours",
+            item: LibraryItemType::Vector {
+                feature: VectorFeature::Contours,
+            },
+            units: r::OutputUnits::Fixed("m"),
+            optional: false,
+            default_selected: true,
+            presentable: true,
+        }],
+    },
+    r::AnalysisDefinition {
+        id: "hydrology.water-flow",
+        version: 1,
+        group: r::AnalysisGroup::Water,
+        lane: r::AnalysisLane::WholeGrid {
+            max_cells: 25000000,
+        },
+        inputs: &[r::AnalysisInputSpec {
+            key: "dem",
+            accepts: &[LibraryItemType::Raster {
+                quantity: RasterQuantity::GroundElevation,
+            }],
+            requires: &[
+                r::GridRequirement::ProjectedMetreGrid,
+                r::GridRequirement::MetreValues,
+            ],
+        }],
+        params: &[
+            r::AnalysisParamSpec {
+                key: "depressions",
+                kind: r::AnalysisParamKind::Choice {
+                    options: &["breach", "fill"],
+                },
+                default: r::ParamDefault::Choice("breach"),
+                advanced: false,
+                visible_when: None,
+            },
+            r::AnalysisParamSpec {
+                key: "max_breach_m",
+                kind: r::AnalysisParamKind::Number {
+                    min: 5.0,
+                    max: 500.0,
+                    step: 5.0,
+                    unit: r::ParamUnit::Metre,
+                },
+                default: r::ParamDefault::Number(50.0),
+                advanced: true,
+                visible_when: Some(("depressions", "breach")),
+            },
+            r::AnalysisParamSpec {
+                key: "stream_area_m2",
+                kind: r::AnalysisParamKind::Number {
+                    min: 100.0,
+                    max: 1000000.0,
+                    step: 100.0,
+                    unit: r::ParamUnit::SquareMetre,
+                },
+                default: r::ParamDefault::Number(10000.0),
+                advanced: false,
+                visible_when: None,
+            },
+        ],
+        outputs: &[
+            r::AnalysisOutputSpec {
+                key: "upslope_area",
+                item: LibraryItemType::Raster {
+                    quantity: RasterQuantity::UpslopeArea,
+                },
+                units: r::OutputUnits::Fixed("m²"),
+                optional: true,
+                default_selected: true,
+                presentable: true,
+            },
+            r::AnalysisOutputSpec {
+                key: "streams",
+                item: LibraryItemType::Vector {
+                    feature: VectorFeature::Streams,
+                },
+                units: r::OutputUnits::Fixed(""),
+                optional: true,
+                default_selected: true,
+                presentable: true,
+            },
+            r::AnalysisOutputSpec {
+                key: "wetness",
+                item: LibraryItemType::Raster {
+                    quantity: RasterQuantity::WetnessIndex,
+                },
+                units: r::OutputUnits::Fixed(""),
+                optional: true,
+                default_selected: false,
+                presentable: true,
+            },
+            r::AnalysisOutputSpec {
+                key: "ponding",
+                item: LibraryItemType::Raster {
+                    quantity: RasterQuantity::PondingDepth,
+                },
+                units: r::OutputUnits::Fixed("m"),
+                optional: true,
+                default_selected: false,
+                presentable: true,
+            },
+        ],
+    },
+    r::AnalysisDefinition {
+        id: "hydrology.catchment",
+        version: 1,
+        group: r::AnalysisGroup::Water,
+        lane: r::AnalysisLane::WholeGrid {
+            max_cells: 25000000,
+        },
+        inputs: &[r::AnalysisInputSpec {
+            key: "dem",
+            accepts: &[LibraryItemType::Raster {
+                quantity: RasterQuantity::GroundElevation,
+            }],
+            requires: &[
+                r::GridRequirement::ProjectedMetreGrid,
+                r::GridRequirement::MetreValues,
+            ],
+        }],
+        params: &[
+            r::AnalysisParamSpec {
+                key: "outlets",
+                kind: r::AnalysisParamKind::Points { min: 1, max: 16 },
+                default: r::ParamDefault::Required,
+                advanced: false,
+                visible_when: None,
+            },
+            r::AnalysisParamSpec {
+                key: "snap_m",
+                kind: r::AnalysisParamKind::Number {
+                    min: 0.0,
+                    max: 100.0,
+                    step: 1.0,
+                    unit: r::ParamUnit::Metre,
+                },
+                default: r::ParamDefault::Number(5.0),
+                advanced: false,
+                visible_when: None,
+            },
+            r::AnalysisParamSpec {
+                key: "depressions",
+                kind: r::AnalysisParamKind::Choice {
+                    options: &["breach", "fill"],
+                },
+                default: r::ParamDefault::Choice("breach"),
+                advanced: true,
+                visible_when: None,
+            },
+            r::AnalysisParamSpec {
+                key: "max_breach_m",
+                kind: r::AnalysisParamKind::Number {
+                    min: 5.0,
+                    max: 500.0,
+                    step: 5.0,
+                    unit: r::ParamUnit::Metre,
+                },
+                default: r::ParamDefault::Number(50.0),
+                advanced: true,
+                visible_when: Some(("depressions", "breach")),
+            },
+        ],
+        outputs: &[r::AnalysisOutputSpec {
+            key: "catchments",
+            item: LibraryItemType::Vector {
+                feature: VectorFeature::Catchments,
+            },
+            units: r::OutputUnits::Fixed("m²"),
             optional: false,
             default_selected: true,
             presentable: true,

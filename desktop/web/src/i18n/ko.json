@@ -633,7 +633,10 @@
           "OtherContinuous": "기타 값",
           "Slope": "경사",
           "Aspect": "사면 방향",
-          "FrostPockets": "냉기 호수"
+          "FrostPockets": "냉기 호수",
+          "UpslopeArea": "상류 배수 면적",
+          "WetnessIndex": "토양 습윤도",
+          "PondingDepth": "침수 깊이"
         },
         "analyze": "분석…",
         "runAgainWithChanges": "설정을 바꿔 다시 계산…",
@@ -659,6 +662,11 @@
           "raster": "래스터 데이터",
           "unknown": "이 Canopi가 알지 못하는 유형의 데이터",
           "vector": "벡터 데이터"
+        },
+        "feature": {
+          "Contours": "등고선",
+          "Streams": "하천",
+          "Catchments": "유역"
         }
       },
       "layers": {
@@ -1711,7 +1719,8 @@
   },
   "analyses": {
     "groups": {
-      "terrain": "지형"
+      "terrain": "지형",
+      "water": "수문"
     },
     "terrain": {
       "slope": {
@@ -1743,6 +1752,31 @@
         "summary": "지면 고도에서 계산한 찬 공기가 모일 수 있는 국지적 저지대(1~2셀 이웃).",
         "outputs": {
           "pockets": "냉기 호수"
+        }
+      },
+      "contours": {
+        "title": "Contour lines",
+        "summary": "Elevation lines traced from bare-earth terrain.",
+        "params": {
+          "interval": {
+            "label": "Vertical interval",
+            "help": "Height step between consecutive contour lines."
+          },
+          "base": {
+            "label": "Base elevation",
+            "help": "Reference elevation from which intervals are measured."
+          },
+          "smooth": {
+            "label": "Smoothing",
+            "help": "Moving-average window size along each line."
+          },
+          "tolerance": {
+            "label": "Simplification angle",
+            "help": "Maximum angle change removed when simplifying lines."
+          }
+        },
+        "outputs": {
+          "contours": "Contour lines"
         }
       }
     },
@@ -1810,6 +1844,65 @@
       "noOutputs": "게시된 항목 없음",
       "current": "현재",
       "refreshNote": "새로 고침하면 결과가 사용되는 모든 곳에서 교체되며, 기록에는 모든 실행이 남습니다."
+    },
+    "hydrology": {
+      "water-flow": {
+        "title": "Water flow",
+        "summary": "Drainage paths, streams, soil wetness, and ponding depth from terrain.",
+        "params": {
+          "depressions": {
+            "label": "Depression handling",
+            "help": "How small terrain depressions are crossed before routing water.",
+            "options": {
+              "breach": "Breach barriers",
+              "fill": "Fill depressions"
+            }
+          },
+          "max_breach_m": {
+            "label": "Maximum breach distance",
+            "help": "Longest path carved through a barrier before filling."
+          },
+          "stream_area_m2": {
+            "label": "Stream starting area",
+            "help": "Minimum upslope drainage area needed to start a stream."
+          }
+        },
+        "outputs": {
+          "upslope_area": "Upslope drainage area",
+          "streams": "Streams",
+          "wetness": "Soil wetness",
+          "ponding": "Ponding depth"
+        }
+      },
+      "catchment": {
+        "title": "Catchments",
+        "summary": "Contributing drainage area upstream of one or more outlet points.",
+        "params": {
+          "outlets": {
+            "label": "Outlet points",
+            "help": "Pick one or more points on the map where water exits."
+          },
+          "snap_m": {
+            "label": "Snap distance",
+            "help": "Search radius to snap each outlet onto the nearest flow channel."
+          },
+          "depressions": {
+            "label": "Depression handling",
+            "help": "How small terrain depressions are crossed before routing water.",
+            "options": {
+              "breach": "Breach barriers",
+              "fill": "Fill depressions"
+            }
+          },
+          "max_breach_m": {
+            "label": "Maximum breach distance",
+            "help": "Longest path carved through a barrier before filling."
+          }
+        },
+        "outputs": {
+          "catchments": "Catchments"
+        }
+      }
     }
   },
   "panelRail": {
@@ -2170,7 +2263,8 @@
         "Gray": "회색",
         "Greens": "녹색",
         "Magma": "마그마",
-        "YellowRed": "노랑–빨강"
+        "YellowRed": "노랑–빨강",
+        "Blues": "파랑"
       },
       "reverse": "반전",
       "range": "범위",
