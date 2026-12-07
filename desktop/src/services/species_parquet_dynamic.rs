@@ -40,7 +40,15 @@ pub(super) fn field_kind(field: &str) -> DynamicFieldKind {
         | "invasive"
         | "fire_resistant"
         | "deer_resistant"
-        | "thorny" => DynamicFieldKind::Boolean,
+        | "thorny"
+        | "propagated_by_seed"
+        | "propagated_by_cuttings"
+        | "cold_stratification_required"
+        | "serotinous"
+        | "noxious_status"
+        | "invasive_usda"
+        | "weed_potential"
+        | "scented" => DynamicFieldKind::Boolean,
         "height_max_m"
         | "width_max_m"
         | "hardiness_zone_min"
@@ -52,7 +60,8 @@ pub(super) fn field_kind(field: &str) -> DynamicFieldKind {
         | "precip_min_inches"
         | "precip_max_inches"
         | "edibility_rating"
-        | "medicinal_rating" => DynamicFieldKind::Numeric,
+        | "medicinal_rating"
+        | "other_uses_rating" => DynamicFieldKind::Numeric,
         other if other.starts_with("ellenberg_") => DynamicFieldKind::Numeric,
         _ => DynamicFieldKind::Text,
     }
@@ -82,15 +91,23 @@ pub(super) fn is_indexed_field(field: &str) -> bool {
     )
 }
 
-/// Reads a single projected column from `species_shards` into a species-index-aligned vector.
-pub(super) fn load_column_from_shards(
+/// Reads multiple projected columns from `species_shards` in a single pass.
+pub(super) fn load_columns_from_shards(
     shards: &[&Path],
     by_slug: &HashMap<String, usize>,
     len: usize,
-    field: &str,
-) -> Vec<Option<String>> {
-    let mut out = vec![None; len];
-    let cols = ["slug", field];
+    fields: &[&str],
+) -> HashMap<String, Vec<Option<String>>> {
+    let mut out: HashMap<String, Vec<Option<String>>> = fields
+        .iter()
+        .map(|&f| (f.to_owned(), vec![None; len]))
+        .collect();
+    if fields.is_empty() {
+        return out;
+    }
+    let mut cols: Vec<&str> = Vec::with_capacity(fields.len() + 1);
+    cols.push("slug");
+    cols.extend_from_slice(fields);
     for shard in shards {
         let Ok(row_groups) = read_projected_parquet_row_groups(shard, &cols) else {
             continue;
@@ -103,8 +120,12 @@ pub(super) fn load_column_from_shards(
                 let Some(&idx) = by_slug.get(slug) else {
                     continue;
                 };
-                if let Some(val) = row.get(field).filter(|v| !v.trim().is_empty()) {
-                    out[idx] = Some(val.clone());
+                for &field in fields {
+                    if let Some(val) = row.get(field).filter(|v| !v.trim().is_empty())
+                        && let Some(slot) = out.get_mut(field)
+                    {
+                        slot[idx] = Some(val.clone());
+                    }
                 }
             }
         }
@@ -499,5 +520,73 @@ mod tests {
             find_matched_common_name(&species[0], "apple", "en", Some("Apple")),
             None
         );
+    }
+
+    #[test]
+    fn field_kind_matches_every_entry_in_plant_filter_fields_json() {
+        let raw = include_str!("../../../canopi-types/plant-filter-fields.json");
+        let parsed: serde_json::Value = serde_json::from_str(raw).expect("valid json");
+        let fields = parsed["fields"].as_array().expect("fields array");
+        assert!(!fields.is_empty());
+        for entry in fields {
+            let key = entry["key"].as_str().expect("field key");
+            let expected = match entry["kind"].as_str().expect("field kind") {
+                "boolean" => DynamicFieldKind::Boolean,
+                "numeric" => DynamicFieldKind::Numeric,
+                "categorical" => DynamicFieldKind::Text,
+                other => panic!("unexpected kind {other} for {key}"),
+            };
+            assert_eq!(field_kind(key), expected, "mismatch for field {key}");
+        }
+    }
+
+    #[test]
+    fn real_parquet_handle_supports_dynamic_options_extra_filters_and_batch_details() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../canopi-types/fixtures/parquet-parity");
+        let handle = crate::services::species_parquet_adapter::ParquetCatalogHandle::open_dir(&dir)
+            .expect("open parquet parity fixture");
+        let opts = handle.dynamic_filter_options(
+            &[
+                "height_max_m".to_owned(),
+                "nitrogen_fixer".to_owned(),
+                "stratum".to_owned(),
+            ],
+            "en",
+        );
+        assert_eq!(opts[0].field_type, "numeric");
+        let (min_h, _max_h) = opts[0].range.expect("numeric range for height_max_m");
+        assert_eq!(opts[1].field_type, "boolean");
+        assert_eq!(opts[2].field_type, "text");
+
+        let req = canopi_types::species::SpeciesSearchRequest {
+            text: String::new(),
+            filters: canopi_types::species::SpeciesFilter {
+                extra: Some(vec![DynamicFilter {
+                    field: "height_max_m".to_owned(),
+                    op: FilterOp::Gte,
+                    values: vec![min_h.to_string()],
+                }]),
+                ..Default::default()
+            },
+            sort: canopi_types::species::Sort::Name,
+            cursor: None,
+            limit: 50,
+            include_total: true,
+            locale: "en".to_owned(),
+        };
+        let res = handle.search_species(&req, &std::collections::HashSet::new());
+        assert!(!res.items.is_empty());
+        let names: Vec<String> = res
+            .items
+            .iter()
+            .take(3)
+            .map(|i| i.canonical_name.clone())
+            .collect();
+        let details = handle
+            .details_for_canonical_names(&names, "en")
+            .expect("1-pass batch details");
+        assert_eq!(details.len(), names.len());
+        assert_eq!(details[0].canonical_name, names[0]);
     }
 }

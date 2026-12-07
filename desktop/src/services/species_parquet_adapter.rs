@@ -17,7 +17,7 @@ use super::species_parquet_catalog::{IndexedSpecies, ParquetSpeciesCatalog};
 use super::species_parquet_detail::row_to_species_detail;
 use super::species_parquet_dynamic::{
     build_dynamic_filter_options, find_matched_common_name, is_indexed_field,
-    load_column_from_shards, matches_dynamic_filter,
+    load_columns_from_shards, matches_dynamic_filter,
 };
 
 const MAX_SPECIES_BATCH_SIZE: usize = 500;
@@ -105,21 +105,26 @@ impl ParquetCatalogHandle {
         (sp.default_common_name.clone(), locale != "en")
     }
 
-    fn ensure_dynamic_column(&self, field: &str) {
-        if is_indexed_field(field) {
-            return;
-        }
-        if self
-            .dynamic_columns
-            .read()
-            .is_ok_and(|g| g.contains_key(field))
-        {
+    fn ensure_dynamic_columns(&self, fields: &[&str]) {
+        let missing: Vec<&str> = {
+            let guard = self.dynamic_columns.read().ok();
+            fields
+                .iter()
+                .copied()
+                .filter(|f| {
+                    !is_indexed_field(f) && !guard.as_ref().is_some_and(|g| g.contains_key(*f))
+                })
+                .collect()
+        };
+        if missing.is_empty() {
             return;
         }
         let shards = self.shard_refs();
-        let col = load_column_from_shards(&shards, &self.by_slug, self.catalog.len(), field);
+        let loaded = load_columns_from_shards(&shards, &self.by_slug, self.catalog.len(), &missing);
         if let Ok(mut guard) = self.dynamic_columns.write() {
-            guard.entry(field.to_owned()).or_insert(col);
+            for (k, v) in loaded {
+                guard.entry(k).or_insert(v);
+            }
         }
     }
 
@@ -181,9 +186,8 @@ impl ParquetCatalogHandle {
             request.locale.as_str()
         };
         let extra = request.filters.extra.as_deref().unwrap_or(&[]);
-        for df in extra {
-            self.ensure_dynamic_column(&df.field);
-        }
+        let extra_fields: Vec<&str> = extra.iter().map(|df| df.field.as_str()).collect();
+        self.ensure_dynamic_columns(&extra_fields);
         let mut hits = self
             .catalog
             .search(&request.text, locale, self.catalog.len());
@@ -354,9 +358,8 @@ impl ParquetCatalogHandle {
         fields: &[String],
         _locale: &str,
     ) -> Vec<DynamicFilterOptions> {
-        for f in fields {
-            self.ensure_dynamic_column(f);
-        }
+        let field_refs: Vec<&str> = fields.iter().map(String::as_str).collect();
+        self.ensure_dynamic_columns(&field_refs);
         let guard = self.dynamic_columns.read().ok();
         let species = self.catalog.species();
         fields
