@@ -9,6 +9,8 @@ export interface DecodedRasterGrid {
   readonly width: number
   readonly height: number
   readonly bounds: [number, number, number, number]
+  readonly rawBounds?: [number, number, number, number]
+  readonly proj4Def?: string | null
   readonly resolutionM: number
   readonly cellXMetres: number
   readonly cellYMetres: number
@@ -42,24 +44,31 @@ function computeStats(values: Float32Array, nodata: number | null): {
 function toWgs84Bounds(
   rawBbox: readonly number[],
   geoKeys: Record<string, unknown> | null,
-): { readonly bounds: [number, number, number, number]; readonly isProjected: boolean } {
+): { readonly bounds: [number, number, number, number]; readonly isProjected: boolean; readonly proj4Def: string | null } {
   const [minX = 0, minY = 0, maxX = 0, maxY = 0] = rawBbox
   if (geoKeys) {
     try {
       const projObj = geokeysToProj4.toProj4(geoKeys)
       if (projObj.proj4 && !projObj.proj4.includes('+proj=longlat')) {
-        const sw = proj4(projObj.proj4, 'EPSG:4326', [minX, minY])
-        const ne = proj4(projObj.proj4, 'EPSG:4326', [maxX, maxY])
+        const corners = [
+          proj4(projObj.proj4, 'EPSG:4326', [minX, minY]),
+          proj4(projObj.proj4, 'EPSG:4326', [maxX, minY]),
+          proj4(projObj.proj4, 'EPSG:4326', [minX, maxY]),
+          proj4(projObj.proj4, 'EPSG:4326', [maxX, maxY]),
+        ]
+        const lons = corners.map((c) => c[0]!)
+        const lats = corners.map((c) => c[1]!)
         return {
-          bounds: [Math.min(sw[0]!, ne[0]!), Math.min(sw[1]!, ne[1]!), Math.max(sw[0]!, ne[0]!), Math.max(sw[1]!, ne[1]!)],
+          bounds: [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)],
           isProjected: true,
+          proj4Def: projObj.proj4,
         }
       }
     } catch {
       // Fall through to raw bbox when CRS metadata is already geographic or minimal.
     }
   }
-  return { bounds: [minX, minY, maxX, maxY], isProjected: false }
+  return { bounds: [minX, minY, maxX, maxY], isProjected: false, proj4Def: null }
 }
 
 /** Decodes a GeoTIFF buffer into a Float32 grid with WGS84 bounds and finite value stats. */
@@ -71,13 +80,14 @@ export async function decodeGeoTiffBytes(bytes: Uint8Array): Promise<DecodedRast
   const height = image.getHeight()
   const rawBbox = image.getBoundingBox()
   const geoKeys = image.getGeoKeys()
-  const { bounds, isProjected } = toWgs84Bounds(rawBbox, geoKeys ?? null)
+  const { bounds, isProjected, proj4Def } = toWgs84Bounds(rawBbox, geoKeys ?? null)
   const nodata = image.getGDALNoData()
   const rasters = await image.readRasters({ samples: [0] })
   const band = rasters[0] as ArrayLike<number>
   const values = new Float32Array(width * height)
   for (let i = 0; i < values.length; i++) {
-    values[i] = Number(band[i])
+    const v = Number(band[i])
+    values[i] = nodata !== null && v === nodata ? Number.NaN : v
   }
   const rawRes = image.getResolution()
   let cellXMetres = Math.abs(rawRes[0]!)
@@ -92,11 +102,13 @@ export async function decodeGeoTiffBytes(bytes: Uint8Array): Promise<DecodedRast
     cellYMetres = Math.max(1e-3, Math.abs(y1 - y0))
   }
   const resolutionM = (cellXMetres + cellYMetres) / 2
-  const stats = computeStats(values, nodata)
+  const stats = computeStats(values, null)
   return {
     width,
     height,
     bounds,
+    rawBounds: [rawBbox[0] ?? 0, rawBbox[1] ?? 0, rawBbox[2] ?? 0, rawBbox[3] ?? 0],
+    proj4Def,
     resolutionM,
     cellXMetres,
     cellYMetres,
@@ -108,11 +120,24 @@ export async function decodeGeoTiffBytes(bytes: Uint8Array): Promise<DecodedRast
 
 /** Samples a decoded raster grid at WGS84 (lon, lat); returns null outside bounds or on nodata. */
 export function sampleGridPoint(grid: DecodedRasterGrid, lon: number, lat: number): number | null {
-  const [west, south, east, north] = grid.bounds
-  if (lon < west || lon > east || lat < south || lat > north) return null
-  if (east <= west || north <= south || grid.width <= 0 || grid.height <= 0) return null
-  const col = Math.min(grid.width - 1, Math.max(0, Math.floor(((lon - west) / (east - west)) * grid.width)))
-  const row = Math.min(grid.height - 1, Math.max(0, Math.floor(((north - lat) / (north - south)) * grid.height)))
+  if (grid.width <= 0 || grid.height <= 0) return null
+  let x = lon
+  let y = lat
+  let [west, south, east, north] = grid.bounds
+  if (grid.proj4Def && grid.rawBounds) {
+    try {
+      const projected = proj4('EPSG:4326', grid.proj4Def, [lon, lat])
+      x = projected[0]!
+      y = projected[1]!
+      ;[west, south, east, north] = grid.rawBounds
+    } catch {
+      // Fall back to geographic bounds if inverse projection fails.
+    }
+  }
+  if (x < west || x > east || y < south || y > north) return null
+  if (east <= west || north <= south) return null
+  const col = Math.min(grid.width - 1, Math.max(0, Math.floor(((x - west) / (east - west)) * grid.width)))
+  const row = Math.min(grid.height - 1, Math.max(0, Math.floor(((north - y) / (north - south)) * grid.height)))
   const v = grid.values[row * grid.width + col]!
   if (!Number.isFinite(v)) return null
   if (grid.nodata !== null && v === grid.nodata) return null
@@ -141,14 +166,25 @@ function encodeGeoTiffWithTiepoint(
   scaleX: number,
   scaleY: number,
 ): Uint8Array {
-  const numEntries = 12
+  const tileW = Math.min(256, Math.max(16, Math.ceil(width / 16) * 16))
+  const tileH = Math.min(256, Math.max(16, Math.ceil(height / 16) * 16))
+  const tilesAcross = Math.max(1, Math.ceil(width / tileW))
+  const tilesDown = Math.max(1, Math.ceil(height / tileH))
+  const tileCount = tilesAcross * tilesDown
+  const tileByteCount = tileW * tileH * 4
+  const geoKeys = [1, 1, 0, 3, 1024, 0, 1, 2, 1025, 0, 1, 1, 2048, 0, 1, 4326]
+
+  const numEntries = 15
   const ifdOffset = 8
   const ifdSize = 2 + numEntries * 12 + 4
   const scaleOffset = ifdOffset + ifdSize
   const tiepointOffset = scaleOffset + 24
-  const dataOffset = tiepointOffset + 48
-  const dataBytes = width * height * 4
-  const out = new Uint8Array(dataOffset + dataBytes)
+  const geoKeysOffset = tiepointOffset + 48
+  const tileOffsetsArrayOffset = geoKeysOffset + geoKeys.length * 2
+  const tileByteCountsArrayOffset = tileOffsetsArrayOffset + (tileCount > 1 ? tileCount * 4 : 0)
+  const dataOffset = tileByteCountsArrayOffset + (tileCount > 1 ? tileCount * 4 : 0)
+  const totalBytes = dataOffset + tileCount * tileByteCount
+  const out = new Uint8Array(totalBytes)
   const view = new DataView(out.buffer)
 
   out[0] = 0x49
@@ -176,13 +212,24 @@ function encodeGeoTiffWithTiepoint(
   writeTag(258, 3, 1, 32)
   writeTag(259, 3, 1, 1)
   writeTag(262, 3, 1, 1)
-  writeTag(273, 4, 1, dataOffset)
   writeTag(277, 3, 1, 1)
-  writeTag(278, 4, 1, height)
-  writeTag(279, 4, 1, dataBytes)
+  writeTag(322, 4, 1, tileW)
+  writeTag(323, 4, 1, tileH)
+  writeTag(324, 4, tileCount, tileCount > 1 ? tileOffsetsArrayOffset : dataOffset)
+  writeTag(325, 4, tileCount, tileCount > 1 ? tileByteCountsArrayOffset : tileByteCount)
   writeTag(339, 3, 1, 3)
   writeTag(33550, 12, 3, scaleOffset)
   writeTag(33922, 12, 6, tiepointOffset)
+  writeTag(34735, 3, geoKeys.length, geoKeysOffset)
+  // GDAL_NODATA (42113): "nan\0" inline in 4 bytes
+  view.setUint16(pos, 42113, true)
+  view.setUint16(pos + 2, 2, true)
+  view.setUint32(pos + 4, 4, true)
+  out[pos + 8] = 0x6e // 'n'
+  out[pos + 9] = 0x61 // 'a'
+  out[pos + 10] = 0x6e // 'n'
+  out[pos + 11] = 0x00
+  pos += 12
 
   // ModelPixelScaleTag: [scaleX, scaleY, 0]
   view.setFloat64(scaleOffset, scaleX, true)
@@ -193,9 +240,28 @@ function encodeGeoTiffWithTiepoint(
   view.setFloat64(tiepointOffset + 24, west, true)
   view.setFloat64(tiepointOffset + 32, north, true)
 
-  // Float32 pixel data
-  for (let i = 0; i < values.length; i++) {
-    view.setFloat32(dataOffset + i * 4, values[i]!, true)
+  // GeoKeyDirectoryTag: Geographic EPSG:4326, PixelIsArea
+  for (let i = 0; i < geoKeys.length; i++) {
+    view.setUint16(geoKeysOffset + i * 2, geoKeys[i]!, true)
+  }
+
+  for (let ty = 0; ty < tilesDown; ty++) {
+    for (let tx = 0; tx < tilesAcross; tx++) {
+      const tileIndex = ty * tilesAcross + tx
+      const tileOffset = dataOffset + tileIndex * tileByteCount
+      if (tileCount > 1) {
+        view.setUint32(tileOffsetsArrayOffset + tileIndex * 4, tileOffset, true)
+        view.setUint32(tileByteCountsArrayOffset + tileIndex * 4, tileByteCount, true)
+      }
+      for (let py = 0; py < tileH; py++) {
+        const sy = ty * tileH + py
+        for (let px = 0; px < tileW; px++) {
+          const sx = tx * tileW + px
+          const v = sx < width && sy < height ? values[sy * width + sx]! : Number.NaN
+          view.setFloat32(tileOffset + (py * tileW + px) * 4, v, true)
+        }
+      }
+    }
   }
   return out
 }

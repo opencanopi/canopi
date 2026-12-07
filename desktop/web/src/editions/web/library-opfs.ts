@@ -125,14 +125,24 @@ export function createOpfsLibraryStorage(options?: {
         worker.removeEventListener('message', onMessage)
         worker.removeEventListener('error', onError)
       }
-      const onMessage = (event: MessageEvent<{ id?: number; ok?: boolean; result?: T; error?: string }>) => {
+      const onMessage = (event: MessageEvent<{ id?: number; ok?: boolean; result?: T; error?: string; errorCode?: string; errorName?: string }>) => {
         if (event.data?.id !== id) return
         cleanup()
-        if (event.data.ok) resolve(event.data.result as T)
-        else reject(new Error(event.data.error ?? 'OPFS SQLite worker error'))
+        if (event.data.ok) {
+          resolve(event.data.result as T)
+        } else if (
+          event.data.errorCode === 'quota_refused'
+          || event.data.errorName === 'QuotaExceededError'
+          || event.data.errorName === 'NS_ERROR_DOM_QUOTA_REACHED'
+        ) {
+          reject(makeWebLibraryError('quota_refused', event.data.error ?? 'Browser storage quota exceeded for store "library".', { store: 'library' }))
+        } else {
+          reject(new Error(event.data.error ?? 'OPFS SQLite worker error'))
+        }
       }
       const onError = (event: Event) => {
         cleanup()
+        if (opfsWorker === worker) opfsWorker = null
         const msg = (event as { message?: string }).message
         reject(new Error(msg ? `OPFS SQLite worker crashed: ${msg}` : 'OPFS SQLite worker crashed.'))
       }
@@ -396,7 +406,10 @@ export function createOpfsLibraryStorage(options?: {
       if (!win) return () => {}
       const onPageHide = (): void => {
         if (opfsWorker) {
-          void callWorker({ op: 'close' }).catch(() => {})
+          void callWorker({ op: 'close' }).catch(() => {}).finally(() => {
+            releaseWebLockOnly()
+          })
+          return
         }
         releaseWebLockOnly()
       }

@@ -43,6 +43,8 @@ async function ensurePoolUtil(): Promise<SahPoolUtilLike> {
   if (cachedPoolUtil) return cachedPoolUtil
   if (!poolUtilPromise) {
     poolUtilPromise = (async () => {
+      // Probe OPFS root before installing sqlite-wasm's SAHPool VFS so ephemeral/private contexts fail cleanly without console.error noise.
+      if (typeof navigator !== 'undefined' && typeof navigator.storage?.getDirectory === 'function') await navigator.storage.getDirectory()
       const noop = () => {}
       const sqlite3 = await (Reflect.apply(sqlite3InitModule, undefined, [
         { print: noop, printErr: noop },
@@ -116,6 +118,18 @@ async function writeChunkToHandle(
   await writable.close()
 }
 
+async function hasExistingCatalogueDir(): Promise<boolean> {
+  if (typeof navigator === 'undefined' || typeof navigator.storage?.getDirectory !== 'function') return true
+  try {
+    const root = await navigator.storage.getDirectory()
+    await root.getDirectoryHandle('canopi-library-sqlite', { create: false })
+    return true
+  } catch (noCatalogue) {
+    void noCatalogue
+    return false
+  }
+}
+
 async function handleRequest(req: WorkerRequest): Promise<unknown> {
   switch (req.op) {
     case 'open':
@@ -125,6 +139,7 @@ async function handleRequest(req: WorkerRequest): Promise<unknown> {
       await closeDb()
       return true
     case 'readIndex':
+      if (!activeDb && !(await hasExistingCatalogueDir())) return null
       return readV26ItemEntries(await openDb())
     case 'writeIndex':
       writeV26ItemEntries(await openDb(), req.value)
@@ -199,10 +214,15 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
       }
     },
     (error: unknown) => {
+      const name = error instanceof Error ? error.name : undefined
+      const rawCode = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined
+      const isQuota = name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || rawCode === 'quota_refused'
       self.postMessage({
         id: req.id,
         ok: false,
         error: error instanceof Error ? error.message : String(error),
+        ...(name ? { errorName: name } : {}),
+        ...(isQuota ? { errorCode: 'quota_refused' } : typeof rawCode === 'string' ? { errorCode: rawCode } : {}),
       })
     },
   )

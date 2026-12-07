@@ -5,6 +5,7 @@ import { createUnsupportedDataLibraryPort, type DataLibraryPort } from '../../pl
 import { PICK_OPEN_CANCELLED } from '../../platform/file-delivery'
 import { createUuid } from '../../utils/ids'
 import type {
+  AnalysisOffer,
   AnalysisReceipt,
   AnalysisRequest,
   LibraryDeleteImpact,
@@ -29,6 +30,29 @@ import { createOpfsLibraryStorage, type OpfsLibraryStorage } from './library-opf
 import { createWasmTerrainWorkerBackend } from './library-wasm-backend'
 import { isWholeGridAnalysis, runWebWholeGridAnalysis } from './library-whole-grid'
 import { terrainAnalysisQuantity } from '../../app/data-library/item-types'
+import { ANALYSIS_REGISTRY } from '../../generated/analysis-registry'
+import { writeStoreHealth } from '../../failures/health'
+
+function resolveImportUnits(unit?: { readonly label: string | null; readonly unknown: boolean }): string {
+  return unit ? (unit.unknown ? '' : (unit.label ?? 'm')) : 'm'
+}
+
+function webOffersForQuantity(quantity: RasterQuantity, units: string): AnalysisOffer[] {
+  const isMetres = units === 'm' || units === 'metre' || units === 'metres'
+  return ANALYSIS_REGISTRY.map((entry) => {
+    const mismatch = entry.inputs.find((inp) => !inp.accepts.some((a) => a.kind === 'Raster' && a.quantity === quantity))
+    if (mismatch) return { analysis_id: entry.id, unavailable: { reason: 'WrongInput', expected: [...mismatch.accepts] } }
+    if (entry.inputs.some((inp) => inp.requires.includes('metre-values')) && !isMetres) return { analysis_id: entry.id, unavailable: { reason: 'ValuesNotMetres', units } }
+    return { analysis_id: entry.id, unavailable: null }
+  })
+}
+
+function frostRadiusCells(kind: string, parameters: AnalysisRequest['parameters'], resolutionM: number): number {
+  if (kind !== 'frost_pockets') return 1
+  const raw = parameters.find((p) => p.key === 'radius_m')?.value
+  const radiusM = raw && typeof raw === 'object' ? ('Number' in raw ? raw.Number : 'Integer' in raw ? raw.Integer : 0) : 0
+  return Number.isFinite(radiusM) && radiusM > 0 ? Math.max(1, Math.round(radiusM / Math.max(1e-3, resolutionM))) : 1
+}
 
 let geotiffModulePromise: Promise<typeof LibraryGeotiff> | null = null
 function loadGeotiff() {
@@ -49,6 +73,7 @@ interface BrowserDataLibraryPort extends DataLibraryPort {
     name: string,
     bytes: Uint8Array,
     quantity: RasterQuantity,
+    unit?: { readonly label: string | null; readonly unknown: boolean },
   ): Promise<{ readonly itemId: string; readonly byteLength: number }>
   registerDisplayAsset(path: string, asset: DisplayAsset): void
   markJobActive(itemId: string, jobId: string): void
@@ -129,10 +154,7 @@ export function createBrowserDataLibraryPort(options?: {
 
   const markJobActive = (itemId: string, jobId: string): void => {
     let set = activeJobsByItem.get(itemId)
-    if (!set) {
-      set = new Set()
-      activeJobsByItem.set(itemId, set)
-    }
+    if (!set) { set = new Set(); activeJobsByItem.set(itemId, set) }
     set.add(jobId)
   }
 
@@ -159,7 +181,7 @@ export function createBrowserDataLibraryPort(options?: {
     if (!bytes) return existingGrid ?? null
     const geotiff = await loadGeotiff()
     let decoded = existingGrid ?? null
-    if (!decoded) {
+    if (!decoded && entry.item.item_type.kind !== 'Vector') {
       try {
         decoded = await geotiff.decodeGeoTiffBytes(bytes)
         grids.set(itemId, decoded)
@@ -181,29 +203,33 @@ export function createBrowserDataLibraryPort(options?: {
   }
 
   let opened = false
-  const openLibrary = async (openOpts?: { readonly steal?: boolean }): Promise<string[]> => {
-    opened = true
-    if (!hasExplicitMaxImportBytes) {
-      const probe = await probeWebLibraryLimit()
-      if (probe.maxImportBytes > 0) effectiveMaxImportBytes = probe.maxImportBytes
-    }
-    if (!storage) return []
-    await storage.acquireLock(openOpts)
-    const persisted = await storage.readIndex<Array<{ item: LibraryItemSummary; byteLength: number }>>()
-    items.clear()
-    if (Array.isArray(persisted)) {
-      for (const entry of persisted) {
-        if (entry?.item?.id) items.set(entry.item.id, entry)
+  const openLibrary = async (openOpts?: { readonly steal?: boolean; readonly reportHealth?: boolean }): Promise<string[]> => {
+    const reportHealth = openOpts?.reportHealth !== false
+    try {
+      if (!hasExplicitMaxImportBytes) {
+        const probe = await probeWebLibraryLimit()
+        if (probe.maxImportBytes > 0) effectiveMaxImportBytes = probe.maxImportBytes
       }
+      if (!storage) { opened = true; return [] }
+      await storage.acquireLock(openOpts)
+      const persisted = await storage.readIndex<Array<{ item: LibraryItemSummary; byteLength: number }>>()
+      items.clear()
+      if (Array.isArray(persisted)) for (const entry of persisted) if (entry?.item?.id) items.set(entry.item.id, entry)
+      const swept = await storage.sweepUnclaimed(new Set(items.keys()))
+      opened = true
+      if (reportHealth) writeStoreHealth('library_catalogue', { status: { kind: 'ready' }, notice: null })
+      return swept
+    } catch (error) {
+      if (reportHealth) writeStoreHealth('library_catalogue', { status: { kind: 'unavailable', code: { kind: 'unavailable' } }, notice: null })
+      throw error
     }
-    return storage.sweepUnclaimed(new Set(items.keys()))
   }
 
   return {
     ...base,
     open: openLibrary,
     async listLibrary(): Promise<LibrarySnapshot> {
-      if (storage && !opened) try { await openLibrary() } catch (openErr) { void openErr }
+      if (storage && !opened) try { await openLibrary({ reportHealth: false }) } catch (openErr) { void openErr }
       return {
         items: [...items.values()].map((entry) => entry.item),
         engines: {
@@ -231,9 +257,7 @@ export function createBrowserDataLibraryPort(options?: {
     },
 
     async deleteImpact(_itemId: string): Promise<LibraryDeleteImpact> {
-      return {
-        dependent_item_ids: [],
-      }
+      return { dependent_item_ids: [] }
     },
 
     async deleteItem(itemId: string): Promise<void> {
@@ -314,29 +338,19 @@ export function createBrowserDataLibraryPort(options?: {
       return { bounds: unionBounds, unreadable_files: unreadable }
     },
 
-    async importItem(
-      name: string,
-      quantity: RasterQuantity,
-      _unit: { label: string | null; unknown: boolean },
-      paths: string[],
-    ): Promise<LidarImportReceipt> {
+    async importItem(name: string, quantity: RasterQuantity, unit: { label: string | null; unknown: boolean }, paths: string[]): Promise<LidarImportReceipt> {
       const chunks: Uint8Array[] = []
       let total = 0
       for (const path of paths) {
         const file = pickedFiles.get(path)
         if (!file) continue
         const buf = new Uint8Array(await file.arrayBuffer())
-        chunks.push(buf)
-        total += buf.byteLength
-        pickedFiles.delete(path)
+        chunks.push(buf); total += buf.byteLength; pickedFiles.delete(path)
       }
       const merged = new Uint8Array(total)
       let offset = 0
-      for (const chunk of chunks) {
-        merged.set(chunk, offset)
-        offset += chunk.byteLength
-      }
-      const { itemId } = await this.admitImportBytes(name, merged, quantity)
+      for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength }
+      const { itemId } = await this.admitImportBytes(name, merged, quantity, unit)
       return { layer_id: itemId, job_id: createUuid() }
     },
 
@@ -357,32 +371,35 @@ export function createBrowserDataLibraryPort(options?: {
       const jobId = createUuid()
       const derivedId = createUuid()
       const nowIso = now()
-      const sourceEntry = request.inputs.map((inp) => items.get(inp.item_id)).find((c) => c !== undefined) ?? items.values().next().value
-      if (!sourceEntry) throw new Error('Cannot run analysis: no source raster item found in Web Data library.')
+      const sourceEntry = request.inputs.map((inp) => items.get(inp.item_id)).find((c) => c !== undefined)
+      if (!sourceEntry) throw new Error('Cannot run analysis: no source raster item matching requested input found in Web Data library.')
       const sourceGrid = await ensureLoaded(sourceEntry.item.id)
       if (!sourceGrid) throw new Error(`Cannot run analysis: source item "${sourceEntry.item.id}" has no decoded raster grid.`)
+      const persistDerived = async (id: string, item: LibraryItemSummary, bytes: Uint8Array) => {
+        if (totalBytes() + bytes.byteLength > quotaBytes) throw makeQuotaRefusedError()
+        if (storage) {
+          await storage.writeItemBytes(id, bytes)
+          try { await storage.writeIndex([...items.values(), { item, byteLength: bytes.byteLength }]) }
+          catch (err) { await storage.deleteItemBytes(id).catch(() => {}); throw err }
+        }
+      }
       if (isWholeGridAnalysis(request.analysis_id)) {
         if (!workerBackend) throw new Error(`Cannot run whole-grid analysis ${request.analysis_id}: Web WASM worker backend is not configured.`)
         const result = await runWebWholeGridAnalysis({
           request, workerBackend, sourceGrid, derivedId, definitionId, jobId, nowIso,
           resolveInput: (itemId) => ({ name: items.get(itemId)?.item.name ?? itemId, generationId: items.get(itemId)?.item.generation_id ?? '' }),
         })
+        await persistDerived(derivedId, result.item, result.vectorBytes)
         items.set(derivedId, { item: result.item, byteLength: result.vectorBytes.byteLength })
         leasedPaths.set(derivedId, displayLeases.acquire(derivedId, result.generationId, result.vectorBytes).syntheticUrl)
         return { definition_id: definitionId, item_ids: [derivedId], job_id: jobId }
       }
       const kind = request.analysis_id.includes('aspect') ? 'aspect' : request.analysis_id.includes('frost') ? 'frost_pockets' : 'slope'
       if (!terrainRunner) throw new Error('Cannot run analysis: Web terrain runner is not configured.')
+      const radiusCells = frostRadiusCells(kind, request.parameters, sourceGrid.resolutionM)
       const runResult = await terrainRunner.run({
-        jobId,
-        sourceItemId: sourceEntry.item.id,
-        kind,
-        elevations: sourceGrid.values,
-        width: sourceGrid.width,
-        height: sourceGrid.height,
-        cellX: sourceGrid.cellXMetres,
-        cellY: sourceGrid.cellYMetres,
-        radiusCells: 1,
+        jobId, sourceItemId: sourceEntry.item.id, kind, elevations: sourceGrid.values,
+        width: sourceGrid.width, height: sourceGrid.height, cellX: sourceGrid.cellXMetres, cellY: sourceGrid.cellYMetres, radiusCells,
       })
       if (runResult.state !== 'Succeeded' || !runResult.values) {
         throw new Error(`Terrain analysis ${request.analysis_id} did not succeed (${runResult.state}).`)
@@ -429,10 +446,7 @@ export function createBrowserDataLibraryPort(options?: {
         dependents: 0,
         created_at: nowIso,
       }
-      if (storage) {
-        await storage.writeItemBytes(derivedId, derivedBytes)
-        await storage.writeIndex([...items.values(), { item, byteLength: derivedBytes.byteLength }])
-      }
+      await persistDerived(derivedId, item, derivedBytes)
       items.set(derivedId, { item, byteLength: derivedBytes.byteLength })
       grids.set(derivedId, decodedDerived)
       const lease = displayLeases.acquire(derivedId, generationId, derivedBytes)
@@ -454,13 +468,7 @@ export function createBrowserDataLibraryPort(options?: {
 
     async layerCollection(layerId: string): Promise<LidarLayerCollection> {
       const entry = items.get(layerId)
-      return {
-        layer_id: layerId,
-        head_generation_id: entry?.item.generation_id ?? null,
-        member_count: entry ? 1 : 0,
-        sources: [],
-        next_member_cursor: null,
-      }
+      return { layer_id: layerId, head_generation_id: entry?.item.generation_id ?? null, member_count: entry ? 1 : 0, sources: [], next_member_cursor: null }
     },
 
     async displayDescriptor(request: LidarDisplayRequest): Promise<LidarDisplayDescriptor> {
@@ -512,18 +520,10 @@ export function createBrowserDataLibraryPort(options?: {
       return path
     },
 
-    async admitImportBytes(
-      name: string,
-      bytes: Uint8Array,
-      quantity: RasterQuantity,
-    ): Promise<{ readonly itemId: string; readonly byteLength: number }> {
+    async admitImportBytes(name: string, bytes: Uint8Array, quantity: RasterQuantity, unit?: { readonly label: string | null; readonly unknown: boolean }): Promise<{ readonly itemId: string; readonly byteLength: number }> {
       const byteLength = bytes.byteLength
-      if (byteLength > effectiveMaxImportBytes) {
-        throw makeTooLargeError(byteLength, effectiveMaxImportBytes)
-      }
-      if (totalBytes() + byteLength > quotaBytes) {
-        throw makeQuotaRefusedError()
-      }
+      if (byteLength > effectiveMaxImportBytes) throw makeTooLargeError(byteLength, effectiveMaxImportBytes)
+      if (totalBytes() + byteLength > quotaBytes) throw makeQuotaRefusedError()
       let decoded: DecodedRasterGrid | null = null
       try {
         const geotiff = await loadGeotiff()
@@ -534,12 +534,13 @@ export function createBrowserDataLibraryPort(options?: {
       const id = createUuid()
       const timestamp = now()
       const generationId = `${id}-g1`
+      const units = resolveImportUnits(unit)
       const item: LibraryItemSummary = {
         id,
         name,
         role: 'Source',
         item_type: { kind: 'Raster', quantity },
-        units: 'm',
+        units,
         state: 'Ready',
         generation_id: generationId,
         bounds: decoded?.bounds ?? null,
@@ -553,7 +554,7 @@ export function createBrowserDataLibraryPort(options?: {
         provenance: null,
         freshness: { state: 'Current' },
         run: null,
-        offers: [],
+        offers: webOffersForQuantity(quantity, units),
         dependents: 0,
         created_at: timestamp,
       }
