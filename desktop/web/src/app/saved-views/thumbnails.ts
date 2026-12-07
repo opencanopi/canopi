@@ -3,7 +3,7 @@ import { useEffect } from 'preact/hooks'
 import { currentCanvasQuerySurface } from '../../canvas/session'
 import type { SavedView } from '../../types/design'
 import { currentDesign, designSessionStore } from '../document-session/store'
-import { locale, mapLayers, theme } from '../settings/state'
+import { locale, mapLayers, theme, unitSystem } from '../settings/state'
 import {
   captureSavedViewSnapshot,
   savedViewPresentedLabels,
@@ -202,11 +202,15 @@ function savedViewThumbnailKey(view: SavedView): string {
     view.camera,
     view.visible_layers,
     view.highlighted.species,
+    view.highlighted.objects,
     readLabels(view),
+    currentDesign.value?.plant_display ?? null,
+    currentDesign.value?.site_data ?? null,
     layers.basemap.style,
     layers.basemap.opacity,
     layers.satellite.opacity,
     layers.softenBackground,
+    unitSystem.value,
     locale.value,
     theme.value,
   ])

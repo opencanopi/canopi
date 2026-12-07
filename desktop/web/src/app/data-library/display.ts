@@ -351,6 +351,7 @@ export function lidarDisplayLayers(
       rescale: style.rescale,
       colormap: style.colormap,
       reversed: style.reversed,
+      ...(style.stretch ? { stretch: style.stretch } : {}),
     })
   }
   return layers

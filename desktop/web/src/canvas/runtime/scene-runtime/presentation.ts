@@ -261,7 +261,7 @@ export class SceneRuntimePresentationController {
       localizedCommonNames,
       hoveredCanonicalName: null,
       hoverTarget: null,
-      plantDisplay: this._plantDisplay,
+      plantDisplay: { ...this._plantDisplay, hiddenStrata: new Set() },
       mapBackdrop: this._mapBackdrop,
       backdropInk: getMapBackdropInk(this._mapBackdrop),
       paintTokens: readCanvasPaintTokens(),

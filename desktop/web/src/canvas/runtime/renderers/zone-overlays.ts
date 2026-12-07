@@ -67,7 +67,8 @@ function appendZoneLabels(
 export function buildZoneOverlayLabels(snapshot: SceneRendererSnapshot): ZoneOverlayLabel[] {
   const { showZoneLabels, showZoneArea, showZoneDimensions } = snapshot.plantDisplay
   if (!showZoneLabels && !showZoneArea && !showZoneDimensions) return []
-  if (!getSceneLayerStyle(snapshot.scene, 'zones').visible) return []
+  const zonesStyle = getSceneLayerStyle(snapshot.scene, 'zones')
+  if (!zonesStyle.visible || zonesStyle.opacity <= 0) return []
   const opts = {
     showZoneLabels,
     showZoneArea,

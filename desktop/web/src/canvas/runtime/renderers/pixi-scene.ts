@@ -85,6 +85,8 @@ export function createPixiScenePresentation(options: PixiScenePresentationOption
     present(view, next, settled) {
       if (next) {
         snapshot = next
+        const zonesLayer = next.scene.layers.find((layer) => layer.name === 'zones')
+        zoneOverlays.root.alpha = zonesLayer && zonesLayer.visible ? zonesLayer.opacity : 1
         zoneOverlays.sync(buildZoneOverlayLabels(next), next)
       }
       world.present(view, next)

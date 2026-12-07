@@ -3,6 +3,7 @@ import type { CanvasQuerySurface } from '../../canvas/runtime/runtime'
 import { createPixiScenePainter } from '../../canvas/runtime/renderers/pixi-scene-painter'
 import type { SceneRendererSnapshot } from '../../canvas/runtime/renderers/scene-types'
 import { createSceneHostLayer } from '../../maplibre/scene-host-layer'
+import { createRasterDisplay, type RasterDisplayLayer, type RasterDisplayMap } from '../../maplibre/raster-display/adapter'
 import type { VectorDisplayLayer } from '../../maplibre/vector-results/adapter'
 import {
   createViewSnapshotMap,
@@ -34,6 +35,7 @@ interface SavedViewSnapshotOptions {
   readonly type?: ViewSnapshotImageType
   readonly quality?: number
   readonly signal?: AbortSignal
+  readonly lidar?: readonly RasterDisplayLayer[]
   readonly lidarVectors?: readonly VectorDisplayLayer[]
 }
 
@@ -78,6 +80,7 @@ export function describeSavedViewSnapshot(
     ...(options.pixelRatio === undefined ? {} : { pixelRatio: options.pixelRatio }),
     background: backgroundPresentationOf(viewMapLayers, context.locale),
     terrain: { ...mapTerrainStateOf(viewMapLayers), isDark: isDarkMapBackdrop(viewMapLayers) },
+    ...(options.lidar && options.lidar.length > 0 ? { lidar: options.lidar } : {}),
     ...(options.lidarVectors && options.lidarVectors.length > 0 ? { lidarVectors: options.lidarVectors } : {}),
     scene: {
       origin: plane.origin,
@@ -134,6 +137,12 @@ export async function captureSavedViewSnapshot(
     readSatelliteConfig,
     loadTerrainSupport: loadMapLibreTerrainSupport,
     createSceneLayer: (layerOptions) => createSceneHostLayer({ ...layerOptions, painter: createPixiScenePainter() }),
+    createRasterDisplay: (map, maplibre) => createRasterDisplay(map as RasterDisplayMap, {
+      maplibre: {
+        addProtocol: maplibre.addProtocol,
+        removeProtocol: maplibre.removeProtocol ?? (() => undefined),
+      },
+    }),
   })
   return owner.capture(request)
 }

@@ -89,4 +89,20 @@ describe('saved view thumbnails in the workspace', () => {
     await vi.advanceTimersByTimeAsync(1_000)
     expect(capture).toHaveBeenCalledTimes(1)
   })
+
+  it('redraws when highlighted objects change', async () => {
+    workspace(1600, 900)
+    const initial: SavedView = { ...VIEW, id: 'hedges-highlight' }
+    await act(() => { render(<Thumbnail view={initial} />, container) })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(capture).toHaveBeenCalledTimes(1)
+
+    const updated: SavedView = {
+      ...initial,
+      highlighted: { species: [], objects: [{ kind: 'plant', id: 'plant-1' }] },
+    }
+    await act(() => { render(<Thumbnail view={updated} />, container) })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(capture).toHaveBeenCalledTimes(2)
+  })
 })

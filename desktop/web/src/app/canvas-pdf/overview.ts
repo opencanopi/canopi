@@ -78,12 +78,12 @@ export function drawOverview(input: PdfInput, frame: PrintBounds, ground: PrintB
   }
   for (const plant of canvas.plants) {
     const p = point(plant.position)
-    drawMark(plant, p.x, p.y, paperPlantRadius(canvas.plants, plant, scale, canvas.symbolScale), opacity('plants'), operations)
+    drawMark(plant, p.x, p.y, paperPlantRadius(canvas.plants, plant, scale, canvas.symbolScale), opacity('plants'), operations, canvas.displayOptions)
     if (plant.pinnedName) operations.push(textOp(text.line(plant.canonicalName, 12 * textScale), p.x + MM, p.y - textScale, 12 * textScale, 0, opacity('plants')))
   }
   if (labels) {
     for (const guide of canvas.measurements) space.addSegments([{ a: project(guide.start), b: project(guide.end) }])
-    operations.push(...zoneLabels(zones, ground, project, space, false))
+    if (canvas.displayOptions?.showZoneLabels !== false) operations.push(...zoneLabels(zones, ground, project, space, false))
   }
   for (const note of [...canvas.annotations].sort((a, b) => a.text.length - b.text.length || a.id.localeCompare(b.id))) {
     if (labels) {

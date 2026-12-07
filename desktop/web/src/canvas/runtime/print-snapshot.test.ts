@@ -122,4 +122,29 @@ describe('buildCanvasPrintSnapshot', () => {
       }),
     ).toThrow('unsupported-print-color')
   })
+
+  it('forwards plant and zone displayOptions into CanvasPrintSnapshot', () => {
+    const scene = createDefaultScenePersistedState()
+    const snapshot = buildCanvasPrintSnapshot(scene, {
+      plantDisplay: {
+        ...DEFAULT_PLANT_DISPLAY,
+        symbolScale: 1.4,
+        showCrowns: true,
+        crownStyle: 'fill',
+        showTrunkDot: true,
+        showZoneDimensions: false,
+        showZoneArea: false,
+        showZoneLabels: false,
+      },
+    })
+    expect(snapshot.symbolScale).toBe(1.4)
+    expect(snapshot.displayOptions).toEqual({
+      showCrowns: true,
+      crownStyle: 'fill',
+      showTrunkDot: true,
+      showZoneDimensions: false,
+      showZoneArea: false,
+      showZoneLabels: false,
+    })
+  })
 })

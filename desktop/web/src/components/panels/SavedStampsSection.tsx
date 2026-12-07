@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { editionPorts, hasEditionPorts } from '../../platform/edition-ports'
 import { t } from '../../i18n'
 import { formatCount } from '../../utils/format-count'
 import { locale } from '../../app/settings/state'
@@ -177,17 +178,19 @@ export function SavedStampsSection({
         {savedStampsView.items.length > 0 && (
           <span className={styles.count}>{formatCount(savedStampsView.items.length, lang)}</span>
         )}
-        <button
-          type="button"
-          className={styles.importStampButton}
-          aria-label={t('savedObjectStamps.import')}
-          onClick={() => { void importStampFile() }}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">
-            <path d="M8 2v8M5 7l3 3 3-3M3 11v3h10v-3" />
-          </svg>
-          <ButtonTooltip label={t('savedObjectStamps.import')} side="left" />
-        </button>
+        {hasEditionPorts() && Boolean(editionPorts().savedStamps?.importCanopiFile) && (
+          <button
+            type="button"
+            className={styles.importStampButton}
+            aria-label={t('savedObjectStamps.import')}
+            onClick={() => { void importStampFile() }}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">
+              <path d="M8 2v8M5 7l3 3 3-3M3 11v3h10v-3" />
+            </svg>
+            <ButtonTooltip label={t('savedObjectStamps.import')} side="left" />
+          </button>
+        )}
       </div>
       <div className={styles.savedStampsActions}>
         <button
