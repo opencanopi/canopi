@@ -60,11 +60,6 @@ const STATE_ACCESS_ALLOWLIST: &[StateAccessAllowance] = &[
         reason: "registers the in-memory supersession token before Catalog work is queued",
     },
     StateAccessAllowance {
-        path: "commands::species::search_species",
-        operation: "interrupt_handle",
-        reason: "clones the SQLite interrupt handle; no statement runs",
-    },
-    StateAccessAllowance {
         path: "commands::lidar::lidar_sample_points",
         operation: "sampling_turn",
         reason: "refuses an over-cap request, then awaits the library's one in-memory sampling permit before a Local slot",

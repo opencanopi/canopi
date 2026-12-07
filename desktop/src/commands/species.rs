@@ -21,9 +21,7 @@ pub async fn search_species(
     request: SpeciesSearchRequest,
 ) -> Result<PaginatedResult<SpeciesListItem>, String> {
     let plant_db = plant_db.inner().clone();
-    let cancellation = search_cancellation
-        .inner()
-        .begin_request(&request, plant_db.interrupt_handle());
+    let cancellation = search_cancellation.inner().begin_request(&request);
 
     let user_db = user_db.inner().clone();
     if let Some(cancellation) = cancellation {
